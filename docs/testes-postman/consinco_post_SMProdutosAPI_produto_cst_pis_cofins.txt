@@ -1,0 +1,29 @@
+20/11/2026: POST do produto 122 do VF (MASSAFIX COLA (ADES) PLASTICA 1KG) feito no Postman, com o corpo montado pelo
+C5Facil (servico.montar_payload, parametros da epoca). Trecho do dadosFamilia enviado:
+```json
+"codigoNBMSH": "35061090",
+"cestCodigo": "2806300",
+"cstPISEntrada": "50",
+"cstPISSaida": "01",
+"cstCOFINSEntrada": "50",
+"cstCOFINSSaida": "01",
+"IndicadorVasilhame": "N"
+```
+Depois, `POST .../api/v1/Familia/lista-venda` com `{"idFamilia": 102, "idLista": 1, "status": "A"}`.
+
+`GET .../CadastrosEstruturaisAPI/api/v1/Familia?IdFamilia=102&Expand=listaVenda` (trecho):
+```json
+"idFamilia": 102,
+"nomeFamilia": "MASSAFIX COLA (ADES) PLASTICA 1KG",
+"codNbmsh": "35061090",
+"codCest": 2806300,
+"situacaoNfPis": "50",
+"situacaoNfCofins": "50",
+"situacaoNfPisSai": "01",
+"situacaoNfCofinsSai": "01",
+"atualizNcmIpi": "S",
+"sitPisCofinsSimples": "N",
+"indVasilhame": "N",
+"listaVenda": [ { "idFamilia": 102, "idLista": 1, "status": "A" } ]
+```
+Os quatro CSTs gravaram. atualizNcmIpi ficou S (o POST nao tem o campo e o PATCH /Familia da 400).

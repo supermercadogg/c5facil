@@ -1,0 +1,38 @@
+Testes de 17/11/2026 (PATCH na familia e na lista de venda). Nenhum funcionou.
+
+`GET .../CadastrosEstruturaisAPI/api/v1/Familia?IdFamilia=81&Expand=listaVenda` (trecho; dtaHorAlteracao 2026-11-17T09:54:36):
+```json
+"atualizNcmIpi": "N",
+"indVasilhame": "N",
+"listaVenda": [ { "idFamilia": 81, "idLista": 1, "status": "I" } ]
+```
+
+1. `PATCH .../CadastrosEstruturaisAPI/api/v1/Familia/lista-venda?idFamilia=81&idLista=1`
+   com `[{"op": "replace", "path": "/status", "value": "I"}]` retornou 405 Method Not Allowed (a rota nao existe).
+
+2. `PATCH .../CadastrosEstruturaisAPI/api/v1/Familia?idFamilia=81`
+   com `[{"op": "replace", "path": "/listaVenda/0/status", "value": "I"}]` retornou 400:
+```json
+{
+    "code": "Zvpebfbsg.NfcArgPber.Zip.GasPbagebyyre+Reebe.5",
+    "message": "Erro ao atualizar '/api/v1/Familia'",
+    "detailedMessage": "AspNetCoreOnPatchError",
+    "helpUrl": "",
+    "details": [
+        {
+            "guid": "f3ef5368-22fc-42b2-b12f-c8c44576199d",
+            "code": "400",
+            "message": "Erro ao atualizar a família. Verifique os logs.",
+            "detailedMessage": "Erro ao atualizar a família. Verifique os logs."
+        }
+    ]
+}
+```
+
+3. `PATCH .../CadastrosEstruturaisAPI/api/v1/Familia?idFamilia=61`
+   com `[{"op": "replace", "path": "/atualizNcmIpi", "value": "N"}]` retornou o mesmo 400
+   ("Erro ao atualizar a família. Verifique os logs.").
+
+20/11/2026: `PATCH /api/v1/Familia` repetido nas familias 16 e 17 deu o mesmo 400 ("Erro ao atualizar a familia.
+Verifique os logs.") para todas as operacoes de `op` testadas, tanto em familia cadastrada pela tela quanto pela API.
+Versao do Consinco: 26.01.37. Parece bug do servidor da API.

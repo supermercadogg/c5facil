@@ -1,0 +1,17 @@
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Categoria/arvore-familia?IdFamilia=46`:
+```
+{
+    "code": "Zvpebfbsg.NfcArgPber.Zip.GasPbagebyyre+Reebe.0",
+    "message": "Erro ao buscar '/api/v1/Categoria/arvore-familia'",
+    "detailedMessage": "AspNetCoreOnGetAllError",
+    "helpUrl": "",
+    "details": [
+        {
+            "guid": "e4c9ce74-faa6-428b-be26-7d391ccc67f0",
+            "code": "400",
+            "message": "O(s) filtro(s) IdFamilia, NroDivisao e Tipo é(são) obrigatório(s) para realizar a consulta.",
+            "detailedMessage": "O(s) filtro(s) IdFamilia, NroDivisao e Tipo é(são) obrigatório(s) para realizar a consulta."
+        }
+    ]
+}
+```

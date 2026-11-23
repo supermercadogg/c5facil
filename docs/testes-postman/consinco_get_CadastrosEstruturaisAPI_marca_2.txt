@@ -1,0 +1,16 @@
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Marca`:
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idMarca": 1,
+            "nomeMarca": "SEM MARCA",
+            "status": "A",
+            "tipoMarca": "N",
+            "dataHoraAlteracao": null,
+            "_expandables": []
+        }
+    ]
+}
+```

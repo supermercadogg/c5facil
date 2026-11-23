@@ -1,0 +1,224 @@
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia/embalagem` retornou 201 Created:
+```json
+{
+    "idFamilia": 112,
+    "qtdPorEmbalagem": 1.0,
+    "embalagem": "UN",
+    "pesoBruto": 0.0,
+    "pesoLiquido": 0.0,
+    "altura": 0.0,
+    "largura": 0.0,
+    "profundidade": 0.0,
+    "status": "A",
+    "qtdUnidEmbalagem": 1.0,
+    "multEquipQtdEmbalagem": null,
+    "fatorMultVolume": null,
+    "multEquipEmbalagem": null,
+    "percToleranciaPeso": null,
+    "_expandables": []
+}
+```
+
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia/divisao` retornou 201 Created:
+```json
+{
+    "idFamilia": 112,
+    "idDivisao": 1,
+    "padraoEmbTransf": null,
+    "padraoEmbCompra": 1.0,
+    "idComprador": 1,
+    "idTributacao": 999,
+    "finalidadeFamilia": "R",
+    "formaAbastecimento": "L",
+    "dtaHorInclusao": "2026-11-20T13:33:24.5327661-03:00",
+    "usuarioInclusao": "USUARIO1",
+    "codOrigemTrib": "0",
+    "idPauta": null,
+    "idPautaIcms": null,
+    "_expandables": []
+}
+```
+
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia/lista-venda` retornou 201 Created:
+```json
+{ "idFamilia": 112, "idLista": 1, "status": "A" }
+```
+
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo` retornou 201 Created:
+```json
+{
+    "cgcFornecedor": "0",
+    "tipoCodigo": "I",
+    "idFamilia": 112,
+    "qtdPorEmbalagem": 1.0,
+    "idProduto": 17,
+    "indUtilVenda": "N",
+    "codigoAcesso": "900000017",
+    "indPrefEdi": null,
+    "indEanTribNfe": null,
+    "indUtilWms": null,
+    "usuarioAlteracao": "USUARIO1"
+}
+```
+```json
+{
+    "cgcFornecedor": "0",
+    "tipoCodigo": "B",
+    "idFamilia": 112,
+    "qtdPorEmbalagem": 1.0,
+    "idProduto": 17,
+    "indUtilVenda": "S",
+    "codigoAcesso": "900000017",
+    "indPrefEdi": null,
+    "indEanTribNfe": null,
+    "indUtilWms": null,
+    "usuarioAlteracao": "USUARIO1"
+}
+```
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia?idFamilia=112&Expand=familiaEmbalagem,familiaDivisao,listaVenda`
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idFamilia": 112,
+            "idMarca": 1,
+            "nomeFamilia": "TESTE C5FACIL SEQUENCIA",
+            "pesavel": "N",
+            "aliquotaIpi": 0.0,
+            "usuarioAlteracao": null,
+            "dtaHorAlteracao": null,
+            "usuarioInclusao": "USUARIO1",
+            "dtaHorInclusao": "2026-11-20T13:04:04",
+            "pmtDecimal": "N",
+            "pmtMultiplicacao": "N",
+            "indCalcIpiSaida": null,
+            "perBaseIpi": null,
+            "perIsentoIpi": null,
+            "perOutroIpi": null,
+            "perAliquotaIpi": null,
+            "vlrIpiPauta": null,
+            "codTipi": null,
+            "indComplVlrImp": null,
+            "codNbmsh": null,
+            "situacaoNfPis": null,
+            "situacaoNfCofins": null,
+            "perBasePis": null,
+            "perBaseCofins": null,
+            "atualizNcmIpi": "N",
+            "aliqPadraoIcms": null,
+            "codNatRec": null,
+            "situacaoNfPisSai": null,
+            "atualizaNcmImpImport": null,
+            "perImpostoImport": null,
+            "perRedImpostoImport": null,
+            "perRedBaseIpiEnt": null,
+            "seqNatRec": null,
+            "indBebidaAlcoolica": null,
+            "sitPisCofinsSimples": null,
+            "situacaoNfIpi": null,
+            "situacaoNfIpiSai": null,
+            "aliqPadraoIcmsProtege": null,
+            "indEscritOutrosEI": null,
+            "codProdDacAl": null,
+            "codNve": null,
+            "classeEnquadramentoIpi": null,
+            "codigoSeloIpi": null,
+            "codigoEnquadramentoIpi": null,
+            "litrosTabIpiPisCofins": null,
+            "codCest": null,
+            "indMaterialApoio": null,
+            "perTributadoInt": null,
+            "situacaoNfCofinsSai": null,
+            "indVasilhame": "N",
+            "indCadastroAtivo": null,
+            "idFamiliaImportacaoErp": null,
+            "marca": null,
+            "ncm": null,
+            "descEncarte": null,
+            "obsEncarte": null,
+            "indetiquetaantifurto": "N",
+            "checaPeso": "S",
+            "informacaoNutricionalFamilia": [],
+            "familiaEmbalagem": [
+                {
+                    "idFamilia": 112,
+                    "qtdPorEmbalagem": 1.0,
+                    "embalagem": "UN",
+                    "pesoBruto": 0.0,
+                    "pesoLiquido": 0.0,
+                    "altura": 0.0,
+                    "largura": 0.0,
+                    "profundidade": 0.0,
+                    "status": "A",
+                    "qtdUnidEmbalagem": 1.0,
+                    "multEquipQtdEmbalagem": null,
+                    "fatorMultVolume": null,
+                    "multEquipEmbalagem": null,
+                    "percToleranciaPeso": null,
+                    "_expandables": []
+                }
+            ],
+            "familiaDivisao": [
+                {
+                    "idFamilia": 112,
+                    "idDivisao": 1,
+                    "padraoEmbTransf": null,
+                    "padraoEmbCompra": 1.0,
+                    "idComprador": 1,
+                    "idTributacao": 999,
+                    "finalidadeFamilia": "R",
+                    "formaAbastecimento": "L",
+                    "dtaHorInclusao": "2026-11-20T13:33:24",
+                    "usuarioInclusao": "USUARIO1",
+                    "dtaHorAlteracao": null,
+                    "usuarioAlteracao": null,
+                    "codOrigemTrib": "0",
+                    "idPauta": null,
+                    "idPautaIcms": null,
+                    "familia": {
+                        "idFamilia": 112,
+                        "nomeFamilia": "TESTE C5FACIL SEQUENCIA",
+                        "_expandables": []
+                    },
+                    "divisao": null,
+                    "comprador": null,
+                    "pautaImposto": null,
+                    "pautaImpostoIcms": null,
+                    "tributacao": null,
+                    "familiaFinalidade": null,
+                    "formaAbastec": null,
+                    "_expandables": []
+                }
+            ],
+            "familiaFornecedor": [],
+            "familiaCategoria": [],
+            "listaVenda": [
+                {
+                    "idFamilia": 112,
+                    "idLista": 1,
+                    "status": "A"
+                }
+            ],
+            "_expandables": []
+        }
+    ]
+}
+```
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia/vinculo-fornecedor` com body
+`{"idFamilia": 112, "idFornecedor": 1, "principal": "S"}` retornou 201 Created:
+```json
+{
+    "idFamilia": 112,
+    "idFornecedor": 1,
+    "principal": "S",
+    "tipoAvaria": null,
+    "tipoFornecedor": null,
+    "embalagemCompra": null,
+    "embalagemImportacaoXML": null,
+    "fatorConversaoImportacaoXML": null,
+    "dataAlteracao": "2026-11-20T14:36:45.8082855-03:00",
+    "_expandables": []
+}
+```

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titulo %}Histórico de gravações · C5Facil{% endblock %}
+{% block conteudo %}
+<h1>Histórico de gravações no Consinco</h1>
+{% if ref %}<p>Mostrando só <code>{{ ref }}</code>. <a href="/auditoria">Ver tudo</a></p>{% endif %}
+<table>
+  <thead><tr><th>Quando</th><th>Quem</th><th>Item</th><th>Método</th><th>Resultado</th><th>Detalhes</th></tr></thead>
+  <tbody>
+  {% for r in registros %}
+    <tr>
+      <td>{{ r.criado_em.strftime('%d/%m/%Y %H:%M:%S') }}</td>
+      <td>{{ r.usuario }}</td>
+      <td>{{ r.referencia or '—' }}</td>
+      <td>{{ METODOS_CADASTRO.get(r.metodo_cadastro, r.metodo_cadastro) or '—' }}</td>
+      <td>{% if r.status_http and r.status_http < 300 %}Gravado{% elif r.status_http %}Recusado ({{ r.status_http }}){% elif r.erro %}Sem resposta{% else %}Enviando…{% endif %}
+        {% if r.erro %}<br><small>{{ r.erro }}</small>{% endif %}</td>
+      <td><details><summary>{{ r.metodo }} {{ r.rota.split('/api/')[-1] }}</summary>
+        <h3>Enviado</h3><pre>{{ r.payload | tojson(indent=2) }}</pre>
+        <h3>Resposta</h3><pre>{{ r.resposta | tojson(indent=2) }}</pre></details></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">Nada gravado ainda.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

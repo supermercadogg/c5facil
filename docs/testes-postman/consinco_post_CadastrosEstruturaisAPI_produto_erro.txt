@@ -1,0 +1,34 @@
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Produto` (20/11/2026) com body:
+```json
+{
+  "idFamilia": 112,
+  "descricaoCompleta": "TESTE C5FACIL SEQUENCIA",
+  "descricaoReduzida": "TESTE C5FACIL SEQ"
+}
+```
+
+retornou 400 Bad Request:
+```json
+{
+    "code": "Zvpebfbsg.NfcArgPber.Zip.GasPbagebyyre+Reebe.2",
+    "message": "Erro ao salvar '/api/v1/Produto'",
+    "detailedMessage": "AspNetCoreOnPostError",
+    "helpUrl": "",
+    "details": [
+        {
+            "guid": "669fb912-3525-4714-a564-9815240c58ce",
+            "code": "400",
+            "message": "O campo ProcessoFabricacao é obrigatório.",
+            "detailedMessage": "O campo ProcessoFabricacao é obrigatório."
+        },
+        {
+            "guid": "37681e29-3bd5-46d5-b28b-c8019546b5a7",
+            "code": "400",
+            "message": "Os valores permitidos para o campo ProcessoFabricacao são: S - Nenhum processo de produção / B - Produto base para decomposição / F - Produto final composto / V - Produto de composição variável / I - Insumo para produção / C - Composto para separação / M - Movimento automático.",
+            "detailedMessage": "Os valores permitidos para o campo ProcessoFabricacao são: S - Nenhum processo de produção / B - Produto base para decomposição / F - Produto final composto / V - Produto de composição variável / I - Insumo para produção / C - Composto para separação / M - Movimento automático."
+        }
+    ]
+}
+```
+
+A especificacao marca `processoFabricacao` como opcional, mas a API exige.

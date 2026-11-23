@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block titulo %}Configurações · C5Facil{% endblock %}
+{% from "_info.html" import info %}
+{% block conteudo %}
+<h1>Configurações</h1>
+<section class="cartao">
+  <h2>Parâmetros</h2>
+  <form method="post">
+    <table>
+      <thead><tr><th>Parâmetro</th><th>Valor</th><th>Para que serve</th></tr></thead>
+      <tbody>
+      {% for p in parametros %}
+        <tr><td><code>{{ p.chave }}</code>{{ info('param:' ~ p.chave) }}</td><td><input name="{{ p.chave }}" value="{{ p.valor }}"></td><td>{{ p.descricao }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="acoes"><button type="submit">Salvar parâmetros</button></div>
+  </form>
+</section>
+
+<section class="cartao">
+  <h2>Equivalências</h2>
+  <p class="dica">Diz ao C5Facil qual valor do Consinco corresponde a um valor da origem. Ex.: unidade “UN” do Varejo Fácil → embalagem “UN” no Consinco.</p>
+  <table>
+    <thead><tr><th>Tipo</th><th>Na origem</th><th>No Consinco</th><th>Observação</th><th></th></tr></thead>
+    <tbody>
+    {% for e in equivalencias %}
+      <tr>
+        <td>{{ e.tipo }}{{ info('equiv:' ~ e.tipo) }}</td><td>{{ e.valor_fonte }}</td><td>{{ e.valor_consinco }}</td><td>{{ e.descricao }}</td>
+        <td><form method="post" action="/configuracoes/equivalencias/{{ e.id }}/remover"><button class="link" type="submit">remover</button></form></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5">Nenhuma equivalência cadastrada.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <form method="post" action="/configuracoes/equivalencias" class="grade">
+    <label>Tipo
+      <select name="tipo">{% for t, (origem, destino) in tipos.items() %}<option value="{{ t }}">{{ t }} — {{ origem }} → {{ destino }}</option>{% endfor %}</select>
+    </label>
+    <label>Na origem <input name="valor_fonte" required></label>
+    <label>No Consinco <input name="valor_consinco" required></label>
+    <label>Observação <input name="descricao"></label>
+    <div class="acoes"><button type="submit">Adicionar</button></div>
+  </form>
+</section>
+{% endblock %}

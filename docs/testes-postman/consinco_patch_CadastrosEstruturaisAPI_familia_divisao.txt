@@ -1,0 +1,29 @@
+`PATCH https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia/divisao?idFamilia=61&idDivisao=1`:
+```json
+[ { "op": "replace", "path": "/codOrigemTrib", "value": "0" } ]
+```
+
+retornou:
+```json
+{
+    "idFamilia": 61,
+    "idDivisao": 1,
+    "padraoEmbTransf": null,
+    "padraoEmbCompra": 30.0,
+    "idComprador": 1,
+    "idTributacao": 999,
+    "finalidadeFamilia": "R",
+    "formaAbastecimento": "L",
+    "dtaHorInclusao": "2026-11-01T08:06:32",
+    "usuarioInclusao": null,
+    "dtaHorAlteracao": "2026-11-01T10:32:23.5657273-03:00",
+    "usuarioAlteracao": "USUARIO1",
+    "codOrigemTrib": "0",
+    "idPauta": null,
+    "idPautaIcms": null,
+    "fatorAtendimento": 1,
+    "margemLucroDivisao": 0.0,
+    "nroBaseExportacao": 0,
+    "_expandables": []
+}
+```

@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block titulo %}{{ proposta.chave_fonte }} · C5Facil{% endblock %}
+{% from "_info.html" import info %}
+{% macro campo(nome, rotulo, dica='', tipo='text', maximo=none, alerta='') %}
+  <label class="{{ 'com-erro' if erros.get(nome) or alerta }}">{{ rotulo }}{{ info(nome) }}
+    <input type="{{ tipo }}" name="{{ nome }}" value="{{ campos.get(nome, '') }}"{% if maximo %} maxlength="{{ maximo }}"{% endif %}>
+    {% if erros.get(nome) %}<span class="erro-campo">{{ erros[nome] }}</span>{% elif alerta %}<span class="erro-campo">{{ alerta }}</span>{% elif dica %}<span class="dica">{{ dica }}</span>{% endif %}
+  </label>
+{% endmacro %}
+{% macro campo_f(nome, rotulo, dica='') %}
+  <label class="{{ 'com-erro' if erros_forn.get(nome) }}">{{ rotulo }}{{ info('forn:' ~ nome) }}
+    <input type="text" name="forn_{{ nome }}" value="{{ campos_forn.get(nome, '') }}">
+    {% if erros_forn.get(nome) %}<span class="erro-campo">{{ erros_forn[nome] }}</span>{% elif dica %}<span class="dica">{{ dica }}</span>{% endif %}
+  </label>
+{% endmacro %}
+{% macro sim_nao_f(nome, rotulo) %}
+  <label>{{ rotulo }}{{ info('forn:' ~ nome) }}
+    <select name="forn_{{ nome }}">
+      <option value="N" {{ 'selected' if campos_forn.get(nome) != 'S' }}>Não</option>
+      <option value="S" {{ 'selected' if campos_forn.get(nome) == 'S' }}>Sim</option>
+    </select>
+  </label>
+{% endmacro %}
+{% macro sim_nao(nome, rotulo) %}
+  <label>{{ rotulo }}{{ info(nome) }}
+    <select name="{{ nome }}">
+      <option value="N" {{ 'selected' if campos.get(nome) != 'S' }}>Não</option>
+      <option value="S" {{ 'selected' if campos.get(nome) == 'S' }}>Sim</option>
+    </select>
+  </label>
+{% endmacro %}
+{% block conteudo %}
+{% set item = proposta.dados_fonte or {} %}
+<p class="navegacao">
+  <a href="/importacao/lotes/{{ proposta.lote_id }}">‹ Lista {{ proposta.lote_id }}</a>
+  {% if anterior %}<a href="/importacao/propostas/{{ anterior }}">‹ anterior</a>{% endif %}
+  {% if proxima %}<a href="/importacao/propostas/{{ proxima }}">próximo ›</a>{% endif %}
+</p>
+<h1>Código VF {{ proposta.chave_fonte }} <span class="selo {{ proposta.situacao }}">{{ ROTULOS[proposta.situacao] }}</span></h1>
+{% if proposta.mensagem %}<div class="aviso {{ 'erro' if proposta.situacao in ('falha', 'verificar') else '' }}">{{ proposta.mensagem }}</div>{% endif %}
+
+<div class="duas-colunas">
+  <section class="cartao origem">
+    <h2>Como está no Varejo Fácil</h2>
+    {% if item %}
+    <dl>
+      <dt>Descrição{{ info('descricao_completa') }}</dt><dd>{{ item.descricao }}</dd>
+      <dt>Descrição reduzida{{ info('descricao_reduzida') }}</dt><dd>{{ item.descricao_reduzida or '—' }}</dd>
+      <dt>Códigos de barras{{ info('eans') }}</dt><dd>{{ item.eans | join(', ') or '—' }}</dd>
+      {% if item.outros_codigos %}<dt>Outros códigos{{ info('outros_codigos') }}</dt><dd>{{ item.outros_codigos | join(', ') }}</dd>{% endif %}
+      <dt>Unidade{{ info('unidade') }}</dt><dd>{{ item.unidade or '—' }}</dd>
+      <dt>Vai para balança{{ info('pesavel') }}</dt><dd>{{ 'Sim' if item.pesavel else 'Não' }}</dd>
+      <dt>NCM{{ info('ncm') }} / CEST{{ info('cest') }}</dt><dd>{{ item.ncm or '—' }} / {{ item.cest or '—' }}</dd>
+      {% for imposto in ('PIS', 'COFINS') %}{% set f = (item.impostos_federais or {}).get(imposto) %}
+      <dt>{{ imposto }}{{ info('vf:' ~ imposto) }}</dt><dd>{% if f %}{{ f.id }} {{ f.descricao }}
+        {% for tabela, v in f.tabelas.items() if v.cstEntrada or v.cstSaida or v.cstEntradaPresumido or v.cstSaidaPresumido or v.cstEntradaSimples or v.cstSaidaSimples %}<br><small>{{ tabela }}: entrada {{ v.cstEntrada or '—' }}, saída {{ v.cstSaida or '—' }}{% if v.cstEntradaPresumido or v.cstSaidaPresumido %}; presumido {{ v.cstEntradaPresumido or '—' }}/{{ v.cstSaidaPresumido or '—' }}{% endif %}{% if v.cstEntradaSimples or v.cstSaidaSimples %}; simples {{ v.cstEntradaSimples or '—' }}/{{ v.cstSaidaSimples or '—' }}{% endif %}</small>{% endfor %}
+        {% else %}—{% endif %}</dd>
+      {% endfor %}
+      <dt>Marca{{ info('marca') }}</dt><dd>{{ item.marca_nome or '—' }} {% if item.marca_fonte %}(código {{ item.marca_fonte }}){% endif %}</dd>
+      <dt>Fornecedor{{ info('fornecedor') }}</dt><dd>{{ item.fornecedor_nome or '—' }} {{ item.fornecedor_cnpj }}</dd>
+      <dt>Família{{ info('familia_vf') }}</dt><dd>{{ item.familia_nome or 'sem família' }}{% if item.familia_irmaos %} ({{ item.familia_irmaos | length }} outro(s) produto(s)){% endif %}</dd>
+      {% for k, v in (item.detalhes or {}).items() %}<dt>{{ k }}{{ info('vf:' ~ k) }}</dt><dd>{{ v }}</dd>{% endfor %}
+    </dl>
+    {% else %}<p>Sem dados da origem.</p>{% endif %}
+  </section>
+
+  <section class="cartao">
+    {% if proposta.situacao in ('pendente', 'falha', 'verificar') and campos and fornecedor %}
+    <fieldset class="fornecedor {{ 'com-erro' if erros_forn }}">
+      <legend>Fornecedor {{ fornecedor.documento }}{{ info('forn:situacao') }}</legend>
+      {% if fornecedor.estado == 'fornecedor' %}
+        <p>✓ {{ fornecedor.nome }} já é fornecedor no Consinco (código {{ fornecedor.id_consinco }}).</p>
+      {% elif fornecedor.estado == 'pessoa' %}
+        <div class="aviso erro">
+          <p>Já existe no Consinco a pessoa <strong>{{ fornecedor.nome }}</strong> (código {{ fornecedor.id_consinco }})
+            com este CPF/CNPJ, mas ela não é fornecedor. Pela API não dá para transformar uma pessoa em fornecedor.</p>
+          <p>Escolha uma saída: cadastre o fornecedor pela tela do Consinco a partir dessa pessoa, <em>ou</em> exclua a
+            pessoa no Consinco para o C5Facil criar o fornecedor com os dados do Varejo Fácil. Depois atualize esta página.</p>
+        </div>
+      {% elif fornecedor.estado == 'sem_documento' %}
+        <p class="dica">Informe abaixo, em “CNPJ do fornecedor principal”, o CNPJ ou CPF do fornecedor. Ele é obrigatório para criar família nova.</p>
+      {% elif fornecedor.estado == 'erro' %}
+        <div class="aviso erro">Não foi possível consultar o fornecedor no Consinco: {{ fornecedor.nome }}</div>
+      {% else %}
+        <p>Este fornecedor ainda não está no Consinco. Confira os dados e cadastre-o antes de aprovar o produto
+          (só é necessário para família nova).</p>
+        {% if erros_forn.get('geral') %}<div class="aviso erro">{{ erros_forn.geral }}</div>{% endif %}
+        <form method="post" action="/importacao/propostas/{{ proposta.id }}/fornecedor">
+          <div class="grade">
+            {{ campo_f('documento', 'CNPJ / CPF') }}
+            {{ campo_f('razao_social', 'Razão social') }}
+            {{ campo_f('fantasia', 'Nome fantasia', 'Até 30 caracteres.') }}
+            {{ campo_f('inscricao_estadual', 'Inscrição estadual') }}
+            {{ sim_nao_f('contribuinte_icms', 'Contribuinte de ICMS') }}
+            {{ sim_nao_f('produtor_rural', 'Produtor rural') }}
+            {{ campo_f('tipo', 'Tipo de fornecedor', 'D = Distribuidor') }}
+            {{ campo_f('cep', 'CEP') }}
+            {{ campo_f('cidade', 'Cidade') }}
+            {{ campo_f('uf', 'UF') }}
+            {{ campo_f('bairro', 'Bairro') }}
+            {{ campo_f('tipo_logradouro', 'Tipo do logradouro', 'Ex.: R, RUA, AV — como está no Consinco.') }}
+            {{ campo_f('logradouro', 'Logradouro', 'Sem o tipo. Precisa existir no cadastro de logradouros do Consinco.') }}
+            {{ campo_f('numero', 'Número') }}
+            {{ campo_f('complemento', 'Complemento') }}
+            {{ campo_f('email', 'E-mail') }}
+          </div>
+          <div class="acoes"><button type="submit">Cadastrar fornecedor no Consinco</button></div>
+        </form>
+        {% if fornecedor.documento %}<p><a href="/auditoria?ref=fornecedor:{{ fornecedor.documento }}">Ver histórico de gravações deste fornecedor</a></p>{% endif %}
+      {% endif %}
+    </fieldset>
+    {% endif %}
+
+    {% if proposta.situacao in ('pendente', 'falha', 'verificar') and campos %}
+    <h2>Como vai ficar no Consinco</h2>
+    <form method="post" action="/importacao/propostas/{{ proposta.id }}/aprovar">
+      {{ campo('descricao_completa', 'Descrição completa') }}
+      {{ campo('descricao_reduzida', 'Descrição reduzida',
+               'Aparece no cupom e na etiqueta. Até ' ~ DESCRICAO_REDUZIDA_MAX ~ ' caracteres.',
+               maximo=DESCRICAO_REDUZIDA_MAX) }}
+      <label class="{{ 'com-erro' if erros.get('eans') }}">Códigos de barras (EAN), um por linha{{ info('eans') }}
+        <textarea name="eans" rows="3">{{ campos.get('eans', '') }}</textarea>
+        {% if erros.get('eans') %}<span class="erro-campo">{{ erros.eans }}</span>{% endif %}
+      </label>
+      <p class="dica">{{ info('codigo_transicao') }} O código {{ proposta.chave_fonte }} do Varejo Fácil é gravado como código de transição, para ligar os dois sistemas.
+        Se não houver código de barras, ele vai também como código interno (tipo {{ params.codigo_interno_tipo }}) para o produto
+        poder ser vendido no caixa.</p>
+
+      <fieldset class="{{ 'com-erro' if erros.get('familia_modo') }}">
+        <legend>Família</legend>
+        {% if sugestao %}
+          <p class="dica">O produto {{ sugestao.via_produto }}, da mesma família no Varejo Fácil, já está na família
+            {{ sugestao.seq_familia }} {{ sugestao.nome }} do Consinco.</p>
+        {% endif %}
+        <label class="opcao"><input type="radio" name="familia_modo" value="existente" {{ 'checked' if campos.get('familia_modo') == 'existente' }}> Colocar numa família que já existe no Consinco{{ info('familia_existente') }}</label>
+        {{ campo('seq_familia', 'Número da família no Consinco') }}
+        <label class="opcao"><input type="radio" name="familia_modo" value="nova" {{ 'checked' if campos.get('familia_modo') != 'existente' }}> Criar família nova{{ info('familia_nova') }}</label>
+        {% if erros.get('familia_modo') %}<span class="erro-campo">{{ erros.familia_modo }}</span>{% endif %}
+        <div class="grade">
+          {{ campo('familia_nome', 'Nome da família') }}
+          {{ sim_nao('pesavel', 'Vendido por peso') }}
+          {{ sim_nao('permite_decimal', 'Aceita quantidade fracionada') }}
+          {{ campo('embalagem_sigla', 'Embalagem de venda', 'Ex.: UN, KG') }}
+          {{ campo('embalagem_compra_sigla', 'Embalagem de compra', 'Ex.: CX. Vazio = compra na mesma de venda.') }}
+          {{ campo('embalagem_compra_qtd', 'Unidades na embalagem de compra') }}
+          {{ campo('ncm', 'NCM', alerta=aviso_ncm or '') }}
+          {{ campo('cest', 'CEST') }}
+          {{ campo('cst_pis_entrada', 'CST PIS entrada') }}
+          {{ campo('cst_pis_saida', 'CST PIS saída') }}
+          {{ campo('cst_cofins_entrada', 'CST COFINS entrada') }}
+          {{ campo('cst_cofins_saida', 'CST COFINS saída') }}
+          <label class="{{ 'com-erro' if erros.get('origem') }}">Origem da mercadoria{{ info('origem') }}
+            <select name="origem">
+              {% for codigo, rotulo in origens.items() %}<option value="{{ codigo }}" {{ 'selected' if campos.get('origem') == codigo }}>{{ rotulo }}</option>{% endfor %}
+            </select>
+            {% if erros.get('origem') %}<span class="erro-campo">{{ erros.origem }}</span>{% else %}<span class="dica">Tabela A do CST. Padrão {{ params.origem_padrao }} (a loja não trabalha com importados).</span>{% endif %}
+          </label>
+          {{ campo('id_marca', 'Código da marca no Consinco', params.marca_padrao ~ ' = SEM MARCA') }}
+          {{ campo('fornecedor_cnpj', 'CNPJ do fornecedor principal') }}
+        </div>
+        <p class="dica">{{ info('tributacao_categoria') }} Tributação: {{ params.tributacao_padrao }} (A DEFINIR). A Mix Fiscal faz a classificação depois.
+          Categoria: {{ params.categoria_padrao or 'nenhuma (classificar depois na tela do Consinco)' }}.</p>
+      </fieldset>
+
+      <div class="acoes">
+        <button type="submit">Aprovar e gravar no Consinco</button>
+        <span class="dica">pelo {{ METODOS_CADASTRO[metodo_cadastro] if metodo_cadastro in METODOS_CADASTRO else metodo_cadastro }}{{ info('metodo_cadastro') }}</span>
+        <button type="submit" formaction="/importacao/propostas/{{ proposta.id }}/rejeitar" formnovalidate class="secundario">Rejeitar</button>
+      </div>
+    </form>
+    {% elif proposta.situacao == 'rejeitado' %}
+      <form method="post" action="/importacao/propostas/{{ proposta.id }}/reabrir"><button type="submit" class="secundario">Reabrir para revisão</button></form>
+    {% elif proposta.situacao == 'gravando' %}
+      <p>A gravação foi enviada ao Consinco.</p>
+      {% if travada %}<form method="post" action="/importacao/propostas/{{ proposta.id }}/conferir"><button type="submit">Conferir no Consinco</button></form>{% endif %}
+    {% elif proposta.situacao in ('gravado', 'ja_cadastrado') %}
+      <h2>No Consinco</h2>
+      {% set pelo_estruturais = (proposta.aprovada or {}).get('metodo') == 'estruturais' %}
+      <p>Produto {{ proposta.id_consinco or '—' }}.{{ info('id_consinco') }}
+        {% if (proposta.aprovada or {}).get('metodo') %}Gravado pelo {{ METODOS_CADASTRO[proposta.aprovada.metodo] }}.{{ info('metodo_cadastro') }}{% endif %}</p>
+      {% if pendentes_familia %}
+        <div class="aviso erro">Ainda falta gravar {{ 'no' if pelo_estruturais else 'na família do' }} Consinco{{ info('pendentes_estruturais' if pelo_estruturais else 'pendentes_familia') }}:
+          {% for rotulo, valor in pendentes_familia.items() %}{{ rotulo }} ({{ valor }}){{ ', ' if not loop.last }}{% endfor %}.
+          O C5Facil confere no Consinco antes de gravar.</div>
+        <form method="post" action="/importacao/propostas/{{ proposta.id }}/familia"><button type="submit">{{ 'Completar o cadastro' if pelo_estruturais else 'Completar a família' }}</button></form>
+      {% endif %}
+    {% endif %}
+
+    {% if proposta.aprovada %}
+      <details><summary>O que foi enviado ao Consinco</summary><pre>{{ proposta.aprovada.payload | tojson(indent=2) }}</pre></details>
+      <p><a href="/auditoria?ref={{ proposta.lote.fonte }}:{{ proposta.chave_fonte }}">Ver histórico de gravações deste item</a></p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

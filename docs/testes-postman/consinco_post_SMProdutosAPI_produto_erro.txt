@@ -1,0 +1,49 @@
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/SMProdutosAPI/api/v4/produtos/produto`:
+```json
+{
+  "dadosFamilia": {
+    "familia": "PRESTIGIO MORANGO/CHOCOLATE 33G",
+    "pesavel": "N",
+    "permiteDecimal": "N",
+    "permiteMultiplicacao": "N",
+    "codigoNBMSH": "18063110",
+    "cestCodigo": "1700200",
+    "embalagem": [
+      { "QtdEmbalagem": 1,  "SiglaEmbalagem": "UN", "Status": "A", "QtdUnitEmbalagem": 1 },
+      { "QtdEmbalagem": 30, "SiglaEmbalagem": "CX", "Status": "A", "QtdUnitEmbalagem": 30 }
+    ],
+    "fornecedores": [
+      { "cnpj": "68306674048783", "fornecedorPrincipal": "S" }
+    ],
+    "divisoes": [
+      {
+        "numeroDivisao": 1,
+        "embalagemCompraPadrao": 30,
+        "idComprador": 1,
+        "numeroTributacao": 999,
+        "finalidadeFamilia": "R",
+        "formaAbastecimento": "L",
+        "idCategoria": 1358
+      }
+    ]
+  },
+  "descricaoCompleta": "PRESTIGIO MORANGO/CHOCOLATE 33G",
+  "descricaoReduzida": "PRESTIGIO MORANGO/CH",
+  "codigos": [
+    { "TipoCodigo": "E", "CodigoAcesso": "7891000364918", "QtdEmbalagem": 1, "IndUtilVenda": "S" },
+    { "TipoCodigo": "I", "CodigoAcesso": "7681", "QtdEmbalagem": 1, "IndUtilVenda": "N" }
+  ]
+}
+```
+
+Retornou 400 Bad Request:
+```json
+{
+    "CodigoErro": "400",
+    "Mensagens": [
+        "[Business Exception] Erro ao adicionar a familia. Transação desfeita. - [Exceção de Negócio] Marca informada não existe!.",
+        "[Exceção de Negócio] Marca informada não existe!"
+    ],
+    "statusCode": 400
+}
+```

@@ -1,0 +1,33 @@
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Ncm?CodNcm=16023230`:
+```json
+{
+    "hasNext": false,
+    "items": []
+}
+```
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Ncm?CodNcm=16023200`:
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "codNcm": "16023200",
+            "descricao": "PREPARACOES ALIMENTICIAS E CONSERVAS, DE GALOS, GALINHAS",
+            "descReduzida": "PREPARACOES ALIMENTICIAS E CONSERVAS, D",
+            "perImpostoImport": null,
+            "aliquotaIpi": null,
+            "indControlePf": "N",
+            "codTabGenero": "16",
+            "codTipiNcm": null,
+            "indPermExcecao": null,
+            "status": "A",
+            "dtaInicioVigencia": "1990-01-01T00:00:00",
+            "dtaFimVigencia": "2050-12-31T00:00:00",
+            "usuarioAlteracao": null,
+            "indSubIcmsDifDi": "S",
+            "dtaAlteracao": null
+        }
+    ]
+}
+```

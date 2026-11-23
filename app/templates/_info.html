@@ -1,0 +1,8 @@
+{# Ícone “i”: mostra, ao passar o mouse ou com o foco do teclado, os campos JSON do Varejo Fácil e do Consinco. #}
+{% macro info(chave) %}{% set c = CAMPOS_API.get(chave) %}{% if c %}<span class="info" tabindex="0" aria-label="Campos nas APIs">i<span class="info-dica" role="tooltip">
+<span class="info-sistema">Varejo Fácil</span>
+{% for rota, campos in c.vf %}<span class="info-rota">{{ rota }}</span>{% for campo in campos %}<code>{{ campo }}</code>{% endfor %}{% else %}<span class="info-nada">não vem do Varejo Fácil</span>{% endfor %}
+<span class="info-sistema">Consinco</span>
+{% for rota, campos in c.consinco %}<span class="info-rota">{{ rota }}</span>{% for campo in campos %}<code>{{ campo }}</code>{% endfor %}{% else %}<span class="info-nada">não vai para o Consinco</span>{% endfor %}
+{% if c.obs %}<span class="info-obs">{{ c.obs }}</span>{% endif %}
+</span></span>{% endif %}{% endmacro %}

@@ -1,0 +1,19 @@
+Teste de 23/11/2026. Produto 14 (TOMATINHO RAMA TREBESCHI KG, familia 81), criado pelo C5Facil (SMProdutos) em
+12/11/2026. A familia 81 foi classificada pela tela do Consinco em 23/11/2026, antes deste teste.
+
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/PrecificacaoAPI/api/v1/Preco/inclusao-preco-simples` com body:
+```json
+[
+    {
+        "nroLinha": 1,
+        "nroEmpresa": 1,
+        "nroSegmento": 1,
+        "seqProduto": 14,
+        "qtdEmbalagem": 1,
+        "preco": 7.00,
+        "motivoAltManual": "SINCRONIZACAO C5FACIL"
+    }
+]
+```
+
+Retornou 201 Created. O preco de R$ 7,00 apareceu na tela do Consinco.

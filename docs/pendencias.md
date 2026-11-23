@@ -1,0 +1,258 @@
+# Pendências
+
+O que o código supõe e ainda precisa ser confirmado no Postman (instância de produção do Consinco, ainda sem uso),
+e decisões que dependem da equipe. Os resultados dos testes já feitos estão em [testes-postman/](testes-postman/).
+
+## Confirmado no Postman (01/11/2026)
+
+- **Login**: `POST {raiz}/api/v1/auth/login` com `company: "1"`. A resposta traz `access_token`, `expires_in`
+  (≈ 4 horas) e `username` (o C5Facil usa esse `username` na auditoria).
+- **Busca de códigos**: `produto-codigo` devolve `{hasNext, items:[{idProduto, idFamilia, codigoAcesso, tipoCodigo, …}]}`
+  e aceita `SeqFamilia`.
+- **Criar produto com família nova** (`POST /SMProdutosAPI/api/v4/produtos/produto`): 201, com `seqProduto` e `seqFamilia`.
+  O corpo que funcionou está no teste `test_payload_igual_ao_post_que_funcionou_no_postman`.
+  - Divisão 1 (VAREJO), comprador 1, forma de abastecimento `L` e tributação 999 (A DEFINIR) valem.
+  - O fornecedor precisa já existir no Consinco (vínculo pelo CNPJ).
+  - **É tudo ou nada**: sem marca, voltou 400 "Transação desfeita". Recusa 4xx = nada gravado, como o código já trata.
+  - Sem `IndicadorVasilhame`, a família foi criada com `indVasilhame = I` (família 61), e com `atualizNcmIpi = S`.
+    Com `"IndicadorVasilhame": "N"` no `dadosFamilia` (parâmetro `familia_vasilhame`), a família 81, criada pelo
+    C5Facil em 12/11/2026, ficou com `indVasilhame = N`. Confirmado.
+  - `idMarca` é obrigatório. A marca 1 é SEM MARCA e é o padrão (`marca_padrao`).
+- **Fornecedor**: `POST /CadastrosEstruturaisAPI/api/v1/Fornecedor` cria a pessoa e o fornecedor juntos.
+  - Recusa se já existir pessoa com o mesmo CNPJ.
+  - O logradouro precisa existir no cadastro do Consinco (cidade › bairro › logradouro), com tipo e nome separados
+    (`tipoLogradouro: "R"`, `nomeLogradouro: "116, KM 23"`).
+  - O id enviado é ignorado; o Consinco usa o próximo livre.
+- **Varejo Fácil**:
+  - O produto **não** traz `fornecedorId` nem `marcaId`. O fornecedor vem de `/v1/produto/produtos/{id}/fornecedores`
+    (`nivel: PRINCIPAL`).
+  - O EAN vem com zero à esquerda (`07891000364918`); o C5Facil grava os 13 dígitos e, na sincronização de preços,
+    procura das duas formas.
+  - `numeroDoDocumento` é o CNPJ e `numeroDeIdentificacao` é a inscrição estadual.
+  - Os filtros FIQL usam `==` com `*` (`descricao==*PRESTIGIO*`); `=like=` não funciona.
+
+- **Origem da mercadoria** (Tabela A do CST, `codOrigemTrib` da divisão da família): o POST de produto não aceita;
+  o `PATCH /api/v1/Familia/divisao?idFamilia=N&idDivisao=1` com `[{"op":"replace","path":"/codOrigemTrib","value":"0"}]`
+  funciona. A origem é sempre `0` (parâmetro `origem_padrao`):
+  a loja não trabalha com importados, então o `tabelaA` do VF não é usado; exceção se ajusta à mão na tela do Consinco.
+  Ela é gravada logo depois do produto, só em família nova. Se falhar, o item fica gravado com aviso e botão
+  "Completar a família", que consulta a família antes de reenviar.
+
+- **Família no VF** (03/11/2026): `GET /v1/produto/familias/{id}` traz `descricao` e `produtosIds`. A família não é
+  obrigatória no VF e só agrupa produtos parecidos (ex.: família 78 SAZON LEV 37,5G, com os produtos 298520 e 298537).
+- **Leitura de preço** (03/11/2026): `GET /SMProdutosAPI/api/v4/produtos/precos-produtos?modelo.idProduto=N&modelo.nroEmpresa=1&modelo.numeroSegmento=1`
+  devolve uma lista pura, uma linha por embalagem (`Embalagem`, `PrecoVenda`, `DescCompleta`), como o C5Facil lê.
+  Produto sem preço vem com `PrecoVenda: 0.0`. Também existe `precos-embalagens`, com o preço por código de acesso.
+
+- **Filtros de fornecedor e pessoa** (04/11/2026): `GET /CadastrosEstruturaisAPI/api/v1/Fornecedor?CpfCnpjFornecedor=…`
+  e `GET /CadastrosEstruturaisAPI/api/v1/Pessoa?CPFCNPJ=…` devolvem só aquele CNPJ. O fornecedor traz o documento em
+  `pessoa.numeroCPFCNPJ` + `digitoCPFCNPJ`; a pessoa traz também `cpfcnpj` completo. O C5Facil confere o documento de
+  cada item mesmo assim.
+
+- **Preço no VF** (04/11/2026): `GET /v1/produto/precos?q=produtoId==7681;lojaId==1` devolve só aquele produto e loja.
+  O C5Facil compara com `precoVenda1` (preço normal); `precoOferta1` (oferta) não entra na comparação.
+- **Lista de venda da família** (17/11/2026, [testes-postman/consinco_CadastrosEstruturaisAPI_familia_lista-venda.txt](testes-postman/consinco_CadastrosEstruturaisAPI_familia_lista-venda.txt)):
+  - `listaVenda` só vem preenchida no `GET /api/v1/Familia?IdFamilia=N&Expand=listaVenda`; sem o `Expand` vem `[]`.
+  - O `status` segue o "Mix" da tela: Mix marcado = `A` (ativa), Mix desmarcado = `I` (inativa). As legendas do
+    arquivo do Postman estão trocadas (correção do usuário em 17/11/2026).
+  - `POST /api/v1/Familia/lista-venda` com `{"idFamilia": 81, "idLista": 1, "status": "A"}` devolveu
+    `{"idFamilia", "idLista", "status", "usuarioAlteracao"}`.
+  - O C5Facil vincula a lista 1 com status `A` (parâmetros `familia_lista_venda` e `familia_lista_venda_status`) logo
+    depois do produto, como mais um passo de "Completar a família". Antes de reenviar, ele confere com o `Expand`.
+  - Repetir o POST com a lista já ligada devolve 400 "Existe família com lista venda relacionada." (não duplica).
+    Não há rota para trocar o status: se a família já tiver a lista 1 com outro status, o C5Facil não reenvia e
+    avisa para trocar o Mix na tela de família do Consinco.
+  - Toda família usa só a lista 1 (confirmado pelo usuário em 17/11/2026).
+  - Não dá para trocar o status pela API (17/11/2026,
+    [testes-postman/consinco_patch_CadastrosEstruturaisAPI_familia_erro.txt](testes-postman/consinco_patch_CadastrosEstruturaisAPI_familia_erro.txt)):
+    `PATCH /api/v1/Familia/lista-venda` dá 405 (a rota não existe) e `PATCH /api/v1/Familia` com
+    `/listaVenda/0/status` dá 400. Troca de status só pela tela.
+
+- **CST de PIS e COFINS no Varejo Fácil** (20/11/2026,
+  [testes-postman/varejofacil_get_impostos-federais_id03_id16.txt](testes-postman/varejofacil_get_impostos-federais_id03_id16.txt)):
+  `GET /v1/fiscal/impostos-federais/03` é COFINS NORMAL e `/16` é PIS NORMAL. Só a tabela `impostoFederalGeral` vem
+  preenchida (entrada 50, saída 01; alíquotas 7,6 e 1,65, regime não cumulativo); Atacado, Varejo e Simples vêm só com
+  `id`. Confirma `pis_cofins_tabela_vf = Geral` e `pis_cofins_regime_vf` vazio.
+
+- **CST de PIS e COFINS no POST do produto** (20/11/2026,
+  [testes-postman/consinco_post_SMProdutosAPI_produto_cst_pis_cofins.txt](testes-postman/consinco_post_SMProdutosAPI_produto_cst_pis_cofins.txt)):
+  o produto 122 do VF foi gravado com `cstPISEntrada`/`cstCOFINSEntrada` = 50 e `cstPISSaida`/`cstCOFINSSaida` = 01 no
+  `dadosFamilia`. A família 102 ficou com `situacaoNfPis`/`situacaoNfCofins` = 50 e `situacaoNfPisSai`/
+  `situacaoNfCofinsSai` = 01. Também confirmou `indVasilhame` = N e a lista 1 com status A.
+
+- **POST de produto sem categoria e com código interno** (C5Facil, 03/11 e 12/11/2026, tabela `auditoria`): sem
+  `idCategoria`, o Consinco aceitou (201, famílias 63 e 81). Em 12/11, o produto 22433 do VF (sem código de barras)
+  foi com `{"TipoCodigo": "B", "CodigoAcesso": "22433", "IndUtilVenda": "S"}` e também foi aceito (produto 14).
+
+- **`PATCH /api/v1/Familia` não funciona** (Consinco 26.01.37, 17 e 20/11/2026,
+  [testes-postman/consinco_patch_CadastrosEstruturaisAPI_familia_erro.txt](testes-postman/consinco_patch_CadastrosEstruturaisAPI_familia_erro.txt)):
+  dá sempre 400 "Erro ao atualizar a família. Verifique os logs.", com qualquer `op` e qualquer campo, nas famílias
+  16, 17, 61 e 81, criadas pela tela ou pela API. Parece um bug do servidor da API. Os PATCHs de `/Familia/divisao`
+  funcionam. Consequências:
+  - O IPI conforme NCM (`atualizNcmIpi`) de família criada pelo SMProdutos (fica `S`) só muda pela tela. Pelo
+    CadastrosEstruturais ele vai certo no próprio POST da família.
+  - O status da lista de venda também só muda pela tela.
+  - Vale abrir um chamado na TOTVS com os `guid` das respostas.
+
+- **Família sem categoria** (23/11/2026,
+  [testes-postman/consinco_get_CadastrosEstruturaisAPI_familia_sem_categoria.txt](testes-postman/consinco_get_CadastrosEstruturaisAPI_familia_sem_categoria.txt)):
+  sem `idCategoria`, a família fica sem categoria nenhuma, e não em A CLASSIFICAR. Foi assim pelo SMProdutos (família
+  63) e pelo CadastrosEstruturais (família 112): `Familia/familia-categoria` e `Categoria/arvore-familia` voltam vazios.
+  A família 81 foi classificada depois pela tela e aparece na árvore em PERECIVEIS › FLV › LEGUMES › TOMATE › TOMATE
+  GRANEL. Mas o vínculo veio com `idCategoria` = 644 (TOMATE) dentro do nível 661 (TOMATE GRANEL, o único que aceita
+  família). A consulta: `GET Categoria/arvore-familia` exige `IdFamilia`, `NroDivisao` e `Tipo` juntos.
+
+- **Consulta de NCM** (21/11/2026,
+  [testes-postman/consinco_get_CadastrosEstruturaisAPI_ncm.txt](testes-postman/consinco_get_CadastrosEstruturaisAPI_ncm.txt)):
+  `GET CadastrosEstruturaisAPI/api/v1/Ncm?CodNcm=16023200` devolve o NCM com `codNcm` só com dígitos ("16023200"),
+  `status` = A e a vigência. Com um NCM que não existe (16023230), devolve `items` vazio. O filtro funciona e não traz
+  NCMs parecidos. O C5Facil faz uma consulta só, com os dígitos.
+  Família com NCM que não existe no cadastro (21/11/2026): o Consinco grava assim mesmo, sem erro, mas isso atrapalha
+  outras funções da tela do Consinco. Por isso, com o parâmetro `ncm_inexistente` = impedir (padrão), o C5Facil não
+  aprova família nova com NCM que não existe ou está inativo.
+
+## Ainda para testar no Postman
+
+1. **Criar produto em família existente**: o mesmo POST com `"seqFamilia": N` no lugar de `dadosFamilia`.
+2. **Produto sem código de barras no PDV**: o Consinco aceitou o código interno `B` com `IndUtilVenda = S` (veja
+   Confirmado). Falta conferir se o PDV acha o produto 14 (TOMATINHO RAMA TREBESCHI KG) pelo código 22433. Se não achar,
+   mude `codigo_interno_tipo` para `E`.
+3. **Código auxiliar LITERAL do VF** (código curto, que não é EAN) gravado como `E`: o Consinco aceita, ou confere o
+   dígito do EAN?
+
+## Numeração de família e produto (cadastro só pelo CadastrosEstruturais)
+
+Hoje o produto nasce pelo SMProdutos, que escolhe sozinho os números da família e do produto, e é completado pelo
+CadastrosEstruturais. Para cadastrar tudo pelo CadastrosEstruturais, falta saber quem escolhe esses números.
+
+**Já sabemos (20/11/2026):**
+
+- A especificação do CadastrosEstruturais não tem rota que devolva o próximo código livre.
+  - Pela especificação, o `POST /api/v1/Familia` exige o `idFamilia`, mas o teste mostrou que não (abaixo).
+  - O `POST /api/v1/Produto` não exige o `idProduto`.
+- Na tela do Consinco, os cadastros de família, produto, pessoa e fornecedor têm o campo "Sequência" bloqueado.
+- Ao clicar em "Incluir", a tela tira o número da sequência do Oracle (para a família, `S_SEQFAMILIA.NEXTVAL`).
+  O usuário não escolhe o número.
+- Se o usuário cancela e clica em "Incluir" de novo, a tela pega outro número. O primeiro não é reaproveitado,
+  mesmo que nunca tenha sido gravado.
+- Por isso os buracos na numeração (famílias 61, 63, 81, 102) são normais e não são números livres para usar.
+  Um número abaixo do valor atual da sequência não volta a ser sorteado. Um número acima dele vai ser sorteado
+  um dia, e o cadastro que o sortear vai falhar se o C5Facil já tiver gravado com esse número.
+
+**Confirmado no Postman (20/11/2026,
+[testes-postman/consinco_post_CadastrosEstruturaisAPI_familia_sem_id.txt](testes-postman/consinco_post_CadastrosEstruturaisAPI_familia_sem_id.txt)):**
+
+- O `POST /api/v1/Familia` **sem `idFamilia`** foi aceito (201). A API escolheu sozinha a família 112, depois da
+  102 criada pelo SMProdutos, com um salto como os da sequência. A especificação marca o campo como obrigatório,
+  mas na prática ele é opcional e a API usa a sequência.
+- No mesmo POST, `atualizNcmIpi` = N e `indVasilhame` = N ficaram gravados (conferido no GET da família 112).
+  Pelo CadastrosEstruturais, o IPI conforme NCM vai no próprio POST, sem o PATCH que dá 400.
+- A família nasce sem embalagem, divisão, fornecedor, categoria e lista de venda (todas as listas voltam vazias).
+  Cada uma tem o seu POST em `/Familia/...`.
+- O `POST /api/v1/Produto` **sem `idProduto`** foi aceito (201) e a API escolheu o produto 17, logo depois do 16
+  ([testes-postman/consinco_post_CadastrosEstruturaisAPI_produto_sem_id.txt](testes-postman/consinco_post_CadastrosEstruturaisAPI_produto_sem_id.txt)).
+  A API exige `processoFabricacao`, embora a especificação diga que é opcional: sem ele dá 400
+  ([testes-postman/consinco_post_CadastrosEstruturaisAPI_produto_erro.txt](testes-postman/consinco_post_CadastrosEstruturaisAPI_produto_erro.txt)).
+  Vai `S` (nenhum processo de produção).
+
+- Os POSTs que completam a família e o produto foram aceitos (201) e conferidos no GET da família 112
+  ([testes-postman/consinco_post_CadastrosEstruturaisAPI_familia-produto-completo.txt](testes-postman/consinco_post_CadastrosEstruturaisAPI_familia-produto-completo.txt)):
+  - `POST /Familia/embalagem`: UN, quantidade 1, pesos e medidas 0, status A.
+  - `POST /Familia/divisao`: divisão 1, comprador 1, tributação 999, finalidade R, abastecimento L,
+    `fatorAtendimento` 1, `margemLucroDivisao` 0 e **`codOrigemTrib` = 0** já no POST (sem o PATCH da origem).
+  - `POST /Familia/lista-venda`: lista 1 com status A.
+  - `POST /Produto/produto-codigo`: um código por chamada (`I` com N e `B` com S, ambos 900000017).
+  - `POST /Familia/vinculo-fornecedor`: fornecedor 1 com `principal` = S (pede o `idFornecedor`, não o CNPJ).
+
+**Implementado (20/11/2026).** O parâmetro `cadastro_produto_api` alterna entre `smprodutos` (padrão) e `estruturais`.
+O método usado fica na coluna `metodo_cadastro` da auditoria. A ordem e as regras estão em
+`app/importacao/estruturais.py`. O que o C5Facil usa e ainda não foi testado no Postman:
+
+- `idFamiliaImportacaoERP` e `idProdutoImportacaoERP` com o id do VF no POST da família e do produto. São esses campos
+  que permitem achar de novo uma família ou um produto cuja resposta se perdeu.
+- `GET /api/v1/Familia?IdFamiliaImportacaoErp=N` e `GET /api/v1/Produto?IdProdutoImportacaoErp=N`. O C5Facil confere
+  o campo na resposta, então, se o filtro for ignorado, ele não confunde as famílias. Mesmo assim, o filtro precisa
+  funcionar para a conferência valer.
+- `POST /api/v1/Familia/categoria`, só com `categoria_padrao` preenchido.
+- A ordem dos POSTs. No teste de 20/11, o produto foi criado antes da embalagem. O C5Facil segue a ordem da tela:
+  família, embalagem, divisão, categoria, fornecedor, lista, produto e códigos.
+
+**Ainda para testar:**
+
+1. Na tela do Consinco, comparar o produto 17 (família 112, só CadastrosEstruturais) com o 16 (SMProdutos):
+   o SMProdutos pode gravar mais coisas (produto por empresa, situação de compra e venda, segmento). Ver também se o
+   PDV acha o produto 17 pelo código 900000017.
+2. `POST /Familia/categoria` (hoje a categoria fica fora da importação; só se a equipe quiser).
+3. Opcional: o valor atual das sequências, com o DBA
+   (`select sequence_name, last_number, cache_size from user_sequences where sequence_name like 'S_SEQ%'`).
+
+## Gravação de preço no Consinco — funcionou no produto 14, não no 11
+
+A rota é `POST /PrecificacaoAPI/api/v1/Preco/inclusao-preco-simples` (especificação em
+[apis/api_consinco_precificacaoapi.json](apis/api_consinco_precificacaoapi.json)). No teste de 03/11/2026
+([testes-postman/consinco_post_PrecificacaoAPI_inclusao-preco-simples.txt](testes-postman/consinco_post_PrecificacaoAPI_inclusao-preco-simples.txt))
+o corpo abaixo voltou `201 [{"seqLogPreco": 1, "expandables": []}]`:
+
+```json
+[{"nroLinha": 1, "nroEmpresa": 1, "nroSegmento": 1, "seqProduto": 11, "qtdEmbalagem": 1,
+  "preco": 5.49, "motivoAltManual": "SINCRONIZACAO C5FACIL"}]
+```
+
+Mas logo depois o preço de venda continuava 0,00, tanto em `precos-produtos` quanto em `precos-embalagens`.
+
+Em 23/11/2026, o mesmo corpo com `"seqProduto": 14` e `"preco": 7.00` voltou 201 e o preço de R$ 7,00 apareceu na
+tela do Consinco
+([testes-postman/consinco_post_PrecificacaoAPI_inclusao-preco-simples_produto14.txt](testes-postman/consinco_post_PrecificacaoAPI_inclusao-preco-simples_produto14.txt)).
+Então a rota aplica o preço, ao menos em alguns produtos. Falta saber por que o 11 não mudou. Diferenças entre os dois:
+
+- o produto 11 (família 61) foi criado pelo Postman em 01/11, antes de o C5Facil gravar a lista de venda da família;
+- o produto 14 (família 81) foi criado pelo C5Facil em 12/11, e a família 81 foi aberta e classificada pela tela do
+  Consinco em 23/11, antes do teste. A tela pode ter completado algum dado que faltava.
+
+Para separar os casos, teste num produto que ninguém abriu na tela: o 18 (família 113, criado pelo
+CadastrosEstruturais em 20/11). Confira também se o `GET precos-produtos` mostra o preço novo, porque é por ele que o
+C5Facil confere a gravação.
+
+O C5Facil já está preparado para isso:
+
+- depois de gravar, ele relê e avisa "o preço de venda ainda mostra …";
+- numa nova comparação, ele avisa que o preço já foi enviado (data, usuário, registro) e ainda não mudou.
+
+Assim o operador não manda de novo sem saber. Até o teste do produto 18, deixe `precos_gravacao = indisponivel`.
+
+Para descobrir:
+
+1. ~~Consulte o produto 11 de novo depois de algum tempo.~~ Em 19/11/2026, 16 dias depois, o preço continuava 0,00:
+   o registro não é aplicado sozinho. O `DataUltimaAtualizacao` do produto 11 é 12/11/2026 16:36:48, igual ao do
+   produto 1 (que tem preço, posto por outro caminho): alguma rotina passou pelos produtos e não aplicou o registro.
+2. Procure o registro 1 (`seqLogPreco`) na tela do Consinco: log ou importação de preços, alteração manual de preço,
+   aprovação ou liberação de preço. Ele está esperando aprovação ou processamento?
+3. Teste `inclusao-preco-completa` com o mesmo corpo e outro preço. Ela pode fazer o processo inteiro (registrar e aplicar).
+4. Teste com `dtaProgAlteracao` preenchida com a data e hora atuais.
+5. Pergunte à TOTVS qual rotina aplica os registros de `inclusao-preco-simples`.
+6. Ainda em aberto: basta `seqProduto`, ou é preciso `codAcesso` ou `cnpj`? Qual o tamanho máximo de `motivoAltManual`?
+
+## Fornecedor que já existe como pessoa
+
+Pela API não há rota para transformar uma pessoa existente em fornecedor. Quando o CNPJ já existe como pessoa,
+a tela de revisão avisa e o operador escolhe:
+
+- cadastrar o fornecedor pela tela do Consinco;
+- ou excluir a pessoa no Consinco para o C5Facil criar o fornecedor.
+
+O C5Facil nunca exclui nada. Se aparecer uma rota para isso, ela entra em `app/importacao/fornecedor.py`.
+
+## Decisões da equipe
+
+- **Família**: no VF ela só agrupa produtos parecidos e não é a família do Consinco. Por isso o padrão é uma família
+  por produto (`familia_agrupar_pela_origem = N`), com o nome do produto. A família do VF aparece na proposta só
+  como informação. Com `S`, o C5Facil volta a sugerir a família de um produto irmão que já está no Consinco.
+- **Categoria (árvore mercadológica)**: fica fora da importação de propósito. A árvore atual é a padrão do Consinco; a
+  equipe vai montar à mão até 3 níveis parecidos com seção › grupo › subgrupo do VF. Depois disso dá para criar uma
+  equivalência de subgrupo do VF → categoria do Consinco.
+- **Marca**: não é usada. Vai sempre a marca do parâmetro `marca_padrao` (1 = SEM MARCA), salvo equivalência cadastrada.
+- **Códigos de venda**: todo código auxiliar do VF da unidade (EAN ou LITERAL) vai como `E` com `IndUtilVenda = S`.
+  Sem nenhum, o código do VF vai também como código interno, com `S`, para o produto vender no caixa.
+- **Ainda fora da importação**: o código do produto no fornecedor (`referencia` no VF, `TipoCodigo F` no Consinco) e os
+  códigos de caixa (código auxiliar com fator maior que 1, que pede uma embalagem com essa quantidade). Eles aparecem só
+  em "Outros códigos", junto com os códigos que têm letras.

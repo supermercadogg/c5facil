@@ -1,0 +1,100 @@
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/produtos/consulta/298520`:
+```json
+{
+    "id": 298520,
+    "subgrupoId": 10,
+    "grupoId": 15,
+    "secaoId": 9,
+    "naturezaDeImpostoFederalId": 0,
+    "ncmId": "21041011",
+    "quantidadeEtiqueta": 1,
+    "diasDeSeguranca": 0,
+    "descricao": "SAZON CALDO LEV CARNE 37,5G",
+    "descricaoReduzida": "SAZON LEV CARN 37,5G",
+    "tributacaoId": "F00",
+    "controlaNumeroSerie": false,
+    "tabelaA": "NACIONAL",
+    "tipoBonificacao": "NAO_GERA_PONTOS",
+    "controlaEstoque": true,
+    "participaCotacao": true,
+    "associacao": "NORMAL",
+    "composicao": "NORMAL",
+    "enviaBalanca": false,
+    "descricaoVariavel": false,
+    "foraDeLinha": "N",
+    "unidadeDeCompra": "UN",
+    "unidadeDeReferencia": "UN",
+    "precoVariavel": false,
+    "indiceAT": "ARREDONDA",
+    "producao": "TERCEIROS",
+    "nomeclaturaMercosulId": "21041011",
+    "nomeclaturaMercosulExcecaoId": "00",
+    "finalidadeProduto": "COMERCIALIZACAO",
+    "altura": "",
+    "largura": "",
+    "comprimento": "",
+    "unidadeDeVenda": "UN",
+    "permiteDesconto": true,
+    "compoeTotalDaNota": true,
+    "ativoNoEcommerce": false,
+    "atualizaFamilia": false,
+    "frenteLoja": false,
+    "itensEmbalagem": 1.000,
+    "itensEmbalagemVenda": 1.00,
+    "itensEmbalagemTransferencia": 1,
+    "custoMedio": 1.00,
+    "qtdMaximaVenda": 0.000,
+    "pesoBruto": 1.000,
+    "pesoLiquido": 1.000,
+    "fatorBonificacao": 0.000,
+    "medidaReferencial": 1.000,
+    "ipi": 0.0000,
+    "valorAgregacao": 0.00,
+    "percentualPerda": 0.00,
+    "dataInclusao": "2021-04-27T03:00:00.000+00:00",
+    "dataAlteracao": "2026-06-02T17:05:40.545+00:00",
+    "comissaoCapitacao": 0.00,
+    "comissaoProducao": 0.00,
+    "comissaoVenda": 0.00,
+    "pagaComissao": false,
+    "pesoVariavel": "NAO",
+    "generoId": 21,
+    "situacaoFiscalId": 9,
+    "situacaoFiscalSaidaId": 133,
+    "funcionarioId": 1,
+    "aplicacoesIds": [],
+    "caracteristicasIds": [],
+    "regimesDoProduto": [
+        {
+            "lojaId": 1,
+            "regimeEstadualId": 3
+        }
+    ],
+    "codigosBeneficioFiscal": [],
+    "itensImpostosFederais": [
+        {
+            "id": "03"
+        },
+        {
+            "id": "16"
+        }
+    ],
+    "pautasDoProduto": [],
+    "estoqueDoProduto": [],
+    "familiaId": 78,
+    "bloqueadoCompra": false
+}
+```
+
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/familias/78`:
+```json
+{
+    "id": 78,
+    "descricao": "SAZON LEV 37,5G",
+    "utilizaPrecoPorQuantidade": false,
+    "produtosIds": [
+        298520,
+        298537
+    ]
+}
+```

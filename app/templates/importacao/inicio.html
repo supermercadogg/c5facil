@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Importação do Varejo Fácil · C5Facil{% endblock %}
+{% from "_info.html" import info %}
+{% block conteudo %}
+<h1>Importação › Varejo Fácil</h1>
+<section class="cartao">
+  <form method="post">
+    <label>Códigos dos produtos no Varejo Fácil{{ info('codigos_vf') }}
+      <textarea name="codigos" rows="12" placeholder="Um código por linha. Pode colar direto da planilha do relatório." required></textarea>
+    </label>
+    <p class="dica">O C5Facil confere cada código no Consinco. Os que já existem lá são separados; os outros viram uma
+      proposta para você revisar. Nada é gravado sem a sua aprovação.</p>
+    <button type="submit">Preparar</button>
+  </form>
+</section>
+
+{% if lotes %}
+<h2>Listas anteriores</h2>
+<table>
+  <thead><tr><th>Lista</th><th>Criada por</th><th>Quando</th><th>Itens</th><th>Situação</th></tr></thead>
+  <tbody>
+  {% for l in lotes %}
+    <tr>
+      <td><a href="/importacao/lotes/{{ l.id }}">Lista {{ l.id }}</a></td>
+      <td>{{ l.criado_por }}</td>
+      <td>{{ l.criado_em.strftime('%d/%m/%Y %H:%M') }}</td>
+      <td>{{ l.total }}</td>
+      <td>{{ {'preparando': 'Preparando…', 'pronto': 'Pronta', 'erro': 'Parou'}[l.situacao] }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

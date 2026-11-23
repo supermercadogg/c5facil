@@ -1,0 +1,17 @@
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/produtos/7681/codigos-auxiliares`:
+```
+{
+    "start": 0,
+    "count": 1,
+    "total": 1,
+    "items": [
+        {
+            "id": "07891000364918",
+            "tipo": "EAN",
+            "fator": 1.000,
+            "eanTributado": true,
+            "produtoId": 7681
+        }
+    ]
+}
+```

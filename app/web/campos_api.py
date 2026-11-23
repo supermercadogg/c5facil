@@ -1,0 +1,405 @@
+"""De onde vem (Varejo Fácil) e para onde vai (Consinco) cada campo das telas, em campos JSON das APIs.
+
+Aparece no ícone “i” ao lado de cada campo, para ajudar no debug. Cada entrada tem:
+  vf:       lista de (rota, campo) lidos no VF; vazia = não vem do VF.
+  consinco: lista de (rota, campo) gravados ou lidos no Consinco; vazia = não vai para o Consinco.
+  obs:      observação curta (opcional).
+Mantenha em dia quando mudar um mapeamento em app/fontes/, app/importacao/ ou app/precos/.
+"""
+
+# Varejo Fácil
+VF_PRODUTO = "GET /v1/produto/produtos/{id}"
+VF_CODIGOS = "GET /v1/produto/produtos/{id}/codigos-auxiliares"
+VF_FORNECEDORES = "GET /v1/produto/produtos/{id}/fornecedores"
+VF_FORNECEDOR = "GET /v1/pessoa/fornecedores/{id}"
+VF_FAMILIA = "GET /v1/produto/familias/{id}"
+VF_MARCA = "GET /v1/produto/marcas/{id}"
+VF_PRECO = "GET /v1/produto/precos?q=produtoId=={id};lojaId=={loja}"
+VF_EAN = "GET /v1/produto/codigos-auxiliares?q=id=={ean}"
+VF_IMPOSTO = "GET /v1/fiscal/impostos-federais/{id}"
+
+# Consinco
+C_PRODUTO = "POST SMProdutosAPI/api/v4/produtos/produto"
+C_CODIGO = "GET CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo"
+C_FAMILIA = "PATCH CadastrosEstruturaisAPI/api/v1/Familia?idFamilia={id}"
+C_DIVISAO = "PATCH CadastrosEstruturaisAPI/api/v1/Familia/divisao?idFamilia={id}&idDivisao={div}"
+C_LISTA = "POST CadastrosEstruturaisAPI/api/v1/Familia/lista-venda"
+C_FORNECEDOR = "POST CadastrosEstruturaisAPI/api/v1/Fornecedor"
+C_FORN_BUSCA = "GET CadastrosEstruturaisAPI/api/v1/Fornecedor?CpfCnpjFornecedor={doc}"
+C_NCM_BUSCA = "GET CadastrosEstruturaisAPI/api/v1/Ncm?CodNcm={ncm}"
+C_PESSOA_BUSCA = "GET CadastrosEstruturaisAPI/api/v1/Pessoa?CPFCNPJ={doc}"
+C_PRECO_LER = "GET SMProdutosAPI/api/v4/produtos/precos-produtos"
+C_PRECO = "POST PrecificacaoAPI/api/v1/Preco/inclusao-preco-simples"
+
+# Consinco, cadastro pelo CadastrosEstruturaisAPI (parâmetro cadastro_produto_api = estruturais)
+E_FAMILIA = "POST CadastrosEstruturaisAPI/api/v1/Familia"
+E_EMBALAGEM = "POST CadastrosEstruturaisAPI/api/v1/Familia/embalagem"
+E_DIVISAO = "POST CadastrosEstruturaisAPI/api/v1/Familia/divisao"
+E_CATEGORIA = "POST CadastrosEstruturaisAPI/api/v1/Familia/categoria"
+E_FORNECEDOR = "POST CadastrosEstruturaisAPI/api/v1/Familia/vinculo-fornecedor"
+E_PRODUTO = "POST CadastrosEstruturaisAPI/api/v1/Produto"
+E_CODIGO = "POST CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo"
+E_FAMILIA_ERP = "GET CadastrosEstruturaisAPI/api/v1/Familia?IdFamiliaImportacaoErp={id}"
+E_PRODUTO_ERP = "GET CadastrosEstruturaisAPI/api/v1/Produto?IdProdutoImportacaoErp={id}"
+
+DIV = "dadosFamilia.divisoes[0]."
+
+
+def _c(*campos: str, rota: str = C_PRODUTO) -> list[tuple[str, str]]:
+    return [(rota, c) for c in campos]
+
+
+CAMPOS: dict[str, dict] = {
+    # ---- Importação: códigos digitados ----
+    "codigos_vf": {
+        "vf": [(VF_PRODUTO, "id")],
+        "consinco": [(C_CODIGO + "?CodigoAcesso={id}&TipoCodigo=I", "idProduto")],
+        "obs": "O C5Facil procura cada código no Consinco como código de transição; os que existem lá são separados.",
+    },
+    # ---- Produto ----
+    "descricao_completa": {"vf": [(VF_PRODUTO, "descricao")], "consinco": _c("descricaoCompleta")},
+    "descricao_reduzida": {
+        "vf": [(VF_PRODUTO, "descricaoReduzida")],
+        "consinco": _c("descricaoReduzida"),
+        "obs": "Sem descricaoReduzida no VF, usa a descricao. Até 24 caracteres.",
+    },
+    "eans": {
+        "vf": [(VF_CODIGOS, "id (fator = 1)")],
+        "consinco": _c("codigos[].CodigoAcesso", "codigos[].TipoCodigo = E", "codigos[].IndUtilVenda = S"),
+        "obs": "O VF guarda o EAN-13 com zero à esquerda (14 dígitos); vai sem o zero.",
+    },
+    "outros_codigos": {
+        "vf": [(VF_CODIGOS, "id (fator ≠ 1 ou com letras)"), (VF_CODIGOS, "fator")],
+        "consinco": [],
+        "obs": "Só informação: não é enviado.",
+    },
+    "codigo_transicao": {
+        "vf": [(VF_PRODUTO, "id")],
+        "consinco": _c("codigos[].CodigoAcesso", "codigos[].TipoCodigo = I", "codigos[].IndUtilVenda = N"),
+        "obs": "Sem código de barras, o id vai também com TipoCodigo = codigo_interno_tipo e IndUtilVenda = S.",
+    },
+    "unidade": {
+        "vf": [(VF_PRODUTO, "unidadeDeVenda")],
+        "consinco": _c("dadosFamilia.embalagem[0].SiglaEmbalagem"),
+        "obs": "Passa pela equivalência “unidade”.",
+    },
+    "embalagem_sigla": {
+        "vf": [(VF_PRODUTO, "unidadeDeVenda")],
+        "consinco": _c("dadosFamilia.embalagem[0].SiglaEmbalagem", "dadosFamilia.embalagem[0].QtdEmbalagem = 1"),
+        "obs": "Passa pela equivalência “unidade”; sem ela, embalagem_sigla_padrao.",
+    },
+    "embalagem_compra_sigla": {
+        "vf": [(VF_PRODUTO, "unidadeDeCompra")],
+        "consinco": _c("dadosFamilia.embalagem[1].SiglaEmbalagem"),
+    },
+    "embalagem_compra_qtd": {
+        "vf": [(VF_PRODUTO, "itensEmbalagem")],
+        "consinco": _c("dadosFamilia.embalagem[1].QtdEmbalagem", "dadosFamilia.embalagem[1].QtdUnitEmbalagem",
+                       DIV + "embalagemCompraPadrao"),
+    },
+    "pesavel": {
+        "vf": [(VF_PRODUTO, "enviaBalanca"), (VF_PRODUTO, "unidadeDeVenda = KG")],
+        "consinco": _c("dadosFamilia.pesavel"),
+    },
+    "permite_decimal": {
+        "vf": [(VF_PRODUTO, "enviaBalanca"), (VF_PRODUTO, "unidadeDeVenda = KG")],
+        "consinco": _c("dadosFamilia.permiteDecimal"),
+    },
+    "ncm": {
+        "vf": [(VF_PRODUTO, "ncmId")],
+        "consinco": _c("dadosFamilia.codigoNBMSH") + [(C_NCM_BUSCA, "codNcm, status")],
+        "obs": "O C5Facil procura o NCM no cadastro de NCM do Consinco ao abrir a proposta e de novo ao aprovar. Se não "
+               "existir ou estiver inativo, a família nova não é aprovada (parâmetro ncm_inexistente). Só para família "
+               "nova.",
+    },
+    "cest": {"vf": [(VF_PRODUTO, "cest")], "consinco": _c("dadosFamilia.cestCodigo")},
+    **{campo: {
+        "vf": [(VF_PRODUTO, "itensImpostosFederais[].id"), (VF_IMPOSTO, f"tipoImposto = {imposto}"),
+               (VF_IMPOSTO, f"impostoFederal<tabela>.cst{sentido}<regime>")],
+        "consinco": _c(f"dadosFamilia.{api}"),
+        "obs": "Tabela e regime vêm de pis_cofins_tabela_vf e pis_cofins_regime_vf. Só para família nova.",
+    } for campo, imposto, sentido, api in (
+        ("cst_pis_entrada", "PIS", "Entrada", "cstPISEntrada"), ("cst_pis_saida", "PIS", "Saida", "cstPISSaida"),
+        ("cst_cofins_entrada", "COFINS", "Entrada", "cstCOFINSEntrada"),
+        ("cst_cofins_saida", "COFINS", "Saida", "cstCOFINSSaida"))},
+    "vf:PIS": {"vf": [(VF_PRODUTO, "itensImpostosFederais[].id"), (VF_IMPOSTO, "tipoImposto = PIS, descricao"),
+                      (VF_IMPOSTO, "impostoFederalGeral|Varejo|Atacado|Simples.cstEntrada, cstSaida (e Presumido, Simples)")],
+               "consinco": _c("dadosFamilia.cstPISEntrada", "dadosFamilia.cstPISSaida")},
+    "vf:COFINS": {"vf": [(VF_PRODUTO, "itensImpostosFederais[].id"), (VF_IMPOSTO, "tipoImposto = COFINS, descricao"),
+                         (VF_IMPOSTO, "impostoFederalGeral|Varejo|Atacado|Simples.cstEntrada, cstSaida (e Presumido, Simples)")],
+                  "consinco": _c("dadosFamilia.cstCOFINSEntrada", "dadosFamilia.cstCOFINSSaida")},
+    "origem": {
+        "vf": [],
+        "consinco": [(C_DIVISAO, "codOrigemTrib")],
+        "obs": "Não vem do VF (o tabelaA não é usado): vale origem_padrao. SMProdutos: vai num PATCH logo depois do produto; "
+               "CadastrosEstruturais: vai no POST da divisão.",
+    },
+    "marca": {"vf": [(VF_PRODUTO, "marcaId"), (VF_MARCA, "descricao")], "consinco": []},
+    "id_marca": {
+        "vf": [(VF_PRODUTO, "marcaId")],
+        "consinco": _c("dadosFamilia.idMarca"),
+        "obs": "Passa pela equivalência “marca”; sem ela, marca_padrao.",
+    },
+    "fornecedor": {
+        "vf": [(VF_FORNECEDORES, "fornecedorId (nivel = PRINCIPAL primeiro)"), (VF_FORNECEDOR, "nome"),
+               (VF_FORNECEDOR, "numeroDoDocumento")],
+        "consinco": [],
+    },
+    "fornecedor_cnpj": {
+        "vf": [(VF_FORNECEDORES, "fornecedorId"), (VF_FORNECEDOR, "numeroDoDocumento")],
+        "consinco": _c("dadosFamilia.fornecedores[0].cnpj", "dadosFamilia.fornecedores[0].fornecedorPrincipal = S"),
+    },
+    "familia_vf": {
+        "vf": [(VF_PRODUTO, "familiaId"), (VF_FAMILIA, "descricao"), (VF_FAMILIA, "produtosIds")],
+        "consinco": [],
+        "obs": "Só informação, salvo familia_agrupar_pela_origem = S.",
+    },
+    "familia_existente": {
+        "vf": [(VF_FAMILIA, "produtosIds")],
+        "consinco": [(C_CODIGO + "?CodigoAcesso={irmão}&TipoCodigo=I", "idFamilia"), (C_PRODUTO, "seqFamilia")],
+        "obs": "Com família existente, dadosFamilia não é enviado.",
+    },
+    "seq_familia": {"vf": [], "consinco": _c("seqFamilia")},
+    "familia_nova": {
+        "vf": [],
+        "consinco": [(C_PRODUTO, "dadosFamilia"), (C_DIVISAO, "codOrigemTrib"), (C_FAMILIA, "atualizNcmIpi"),
+                     (C_LISTA, "idLista, status")],
+        "obs": "SMProdutos: depois do POST, “Completar a família” grava origem, IPI conforme NCM e lista de venda. "
+               "CadastrosEstruturais: tudo vai já nos POSTs de cada parte.",
+    },
+    "familia_nome": {
+        "vf": [(VF_PRODUTO, "descricao"), (VF_FAMILIA, "descricao (só com familia_agrupar_pela_origem = S)")],
+        "consinco": _c("dadosFamilia.familia"),
+    },
+    "tributacao_categoria": {
+        "vf": [],
+        "consinco": _c(DIV + "numeroTributacao", DIV + "idCategoria", "dadosFamilia.IndicadorVasilhame",
+                       "dadosFamilia.permiteMultiplicacao"),
+        "obs": "Vêm das Configurações, não da tela.",
+    },
+    "id_consinco": {"vf": [], "consinco": [(C_PRODUTO, "resposta: seqProduto"), (C_CODIGO, "idProduto")]},
+    "metodo_cadastro": {
+        "vf": [],
+        "consinco": [(C_PRODUTO, "(smprodutos: um POST)"), (E_FAMILIA, "(estruturais: um POST por parte)"),
+                     (E_PRODUTO, "(estruturais)")],
+        "obs": "Vem do parâmetro cadastro_produto_api. Um cadastro começado pelo CadastrosEstruturais termina por ele. "
+               "Fica na coluna metodo_cadastro da auditoria.",
+    },
+    "pendentes_estruturais": {
+        "vf": [],
+        "consinco": [(E_FAMILIA_ERP, "idFamilia"),
+                     ("GET CadastrosEstruturaisAPI/api/v1/Familia?IdFamilia={id}&Expand=familiaEmbalagem,familiaDivisao,"
+                      "familiaCategoria,familiaFornecedor,listaVenda", "familiaEmbalagem[], familiaDivisao[], ..."),
+                     (E_PRODUTO_ERP, "idProduto"), (C_CODIGO + "?CodigoAcesso={codigo}&TipoCodigo={tipo}", "idProduto")],
+        "obs": "Antes de cada POST que falta, confere com estes GETs; só grava o que não está lá.",
+    },
+    "pendentes_familia": {
+        "vf": [],
+        "consinco": [("GET CadastrosEstruturaisAPI/api/v1/Familia?IdFamilia={id}&Expand=familiaDivisao,listaVenda",
+                      "familiaDivisao[].codOrigemTrib, atualizNcmIpi, listaVenda[]"),
+                     (C_DIVISAO, "codOrigemTrib"), (C_FAMILIA, "atualizNcmIpi"), (C_LISTA, "idLista, status")],
+        "obs": "Confere com o GET antes; só grava o que falta.",
+    },
+    # ---- Fornecedor ----
+    "forn:situacao": {
+        "vf": [(VF_FORNECEDORES, "fornecedorId"), (VF_FORNECEDOR, "numeroDoDocumento")],
+        "consinco": [(C_FORN_BUSCA, "idFornecedor"), (C_PESSOA_BUSCA, "idPessoa, nomeRazaoSocial")],
+    },
+    "forn:documento": {
+        "vf": [(VF_FORNECEDOR, "numeroDoDocumento"), (VF_FORNECEDOR, "tipoDePessoa")],
+        "consinco": _c("pessoa.numeroCPFCNPJ (sem os 2 dígitos)", "pessoa.digitoCPFCNPJ", "pessoa.tipoPessoa",
+                       rota=C_FORNECEDOR),
+    },
+    "forn:razao_social": {"vf": [(VF_FORNECEDOR, "nome")], "consinco": _c("pessoa.nomeRazaoSocial", rota=C_FORNECEDOR)},
+    "forn:fantasia": {"vf": [(VF_FORNECEDOR, "fantasia")], "consinco": _c("pessoa.fantasia", rota=C_FORNECEDOR)},
+    "forn:inscricao_estadual": {
+        "vf": [(VF_FORNECEDOR, "numeroDeIdentificacao")],
+        "consinco": _c("pessoa.inscricaoEstadualRG", rota=C_FORNECEDOR),
+    },
+    "forn:contribuinte_icms": {
+        "vf": [(VF_FORNECEDOR, "tipoContribuinte = CONTRIBUINTE")],
+        "consinco": _c("pessoa.contribuinteICMS", rota=C_FORNECEDOR),
+    },
+    "forn:produtor_rural": {
+        "vf": [(VF_FORNECEDOR, "produtorRural")], "consinco": _c("pessoa.produtorRural", rota=C_FORNECEDOR),
+    },
+    "forn:tipo": {
+        "vf": [(VF_FORNECEDOR, "tipoDeFornecedor")],
+        "consinco": _c("tipo", rota=C_FORNECEDOR),
+        "obs": "Passa pela equivalência “tipo_fornecedor”; sem ela, fornecedor_tipo_padrao.",
+    },
+    "forn:cep": {"vf": [(VF_FORNECEDOR, "endereco.cep")], "consinco": _c("pessoa.cep", rota=C_FORNECEDOR)},
+    "forn:cidade": {"vf": [(VF_FORNECEDOR, "endereco.municipio")], "consinco": _c("pessoa.nomeCidade", rota=C_FORNECEDOR)},
+    "forn:uf": {"vf": [(VF_FORNECEDOR, "endereco.uf")], "consinco": _c("pessoa.ufCidade", rota=C_FORNECEDOR)},
+    "forn:bairro": {"vf": [(VF_FORNECEDOR, "endereco.bairro")], "consinco": _c("pessoa.nomeBairro", rota=C_FORNECEDOR)},
+    "forn:tipo_logradouro": {
+        "vf": [(VF_FORNECEDOR, "endereco.logradouro (primeira palavra)")],
+        "consinco": _c("pessoa.tipoLogradouro", rota=C_FORNECEDOR),
+        "obs": "Passa pela equivalência “tipo_logradouro”.",
+    },
+    "forn:logradouro": {
+        "vf": [(VF_FORNECEDOR, "endereco.logradouro")],
+        "consinco": _c("pessoa.nomeLogradouro", rota=C_FORNECEDOR),
+        "obs": "Sem o tipo, quando a primeira palavra tem equivalência.",
+    },
+    "forn:numero": {"vf": [(VF_FORNECEDOR, "endereco.numero")], "consinco": _c("pessoa.numeroLogradouro", rota=C_FORNECEDOR)},
+    "forn:complemento": {
+        "vf": [(VF_FORNECEDOR, "endereco.complemento")], "consinco": _c("pessoa.complementoLogradouro", rota=C_FORNECEDOR),
+    },
+    "forn:email": {"vf": [(VF_FORNECEDOR, "email")], "consinco": _c("pessoa.email", rota=C_FORNECEDOR)},
+    # ---- Preços ----
+    "preco:produto": {
+        "vf": [],
+        "consinco": [(C_CODIGO + "?TipoCodigo=I", "idProduto, codigoAcesso"), (C_PRECO_LER, "DescCompleta")],
+    },
+    "preco:codigo_vf": {
+        "vf": [(VF_PRECO, "produtoId"), (VF_EAN, "produtoId (quando achado pelo EAN)")],
+        "consinco": [(C_CODIGO + "?TipoCodigo=I", "codigoAcesso"), (C_CODIGO + "?SeqProduto={id}&TipoCodigo=E", "codigoAcesso")],
+    },
+    "preco:consinco": {
+        "vf": [],
+        "consinco": [(C_PRECO_LER, "PrecoVenda (linha com Embalagem = precos_embalagem_consinco)")],
+    },
+    "preco:vf": {"vf": [(VF_PRECO, "precoVenda1")], "consinco": [], "obs": "precoOferta1 (oferta) não entra."},
+    "preco:gravar": {
+        "vf": [(VF_PRECO, "precoVenda1")],
+        "consinco": _c("preco", "seqProduto", "qtdEmbalagem", "nroEmpresa", "nroSegmento", "motivoAltManual",
+                       rota=C_PRECO),
+        "obs": "Só registra a alteração; ainda não aplica o preço (veja docs/pendencias.md).",
+    },
+    # ---- Configurações: parâmetros ----
+    "param:tributacao_padrao": {"vf": [], "consinco": _c(DIV + "numeroTributacao")},
+    "param:origem_padrao": {"vf": [], "consinco": [(C_DIVISAO, "codOrigemTrib")]},
+    "param:divisao_padrao": {"vf": [], "consinco": _c(DIV + "numeroDivisao")},
+    "param:comprador_padrao": {"vf": [], "consinco": _c(DIV + "idComprador")},
+    "param:finalidade_familia": {"vf": [], "consinco": _c(DIV + "finalidadeFamilia")},
+    "param:forma_abastecimento": {"vf": [], "consinco": _c(DIV + "formaAbastecimento")},
+    "param:marca_padrao": {"vf": [], "consinco": _c("dadosFamilia.idMarca")},
+    "param:categoria_padrao": {"vf": [], "consinco": _c(DIV + "idCategoria")},
+    "param:permite_multiplicacao": {"vf": [], "consinco": _c("dadosFamilia.permiteMultiplicacao")},
+    "param:familia_ipi_conforme_ncm": {"vf": [], "consinco": [(C_FAMILIA, "atualizNcmIpi")]},
+    "param:familia_lista_venda": {"vf": [], "consinco": [(C_LISTA, "idLista")]},
+    "param:familia_lista_venda_status": {"vf": [], "consinco": [(C_LISTA, "status")]},
+    "param:familia_vasilhame": {"vf": [], "consinco": _c("dadosFamilia.IndicadorVasilhame")},
+    "param:pis_cofins_tabela_vf": {"vf": [(VF_IMPOSTO, "impostoFederal<tabela>")], "consinco": []},
+    "param:pis_cofins_regime_vf": {"vf": [(VF_IMPOSTO, "cstEntrada<regime>, cstSaida<regime>")], "consinco": []},
+    "param:embalagem_sigla_padrao": {"vf": [], "consinco": _c("dadosFamilia.embalagem[0].SiglaEmbalagem")},
+    "param:fornecedor_cnpj_padrao": {"vf": [], "consinco": _c("dadosFamilia.fornecedores[0].cnpj")},
+    "param:fornecedor_tipo_padrao": {"vf": [], "consinco": _c("tipo", rota=C_FORNECEDOR)},
+    "param:fornecedor_condicao_frete": {"vf": [], "consinco": _c("condicaoFrete", rota=C_FORNECEDOR)},
+    "param:fornecedor_micro_empresa": {
+        "vf": [], "consinco": _c("microEmpresa", "pessoa.microEmpresa", rota=C_FORNECEDOR),
+    },
+    "param:fornecedor_pais": {"vf": [], "consinco": _c("pessoa.paisCidade", rota=C_FORNECEDOR)},
+    "param:familia_agrupar_pela_origem": {
+        "vf": [(VF_PRODUTO, "familiaId"), (VF_FAMILIA, "descricao, produtosIds")],
+        "consinco": [(C_PRODUTO, "seqFamilia ou dadosFamilia.familia")],
+    },
+    "param:codigo_interno_tipo": {"vf": [(VF_PRODUTO, "id")], "consinco": _c("codigos[].TipoCodigo")},
+    "param:precos_loja_vf": {"vf": [(VF_PRECO, "lojaId")], "consinco": []},
+    "param:precos_empresa_consinco": {
+        "vf": [], "consinco": [(C_PRECO_LER, "modelo.nroEmpresa"), (C_PRECO, "nroEmpresa")],
+    },
+    "param:precos_segmento_consinco": {
+        "vf": [], "consinco": [(C_PRECO_LER, "modelo.numeroSegmento"), (C_PRECO, "nroSegmento")],
+    },
+    "param:precos_embalagem_consinco": {"vf": [], "consinco": [(C_PRECO_LER, "Embalagem"), (C_PRECO, "qtdEmbalagem")]},
+    "param:precos_tolerancia": {"vf": [(VF_PRECO, "precoVenda1")], "consinco": [(C_PRECO_LER, "PrecoVenda")],
+                                "obs": "Só compara; não é enviado."},
+    "param:precos_gravacao": {"vf": [], "consinco": [(C_PRECO, "(rota usada)")]},
+    "param:precos_motivo": {"vf": [], "consinco": _c("motivoAltManual", rota=C_PRECO)},
+    # ---- Configurações: equivalências ----
+    "equiv:unidade": {
+        "vf": [(VF_PRODUTO, "unidadeDeVenda"), (VF_PRODUTO, "unidadeDeCompra")],
+        "consinco": _c("dadosFamilia.embalagem[].SiglaEmbalagem"),
+    },
+    "equiv:marca": {"vf": [(VF_PRODUTO, "marcaId")], "consinco": _c("dadosFamilia.idMarca")},
+    "equiv:tipo_fornecedor": {"vf": [(VF_FORNECEDOR, "tipoDeFornecedor")], "consinco": _c("tipo", rota=C_FORNECEDOR)},
+    "equiv:tipo_logradouro": {
+        "vf": [(VF_FORNECEDOR, "endereco.logradouro (primeira palavra)")],
+        "consinco": _c("pessoa.tipoLogradouro", rota=C_FORNECEDOR),
+    },
+}
+
+# Para onde vai cada campo no cadastro pelo CadastrosEstruturaisAPI (aparece junto com o SMProdutos).
+_ESTRUTURAIS = {
+    "codigos_vf": [(E_PRODUTO_ERP, "idProdutoImportacaoERP")],
+    "descricao_completa": [(E_PRODUTO, "descricaoCompleta")],
+    "descricao_reduzida": [(E_PRODUTO, "descricaoReduzida")],
+    "eans": [(E_CODIGO, "codigoAcesso"), (E_CODIGO, "tipoCodigo = E"), (E_CODIGO, "indUtilVenda = S")],
+    "codigo_transicao": [(E_CODIGO, "codigoAcesso"), (E_CODIGO, "tipoCodigo = I"), (E_CODIGO, "indUtilVenda = N"),
+                         (E_PRODUTO, "idProdutoImportacaoERP"), (E_FAMILIA, "idFamiliaImportacaoERP")],
+    "unidade": [(E_EMBALAGEM, "embalagem")],
+    "embalagem_sigla": [(E_EMBALAGEM, "embalagem"), (E_EMBALAGEM, "qtdPorEmbalagem = 1")],
+    "embalagem_compra_sigla": [(E_EMBALAGEM, "embalagem (2º POST)")],
+    "embalagem_compra_qtd": [(E_EMBALAGEM, "qtdPorEmbalagem, qtdUnidEmbalagem (2º POST)"), (E_DIVISAO, "padraoEmbCompra")],
+    "pesavel": [(E_FAMILIA, "pesavel")],
+    "permite_decimal": [(E_FAMILIA, "pmtDecimal")],
+    "ncm": [(E_FAMILIA, "codNbmsh")],
+    "cest": [(E_FAMILIA, "codCest")],
+    "cst_pis_entrada": [(E_FAMILIA, "situacaoNfPis")],
+    "cst_pis_saida": [(E_FAMILIA, "situacaoNfPisSai")],
+    "cst_cofins_entrada": [(E_FAMILIA, "situacaoNfCofins")],
+    "cst_cofins_saida": [(E_FAMILIA, "situacaoNfCofinsSai")],
+    "vf:PIS": [(E_FAMILIA, "situacaoNfPis, situacaoNfPisSai")],
+    "vf:COFINS": [(E_FAMILIA, "situacaoNfCofins, situacaoNfCofinsSai")],
+    "origem": [(E_DIVISAO, "codOrigemTrib")],
+    "id_marca": [(E_FAMILIA, "idMarca")],
+    "fornecedor_cnpj": [(C_FORN_BUSCA, "idFornecedor"), (E_FORNECEDOR, "idFornecedor"), (E_FORNECEDOR, "principal = S")],
+    "familia_existente": [(E_PRODUTO, "idFamilia")],
+    "seq_familia": [(E_PRODUTO, "idFamilia")],
+    "familia_nova": [(E_FAMILIA, "(sem idFamilia: o Consinco tira da sequência)"), (E_EMBALAGEM, "..."),
+                     (E_DIVISAO, "..."), (E_FORNECEDOR, "..."), (C_LISTA, "...")],
+    "familia_nome": [(E_FAMILIA, "nomeFamilia (até 35)")],
+    "tributacao_categoria": [(E_DIVISAO, "idTributacao"), (E_CATEGORIA, "idCategoria"), (E_FAMILIA, "indVasilhame"),
+                             (E_FAMILIA, "pmtMultiplicacao")],
+    "id_consinco": [(E_PRODUTO, "resposta: idProduto")],
+    "param:tributacao_padrao": [(E_DIVISAO, "idTributacao")],
+    "param:origem_padrao": [(E_DIVISAO, "codOrigemTrib")],
+    "param:divisao_padrao": [(E_DIVISAO, "idDivisao")],
+    "param:comprador_padrao": [(E_DIVISAO, "idComprador")],
+    "param:finalidade_familia": [(E_DIVISAO, "finalidadeFamilia")],
+    "param:forma_abastecimento": [(E_DIVISAO, "formaAbastecimento")],
+    "param:marca_padrao": [(E_FAMILIA, "idMarca")],
+    "param:categoria_padrao": [(E_CATEGORIA, "idCategoria")],
+    "param:permite_multiplicacao": [(E_FAMILIA, "pmtMultiplicacao")],
+    "param:familia_ipi_conforme_ncm": [(E_FAMILIA, "atualizNcmIpi")],
+    "param:familia_vasilhame": [(E_FAMILIA, "indVasilhame")],
+    "param:embalagem_sigla_padrao": [(E_EMBALAGEM, "embalagem")],
+    "param:fornecedor_cnpj_padrao": [(E_FORNECEDOR, "idFornecedor (do CNPJ)")],
+    "param:codigo_interno_tipo": [(E_CODIGO, "tipoCodigo")],
+    "equiv:unidade": [(E_EMBALAGEM, "embalagem")],
+    "equiv:marca": [(E_FAMILIA, "idMarca")],
+}
+CAMPOS.update({
+    "param:cadastro_produto_api": {"vf": [], "consinco": [(C_PRODUTO, "smprodutos"), (E_FAMILIA, "estruturais"),
+                                                          (E_PRODUTO, "estruturais")]},
+    "param:familia_checa_peso": {"vf": [], "consinco": [(E_FAMILIA, "checaPeso")]},
+    "param:familia_fator_atendimento": {"vf": [], "consinco": [(E_DIVISAO, "fatorAtendimento")]},
+    "param:familia_margem_lucro": {"vf": [], "consinco": [(E_DIVISAO, "margemLucroDivisao")]},
+    "param:produto_processo_fabricacao": {"vf": [], "consinco": [(E_PRODUTO, "processoFabricacao")]},
+    "param:ncm_inexistente": {"vf": [], "consinco": [(C_NCM_BUSCA, "codNcm, status")]},
+})
+for _chave, _pares in _ESTRUTURAIS.items():
+    CAMPOS[_chave]["consinco"] = CAMPOS[_chave]["consinco"] + _pares
+
+# Detalhes do produto no VF que aparecem como estão no JSON (ItemFonte.detalhes).
+for _k in ("codigoInterno", "tabelaA", "secaoId", "grupoId", "subgrupoId", "pesoBruto", "pesoLiquido", "foraDeLinha",
+           "dataInclusao", "dataAlteracao"):
+    CAMPOS[f"vf:{_k}"] = {"vf": [(VF_PRODUTO, _k)], "consinco": [], "obs": "Só informação: não é enviado."}
+CAMPOS["vf:referencia no fornecedor"] = {
+    "vf": [(VF_FORNECEDORES, "referencia")], "consinco": [], "obs": "Ainda fora da importação (seria TipoCodigo F).",
+}
+
+
+def _agrupar(pares: list[tuple[str, str]]) -> list[tuple[str, list[str]]]:
+    """Junta os campos da mesma rota, na ordem em que aparecem."""
+    grupos: dict[str, list[str]] = {}
+    for rota, campo in pares:
+        grupos.setdefault(rota, []).append(campo)
+    return list(grupos.items())
+
+
+# Forma usada pelas telas (macro info em templates/_info.html).
+CAMPOS_TELA = {chave: {"vf": _agrupar(c["vf"]), "consinco": _agrupar(c["consinco"]), "obs": c.get("obs", "")}
+               for chave, c in CAMPOS.items()}

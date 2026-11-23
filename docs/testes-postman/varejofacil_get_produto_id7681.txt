@@ -1,0 +1,73 @@
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/produtos/7681`:
+```json
+{
+    "id": 7681,
+    "subgrupoId": 1,
+    "grupoId": 1,
+    "secaoId": 19,
+    "ncmId": "18063110",
+    "cest": 1700200,
+    "diasDeSeguranca": 0,
+    "descricao": "PRESTIGIO MORANGO/CHOCOLATE 33G",
+    "descricaoReduzida": "PRESTIGIO MORANGO/CH",
+    "controlaNumeroSerie": false,
+    "tabelaA": "NACIONAL",
+    "tipoBonificacao": "NAO_GERA_PONTOS",
+    "controlaEstoque": true,
+    "participaCotacao": true,
+    "associacao": "NORMAL",
+    "composicao": "NORMAL",
+    "controlaValidade": false,
+    "enviaBalanca": false,
+    "foraDeLinha": "N",
+    "unidadeDeCompra": "CX",
+    "tipoIPI": "PERCENTUAL",
+    "precoVariavel": false,
+    "indiceAT": "ARREDONDA",
+    "producao": "TERCEIROS",
+    "nomeclaturaMercosulId": "18063110",
+    "nomeclaturaMercosulExcecaoId": "00",
+    "finalidadeProduto": "COMERCIALIZACAO",
+    "incentivoZonaFranca": "S",
+    "altura": "",
+    "largura": "",
+    "comprimento": "",
+    "unidadeDeVenda": "UN",
+    "textoDaReceita": " ",
+    "permiteDesconto": false,
+    "compoeTotalDaNota": true,
+    "ativoNoEcommerce": false,
+    "atualizaFamilia": false,
+    "frenteLoja": false,
+    "itensEmbalagem": 30.000,
+    "itensEmbalagemVenda": 1.00,
+    "itensEmbalagemTransferencia": 1.000,
+    "dataInclusao": "2022-10-20T18:29:32.257+00:00",
+    "dataAlteracao": "2026-06-02T13:53:38.482+00:00",
+    "pagaComissao": false,
+    "pesoVariavel": "NAO",
+    "generoId": 18,
+    "situacaoFiscalId": 9,
+    "situacaoFiscalSaidaId": 133,
+    "localDeImpressaoId": 0,
+    "aplicacoesIds": [],
+    "caracteristicasIds": [],
+    "regimesDoProduto": [
+        {
+            "lojaId": 1,
+            "regimeEstadualId": 3
+        }
+    ],
+    "itensImpostosFederais": [
+        {
+            "id": "03"
+        },
+        {
+            "id": "16"
+        }
+    ],
+    "pautasDoProduto": [],
+    "estoqueDoProduto": [],
+    "bloqueadoCompra": false
+}
+```

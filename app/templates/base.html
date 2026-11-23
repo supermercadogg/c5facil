@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}C5Facil{% endblock %}</title>
+  <link rel="stylesheet" href="/static/estilo.css">
+  {% block cabeca %}{% endblock %}
+</head>
+<body>
+  <header class="topo">
+    <a class="marca" href="/">C5Facil</a>
+    {% if usuario %}
+    <nav>
+      <details class="menu">
+        <summary>Importação</summary>
+        <a href="/importacao/varejo-facil">Varejo Fácil</a>
+        <a href="/precos">Sincronização de preços</a>
+      </details>
+      <a href="/configuracoes">Configurações</a>
+      <a href="/auditoria">Histórico de gravações</a>
+    </nav>
+    <form method="post" action="/sair" class="sair">
+      <span>{{ usuario.nome or usuario.usuario }}</span>
+      <button type="submit" class="link">Sair</button>
+    </form>
+    {% endif %}
+  </header>
+  <main>
+    {% if aviso %}<div class="aviso {{ aviso.tipo }}">{{ aviso.texto }}</div>{% endif %}
+    {% block conteudo %}{% endblock %}
+  </main>
+  <script>
+    // Ícone "i": abre a dica para a esquerda quando ele está na metade direita da tela.
+    ["mouseover", "focusin"].forEach(function (evento) {
+      document.addEventListener(evento, function (e) {
+        var icone = e.target.closest && e.target.closest(".info");
+        if (icone) icone.classList.toggle("a-direita", icone.getBoundingClientRect().left > window.innerWidth / 2);
+      });
+    });
+  </script>
+</body>
+</html>

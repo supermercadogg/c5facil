@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Comparação {{ lote.id }} · C5Facil{% endblock %}
+{% from "_info.html" import info %}
+{% block cabeca %}{% if lote.situacao == 'preparando' %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block conteudo %}
+<p><a href="/precos">‹ Sincronização de preços</a></p>
+<h1>Comparação {{ lote.id }}</h1>
+{% if lote.situacao == 'preparando' %}
+  <div class="aviso">Comparando: {{ lote.processados }} de {{ lote.total or '?' }} produtos. A página atualiza sozinha.</div>
+{% elif lote.mensagem %}
+  <div class="aviso {{ 'erro' if lote.situacao == 'erro' }}">{{ lote.mensagem }}</div>
+{% endif %}
+
+<form method="post" action="/precos/lotes/{{ lote.id }}/gravar">
+  <p class="dica">Marque os itens que devem ficar com o preço da coluna “Gravar”. Você pode mudar o valor antes de gravar.
+    Cada item marcado é conferido de novo no Consinco antes de gravar.</p>
+  <table>
+    <thead><tr><th></th><th>Produto{{ info('preco:produto') }}</th><th>Código VF{{ info('preco:codigo_vf') }}</th><th>Consinco{{ info('preco:consinco') }}</th><th>Varejo Fácil{{ info('preco:vf') }}</th><th>Gravar{{ info('preco:gravar') }}</th><th>Situação</th></tr></thead>
+    <tbody>
+    {% for p in propostas %}
+      {% set c = p.comparacao or {} %}
+      {% set editavel = p.situacao in ('pendente', 'falha', 'verificar') and c.preco_fonte is number %}
+      <tr class="situacao-{{ p.situacao }}">
+        <td>{% if editavel %}<input type="checkbox" name="marcado" value="{{ p.id }}" aria-label="Gravar {{ p.resumo }}">{% endif %}</td>
+        <td>{{ p.resumo }} <small>({{ c.id_produto }})</small></td>
+        <td>{{ c.chave_na_fonte or p.chave_fonte }}{% if c.achado_por == 'ean' %} <small>achado pelo EAN</small>{% endif %}</td>
+        <td>{{ c.preco_consinco | reais }}</td>
+        <td>{{ c.preco_fonte | reais }}</td>
+        <td>{% if editavel %}<input class="preco" name="preco_{{ p.id }}" value="{{ '%.2f' | format(c.preco_fonte) | replace('.', ',') }}" inputmode="decimal">{% endif %}</td>
+        <td><span class="selo {{ p.situacao }}">{{ ROTULOS[p.situacao] }}</span> <small>{{ p.mensagem }}</small></td>
+      </tr>
+    {% else %}
+      {% if lote.situacao == 'pronto' %}<tr><td colspan="7">Nenhuma diferença encontrada.</td></tr>{% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if propostas %}<div class="acoes"><button type="submit">Gravar os marcados</button></div>{% endif %}
+</form>
+{% endblock %}

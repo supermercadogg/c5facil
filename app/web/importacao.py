@@ -1,0 +1,211 @@
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import db
+from app import models as m
+from app.conectores.consinco import Credencial
+from app.conectores.erros import ErroConector, SessaoExpirada
+from app.importacao import fornecedor, servico
+from app.parametros import carregar
+from app.web.base import avisar, consinco_de, em_segundo_plano, fonte, operador, tela
+
+rotas = APIRouter(prefix="/importacao")
+
+CAMPOS = ["descricao_completa", "descricao_reduzida", "eans", "familia_modo", "seq_familia", "familia_nome",
+          "pesavel", "permite_decimal", "ncm", "cest", "origem", "id_marca", "embalagem_sigla", "embalagem_compra_sigla",
+          "embalagem_compra_qtd", "fornecedor_cnpj", "cst_pis_entrada", "cst_pis_saida", "cst_cofins_entrada",
+          "cst_cofins_saida"]
+
+
+async def _proposta(s: AsyncSession, proposta_id: int) -> m.Proposta:
+    proposta = await s.get(m.Proposta, proposta_id)
+    if proposta is None:
+        raise servico.ErroConector("Este item não existe mais. Volte para a lista.")
+    await s.refresh(proposta, ["lote"])
+    return proposta
+
+
+@rotas.get("/varejo-facil")
+async def inicio(request: Request, _=Depends(operador), s: AsyncSession = Depends(db.sessao)):
+    lotes = (await s.scalars(
+        select(m.Lote).where(m.Lote.tipo == "importacao", m.Lote.fonte == "varejofacil")
+        .order_by(m.Lote.id.desc()).limit(20)
+    )).all()
+    return tela(request, "importacao/inicio.html", lotes=lotes)
+
+
+@rotas.post("/varejo-facil")
+async def criar(request: Request, codigos: str = Form(""), cred: Credencial = Depends(operador),
+                s: AsyncSession = Depends(db.sessao)):
+    chaves = servico.ler_chaves(codigos)
+    if not chaves:
+        avisar(request, "Cole pelo menos um código do Varejo Fácil, um por linha.", "erro")
+        return RedirectResponse("/importacao/varejo-facil", status_code=303)
+    lote = await servico.criar_lote(s, fonte="varejofacil", chaves=chaves, usuario=cred.usuario)
+    params = await carregar(s)
+    em_segundo_plano(request, servico.preparar_lote(
+        lote.id, fonte(request, lote.fonte, params), consinco_de(request, cred), request.app.state.fabrica
+    ))
+    return RedirectResponse(f"/importacao/lotes/{lote.id}", status_code=303)
+
+
+@rotas.get("/lotes/{lote_id}")
+async def lote(request: Request, lote_id: int, situacao: str = "", _=Depends(operador),
+               s: AsyncSession = Depends(db.sessao)):
+    lote = await s.get(m.Lote, lote_id)
+    if lote is None or lote.tipo != "importacao":
+        avisar(request, "Lote não encontrado.", "erro")
+        return RedirectResponse("/importacao/varejo-facil", status_code=303)
+    contagem = dict((await s.execute(
+        select(m.Proposta.situacao, func.count()).where(m.Proposta.lote_id == lote_id).group_by(m.Proposta.situacao)
+    )).all())
+    consulta = select(m.Proposta).where(m.Proposta.lote_id == lote_id).order_by(m.Proposta.id)
+    if situacao:
+        consulta = consulta.where(m.Proposta.situacao == situacao)
+    sem_leitura = await s.scalar(select(func.count()).where(
+        m.Proposta.lote_id == lote_id, m.Proposta.situacao == m.PENDENTE, m.Proposta.dados_fonte.is_(None)))
+    return tela(request, "importacao/lote.html", lote=lote, contagem=contagem, situacao=situacao,
+                sem_leitura=sem_leitura, propostas=(await s.scalars(consulta.limit(1000))).all())
+
+
+@rotas.post("/lotes/{lote_id}/continuar")
+async def continuar(request: Request, lote_id: int, cred: Credencial = Depends(operador),
+                    s: AsyncSession = Depends(db.sessao)):
+    lote = await s.get(m.Lote, lote_id)
+    if lote and lote.situacao != "preparando":
+        params = await carregar(s)
+        em_segundo_plano(request, servico.preparar_lote(
+            lote.id, fonte(request, lote.fonte, params), consinco_de(request, cred), request.app.state.fabrica
+        ))
+    return RedirectResponse(f"/importacao/lotes/{lote_id}", status_code=303)
+
+
+async def _situacao_fornecedor(s, proposta, consinco, documento, params, campos_forn):
+    """Consulta o Consinco para dizer se o fornecedor já existe, se só a pessoa existe, ou se dá para cadastrar."""
+    try:
+        situacao = await fornecedor.situacao(consinco, documento)
+    except SessaoExpirada:
+        raise
+    except ErroConector as e:
+        return fornecedor.Situacao("erro", nome=e.mensagem), campos_forn
+    if situacao.estado == "nenhum" and campos_forn is None:
+        dados = (proposta.dados_fonte or {}).get("fornecedor_dados") or {}
+        campos_forn = await fornecedor.montar_campos(s, dados, situacao.documento, proposta.lote.fonte, params)
+    return situacao, campos_forn
+
+
+async def _formulario(request, s, proposta, cred, campos=None, erros=None, status_code=200,
+                      campos_forn=None, erros_forn=None):
+    consinco = consinco_de(request, cred)
+    params = await carregar(s)
+    sugestao = situacao_forn = aviso_ncm = None
+    if proposta.situacao in servico.PODE_GRAVAR and campos is None:
+        # O Consinco é a verdade: confere antes de mostrar a proposta.
+        if not await servico.conferir_no_consinco(s, proposta, consinco, cred.usuario):
+            campos, sugestao = await servico.montar_campos(s, proposta, fonte(request, proposta.lote.fonte, params), consinco)
+    if campos and proposta.situacao in servico.PODE_GRAVAR:
+        situacao_forn, campos_forn = await _situacao_fornecedor(
+            s, proposta, consinco, campos.get("fornecedor_cnpj", ""), params, campos_forn)
+        aviso_ncm = await servico.aviso_ncm(consinco, campos.get("ncm", ""), params)
+    anterior = await s.scalar(select(m.Proposta.id).where(
+        m.Proposta.lote_id == proposta.lote_id, m.Proposta.id < proposta.id).order_by(m.Proposta.id.desc()))
+    proxima = await s.scalar(select(m.Proposta.id).where(
+        m.Proposta.lote_id == proposta.lote_id, m.Proposta.id > proposta.id).order_by(m.Proposta.id))
+    return tela(request, "importacao/proposta.html", status_code=status_code, proposta=proposta, campos=campos or {},
+                erros=erros or {}, sugestao=sugestao, aviso_ncm=aviso_ncm, params=params, anterior=anterior, proxima=proxima,
+                fornecedor=situacao_forn, campos_forn=campos_forn or {}, erros_forn=erros_forn or {},
+                origens=servico.ORIGENS, pendentes_familia=servico.ajustes_pendentes(proposta),
+                metodo_cadastro=("estruturais" if servico.estruturais.iniciado(proposta.aprovada)
+                                 else str(params.get("cadastro_produto_api") or "").strip().lower()),
+                travada=servico.gravacao_travada(proposta, request.app.state.timeout * 2))
+
+
+@rotas.get("/propostas/{proposta_id}")
+async def proposta(request: Request, proposta_id: int, cred: Credencial = Depends(operador),
+                   s: AsyncSession = Depends(db.sessao)):
+    return await _formulario(request, s, await _proposta(s, proposta_id), cred)
+
+
+async def _proxima_pendente(s: AsyncSession, proposta: m.Proposta) -> str:
+    seguinte = await s.scalar(select(m.Proposta.id).where(
+        m.Proposta.lote_id == proposta.lote_id, m.Proposta.id > proposta.id, m.Proposta.situacao == m.PENDENTE,
+    ).order_by(m.Proposta.id))
+    return f"/importacao/propostas/{seguinte}" if seguinte else f"/importacao/lotes/{proposta.lote_id}"
+
+
+@rotas.post("/propostas/{proposta_id}/aprovar")
+async def aprovar(request: Request, proposta_id: int, cred: Credencial = Depends(operador),
+                  s: AsyncSession = Depends(db.sessao)):
+    proposta = await _proposta(s, proposta_id)
+    form = await request.form()
+    campos = {c: str(form.get(c, "")).strip() for c in CAMPOS}
+    try:
+        await servico.aprovar_e_gravar(s, proposta, campos, consinco_de(request, cred), proposta.lote.fonte)
+    except servico.ErroValidacao as e:
+        return await _formulario(request, s, proposta, cred, campos=campos, erros=e.erros, status_code=422)
+    tipo = "ok" if proposta.situacao in (m.GRAVADO, m.JA_CADASTRADO) and not servico.ajustes_pendentes(proposta) else "erro"
+    avisar(request, f"{proposta.chave_fonte}: {proposta.mensagem}", tipo)
+    if tipo == "erro":
+        return RedirectResponse(f"/importacao/propostas/{proposta.id}", status_code=303)
+    return RedirectResponse(await _proxima_pendente(s, proposta), status_code=303)
+
+
+@rotas.post("/propostas/{proposta_id}/fornecedor")
+async def cadastrar_fornecedor(request: Request, proposta_id: int, cred: Credencial = Depends(operador),
+                               s: AsyncSession = Depends(db.sessao)):
+    proposta = await _proposta(s, proposta_id)
+    form = await request.form()
+    campos_forn = {c: str(form.get(f"forn_{c}", "")).strip() for c in fornecedor.CAMPOS}
+    try:
+        resposta = await fornecedor.cadastrar(consinco_de(request, cred), campos_forn, await carregar(s))
+    except servico.ErroValidacao as e:
+        return await _formulario(request, s, proposta, cred, campos_forn=campos_forn, erros_forn=e.erros, status_code=422)
+    except SessaoExpirada:
+        raise
+    except ErroConector as e:
+        # Inclui o caso sem resposta: a tela consulta o Consinco de novo antes de oferecer outra tentativa.
+        return await _formulario(request, s, proposta, cred, campos_forn=campos_forn,
+                                 erros_forn={"geral": e.mensagem}, status_code=422)
+    codigo = (resposta or {}).get("idFornecedor") if isinstance(resposta, dict) else None
+    if isinstance(resposta, dict) and resposta.get("ja_existia"):
+        avisar(request, f"O fornecedor já estava no Consinco (código {codigo}). Nada foi gravado agora.")
+    else:
+        avisar(request, f"Fornecedor gravado no Consinco (código {codigo or 'não informado'}).", "ok")
+    return RedirectResponse(f"/importacao/propostas/{proposta.id}", status_code=303)
+
+
+@rotas.post("/propostas/{proposta_id}/familia")
+async def completar_familia(request: Request, proposta_id: int, cred: Credencial = Depends(operador),
+                            s: AsyncSession = Depends(db.sessao)):
+    proposta = await _proposta(s, proposta_id)
+    await servico.completar_familia(s, proposta, consinco_de(request, cred), proposta.lote.fonte)
+    avisar(request, f"{proposta.chave_fonte}: {proposta.mensagem}", "erro" if servico.ajustes_pendentes(proposta) else "ok")
+    return RedirectResponse(f"/importacao/propostas/{proposta.id}", status_code=303)
+
+
+@rotas.post("/propostas/{proposta_id}/rejeitar")
+async def rejeitar(request: Request, proposta_id: int, cred: Credencial = Depends(operador),
+                   s: AsyncSession = Depends(db.sessao)):
+    proposta = await _proposta(s, proposta_id)
+    await servico.rejeitar(s, proposta, cred.usuario)
+    avisar(request, f"{proposta.chave_fonte}: rejeitado. Nada foi gravado.")
+    return RedirectResponse(await _proxima_pendente(s, proposta), status_code=303)
+
+
+@rotas.post("/propostas/{proposta_id}/reabrir")
+async def reabrir(request: Request, proposta_id: int, cred: Credencial = Depends(operador),
+                  s: AsyncSession = Depends(db.sessao)):
+    proposta = await _proposta(s, proposta_id)
+    await servico.reabrir(s, proposta, cred.usuario)
+    return RedirectResponse(f"/importacao/propostas/{proposta.id}", status_code=303)
+
+
+@rotas.post("/propostas/{proposta_id}/conferir")
+async def conferir(request: Request, proposta_id: int, cred: Credencial = Depends(operador),
+                   s: AsyncSession = Depends(db.sessao)):
+    proposta = await _proposta(s, proposta_id)
+    await servico.conferir_travada(s, proposta, consinco_de(request, cred), request.app.state.timeout * 2)
+    avisar(request, proposta.mensagem)
+    return RedirectResponse(f"/importacao/propostas/{proposta.id}", status_code=303)

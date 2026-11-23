@@ -1,0 +1,42 @@
+`GET https://SUA-LOJA.varejofacil.com/api/v1/pessoa/fornecedores/246`:
+```json
+{
+    "id": 246,
+    "prazo": 0,
+    "tipoDeFornecedor": "DISTRIBUIDORA",
+    "prazoDeEntrega": 0,
+    "transportadora": false,
+    "servico": false,
+    "exigeTabelaFornecedor": false,
+    "controlaVigencia": false,
+    "abrangenciaDaTabela": "TODOS",
+    "tipoPedidoCompra": "NAO_GERENCIADO",
+    "desativaAtendimentoDoPedido": false,
+    "consideraDesoneracaoComoDesconto": true,
+    "associaReferenciaFornecedorAoSKU": false,
+    "destacaSubstituicaoEmDevolucaoDeCompra": "DESPESAS_ACESSORIAS",
+    "regimeEstadualTributarioId": 1,
+    "produtorRural": false,
+    "numeroDoDocumento": "68306674048783",
+    "numeroDeIdentificacao": "000000000",
+    "tipoContribuinte": "CONTRIBUINTE",
+    "nome": "NESTLE BRASIL LTDA (GAROTO)",
+    "fantasia": "NESTLE(GAROTO)",
+    "endereco": {
+        "codigoIbge": 2301000,
+        "municipio": "AQUIRAZ",
+        "cep": "00000000",
+        "uf": "CE",
+        "logradouro": "RUA EXEMPLO",
+        "numero": "S/N",
+        "bairro": "BAIRRO",
+        "tipoDeEndereco": "PRINCIPAL",
+        "codigoDoPais": 1058
+    },
+    "tipoDePessoa": "JURIDICA",
+    "holdingId": 1,
+    "pessoaId": 2473,
+    "criadoEm": "2021-05-18T17:04:19.660+00:00",
+    "atualizadoEm": "2022-04-08T17:46:13.472+00:00"
+}
+```

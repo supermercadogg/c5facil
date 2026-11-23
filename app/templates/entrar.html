@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Entrar · C5Facil{% endblock %}
+{% block conteudo %}
+<section class="cartao estreito">
+  <h1>Entrar</h1>
+  <p class="dica">Use o mesmo usuário e senha do Consinco. Tudo o que você gravar fica registrado no seu nome.</p>
+  {% if erro %}<div class="aviso erro">{{ erro }}</div>{% endif %}
+  <form method="post" action="/entrar">
+    <input type="hidden" name="volta" value="{{ volta }}">
+    <label>Usuário <input name="usuario" value="{{ nome or '' }}" autofocus required autocomplete="username"></label>
+    <label>Senha <input name="senha" type="password" required autocomplete="current-password"></label>
+    <button type="submit">Entrar</button>
+  </form>
+</section>
+{% endblock %}

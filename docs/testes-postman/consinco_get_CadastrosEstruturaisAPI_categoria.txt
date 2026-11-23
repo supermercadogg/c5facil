@@ -1,0 +1,25 @@
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Categoria?IdCategoria=3`:
+```
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idCategoria": 3,
+            "nroDivisao": 1,
+            "tipo": "C",
+            "nivelHierarquia": 1,
+            "descricao": " A CLASSIFICAR",
+            "aceitaFamilia": "N",
+            "objetivoNoNegocio": "",
+            "idCategoriaPai": null,
+            "status": "F",
+            "dataHoraAlteracao": "2019-12-04T11:02:20",
+            "caminhoCompleto": " A CLASSIFICAR",
+            "idCategoriaImportacaoERP": null,
+            "nroDivisaoImportacaoERP": null,
+            "idCategoriaPaiErp": null,
+            "_expandables": []
+        }
+    ]
+}
+```

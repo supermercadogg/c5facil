@@ -1,0 +1,62 @@
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/SMProdutosAPI/api/v4/produtos/produto`:
+```json
+{
+  "dadosFamilia": {
+    "familia": "PRESTIGIO MORANGO/CHOCOLATE 33G",
+    "idMarca": 1,
+    "pesavel": "N",
+    "permiteDecimal": "N",
+    "permiteMultiplicacao": "N",
+    "codigoNBMSH": "18063110",
+    "cestCodigo": "1700200",
+    "embalagem": [
+      { "QtdEmbalagem": 1,  "SiglaEmbalagem": "UN", "Status": "A", "QtdUnitEmbalagem": 1 },
+      { "QtdEmbalagem": 30, "SiglaEmbalagem": "CX", "Status": "A", "QtdUnitEmbalagem": 30 }
+    ],
+    "fornecedores": [
+      { "cnpj": "68306674048783", "fornecedorPrincipal": "S" }
+    ],
+    "divisoes": [
+      {
+        "numeroDivisao": 1,
+        "embalagemCompraPadrao": 30,
+        "idComprador": 1,
+        "numeroTributacao": 999,
+        "finalidadeFamilia": "R",
+        "formaAbastecimento": "L",
+        "idCategoria": 1358
+      }
+    ]
+  },
+  "descricaoCompleta": "PRESTIGIO MORANGO/CHOCOLATE 33G",
+  "descricaoReduzida": "PRESTIGIO MORANGO/CH",
+  "codigos": [
+    { "TipoCodigo": "E", "CodigoAcesso": "7891000364918", "QtdEmbalagem": 1, "IndUtilVenda": "S" },
+    { "TipoCodigo": "I", "CodigoAcesso": "7681", "QtdEmbalagem": 1, "IndUtilVenda": "N" }
+  ]
+}
+```
+
+Retornou 201 Created:
+```json
+{
+    "seqProduto": 11,
+    "seqFamilia": 61,
+    "complemento": null,
+    "descricaoCompleta": "PRESTIGIO MORANGO/CHOCOLATE 33G",
+    "descricaoReduzida": "PRESTIGIO MORANGO/CH",
+    "indProcessoFabricacao": "S",
+    "descricaoGenerica": "PRESTIGIO MORANGO/CHOCOLATE 33G",
+    "codigoANP": null,
+    "descricaoANP": null,
+    "indPrecoSaldoZero": "N",
+    "indTemperaturaControleProduto": "N",
+    "indReplicacao": "S",
+    "indEmitiCodTributarioNFE": "N",
+    "integracaoSistemaCodTributario": null,
+    "usuarioInclusao": "USUARIO1",
+    "dataInclusao": "2026-11-01T08:06:32.402775-03:00",
+    "usuarioAlteracao": "USUARIO1",
+    "dataAlteracao": null
+}
+```

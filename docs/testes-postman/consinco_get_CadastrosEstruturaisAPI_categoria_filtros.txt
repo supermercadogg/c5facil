@@ -1,0 +1,102 @@
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Categoria/arvore-familia?IdFamilia=46&NroDivisao=1&Tipo=M`
+```
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idCategoria": 945,
+            "idCategoriaPai": null,
+            "nroDivisao": 1,
+            "descricao": "MERCEARIA",
+            "tipo": "M",
+            "aceitaFamilia": "N",
+            "objetivoNoNegocio": "",
+            "percMargemLucro": 0.0,
+            "status": "A",
+            "idCategoriaImportacaoERP": null,
+            "nroDivisaoImportacaoERP": null,
+            "dataHoraAlteracao": "2019-12-04T11:02:21",
+            "categoriasFilho": [
+                {
+                    "idCategoria": 950,
+                    "idCategoriaPai": 945,
+                    "nroDivisao": 1,
+                    "descricao": "MERCEARIA DOCE",
+                    "tipo": "M",
+                    "aceitaFamilia": "N",
+                    "objetivoNoNegocio": "",
+                    "percMargemLucro": 0.0,
+                    "status": "A",
+                    "idCategoriaImportacaoERP": null,
+                    "nroDivisaoImportacaoERP": null,
+                    "dataHoraAlteracao": "2019-12-04T11:02:21",
+                    "categoriasFilho": [
+                        {
+                            "idCategoria": 1303,
+                            "idCategoriaPai": 950,
+                            "nroDivisao": 1,
+                            "descricao": "BOMBONIERE",
+                            "tipo": "M",
+                            "aceitaFamilia": "N",
+                            "objetivoNoNegocio": "",
+                            "percMargemLucro": 0.0,
+                            "status": "A",
+                            "idCategoriaImportacaoERP": null,
+                            "nroDivisaoImportacaoERP": null,
+                            "dataHoraAlteracao": "2019-12-04T11:02:21",
+                            "categoriasFilho": [
+                                {
+                                    "idCategoria": 1336,
+                                    "idCategoriaPai": 1303,
+                                    "nroDivisao": 1,
+                                    "descricao": "CHOCOLATES",
+                                    "tipo": "M",
+                                    "aceitaFamilia": "N",
+                                    "objetivoNoNegocio": "",
+                                    "percMargemLucro": 0.0,
+                                    "status": "A",
+                                    "idCategoriaImportacaoERP": null,
+                                    "nroDivisaoImportacaoERP": null,
+                                    "dataHoraAlteracao": "2019-12-04T11:02:21",
+                                    "categoriasFilho": [
+                                        {
+                                            "idCategoria": 1358,
+                                            "idCategoriaPai": 1336,
+                                            "nroDivisao": 1,
+                                            "descricao": "CHOCOLATE TABLETE",
+                                            "tipo": "M",
+                                            "aceitaFamilia": "S",
+                                            "objetivoNoNegocio": "",
+                                            "percMargemLucro": 0.0,
+                                            "status": "A",
+                                            "idCategoriaImportacaoERP": null,
+                                            "nroDivisaoImportacaoERP": null,
+                                            "dataHoraAlteracao": "2019-12-04T11:02:21",
+                                            "categoriasFilho": [],
+                                            "familiaCategoria": [
+                                                {
+                                                    "idFamilia": 46,
+                                                    "idCategoria": 1336,
+                                                    "nroDivisao": 1,
+                                                    "status": "A",
+                                                    "dataHoraAlteracao": "2026-10-23T16:05:33",
+                                                    "usuarioAlteracao": "USUARIO2",
+                                                    "categoria": null
+                                                }
+                                            ]
+                                        }
+                                    ],
+                                    "familiaCategoria": []
+                                }
+                            ],
+                            "familiaCategoria": []
+                        }
+                    ],
+                    "familiaCategoria": []
+                }
+            ],
+            "familiaCategoria": []
+        }
+    ]
+}
+```

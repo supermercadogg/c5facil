@@ -1,0 +1,19 @@
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/produtos/7681/fornecedores`:
+```json
+{
+    "start": 0,
+    "count": 1,
+    "total": 1,
+    "items": [
+        {
+            "id": 71363,
+            "fornecedorId": 246,
+            "produtoId": 7681,
+            "referencia": "12520233",
+            "unidade": "CX",
+            "quantidade": 30.000,
+            "nivel": "PRINCIPAL"
+        }
+    ]
+}
+```

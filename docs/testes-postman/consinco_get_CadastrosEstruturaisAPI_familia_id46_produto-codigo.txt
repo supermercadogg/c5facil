@@ -1,0 +1,60 @@
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo?SeqFamilia=46`:
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "cgcFornecedor": "0",
+            "tipoCodigo": "E",
+            "idFamilia": 46,
+            "qtdPorEmbalagem": 30.0,
+            "idProduto": 6,
+            "indUtilVenda": "S",
+            "codigoAcesso": "7891000460207",
+            "indPrefEdi": null,
+            "indEanTribNfe": null,
+            "indUtilWms": "S",
+            "usuarioAlteracao": "USUARIO2"
+        },
+        {
+            "cgcFornecedor": "0",
+            "tipoCodigo": "I",
+            "idFamilia": 46,
+            "qtdPorEmbalagem": 30.0,
+            "idProduto": 6,
+            "indUtilVenda": "N",
+            "codigoAcesso": "89838",
+            "indPrefEdi": null,
+            "indEanTribNfe": null,
+            "indUtilWms": "S",
+            "usuarioAlteracao": "USUARIO2"
+        },
+        {
+            "cgcFornecedor": "0",
+            "tipoCodigo": "E",
+            "idFamilia": 46,
+            "qtdPorEmbalagem": 30.0,
+            "idProduto": 6,
+            "indUtilVenda": "S",
+            "codigoAcesso": "7891000460214",
+            "indPrefEdi": null,
+            "indEanTribNfe": null,
+            "indUtilWms": "S",
+            "usuarioAlteracao": "USUARIO2"
+        },
+        {
+            "cgcFornecedor": "12345678",
+            "tipoCodigo": "F",
+            "idFamilia": 46,
+            "qtdPorEmbalagem": 30.0,
+            "idProduto": 6,
+            "indUtilVenda": "N",
+            "codigoAcesso": "414602",
+            "indPrefEdi": null,
+            "indEanTribNfe": null,
+            "indUtilWms": "S",
+            "usuarioAlteracao": "USUARIO2"
+        }
+    ]
+}
+```

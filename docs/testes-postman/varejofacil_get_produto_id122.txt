@@ -1,0 +1,66 @@
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/produtos/122`:
+```
+{
+    "id": 122,
+    "grupoId": 14,
+    "secaoId": 11,
+    "ncmId": "35061090",
+    "cest": 2806300,
+    "diasDeSeguranca": 0,
+    "descricao": "MASSAFIX COLA (ADES) PLASTICA 1KG",
+    "descricaoReduzida": "MASSAFIX COLA (ADES)",
+    "controlaNumeroSerie": false,
+    "tabelaA": "NACIONAL",
+    "tipoBonificacao": "NAO_GERA_PONTOS",
+    "controlaEstoque": true,
+    "participaCotacao": true,
+    "associacao": "NORMAL",
+    "composicao": "NORMAL",
+    "controlaValidade": false,
+    "enviaBalanca": false,
+    "foraDeLinha": "N",
+    "unidadeDeCompra": "UN",
+    "tipoIPI": "PERCENTUAL",
+    "precoVariavel": false,
+    "indiceAT": "ARREDONDA",
+    "producao": "TERCEIROS",
+    "nomeclaturaMercosulId": "35061090",
+    "finalidadeProduto": "CONSUMO",
+    "incentivoZonaFranca": "S",
+    "altura": "",
+    "largura": "",
+    "comprimento": "",
+    "unidadeDeVenda": "UN",
+    "textoDaReceita": " ",
+    "permiteDesconto": false,
+    "compoeTotalDaNota": true,
+    "ativoNoEcommerce": false,
+    "atualizaFamilia": false,
+    "frenteLoja": false,
+    "itensEmbalagem": 1.000,
+    "itensEmbalagemVenda": 1.00,
+    "itensEmbalagemTransferencia": 1.000,
+    "dataInclusao": "2021-07-09T03:00:00.000+00:00",
+    "dataAlteracao": "2021-07-09T12:27:59.560+00:00",
+    "pagaComissao": false,
+    "pesoVariavel": "NAO",
+    "generoId": 35,
+    "situacaoFiscalId": 9,
+    "situacaoFiscalSaidaId": 9,
+    "localDeImpressaoId": 0,
+    "aplicacoesIds": [],
+    "caracteristicasIds": [],
+    "regimesDoProduto": [],
+    "itensImpostosFederais": [
+        {
+            "id": "03"
+        },
+        {
+            "id": "16"
+        }
+    ],
+    "pautasDoProduto": [],
+    "estoqueDoProduto": [],
+    "bloqueadoCompra": false
+}
+```

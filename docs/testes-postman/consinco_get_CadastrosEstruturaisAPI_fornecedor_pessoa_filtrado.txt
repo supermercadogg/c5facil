@@ -1,0 +1,104 @@
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Fornecedor?CpfCnpjFornecedor=68306674048783`:
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idFornecedor": 1302,
+            "fornecedor": "NESTLE BRASIL LTDA.",
+            "tipo": "D",
+            "microEmpresa": "N",
+            "condicaoFrete": "C",
+            "status": "A",
+            "dadosAdicionais": null,
+            "dataAlteracao": "2026-10-31T00:00:00",
+            "pessoa": {
+                "idPessoa": 1302,
+                "nomeRazaoSocial": "NESTLE BRASIL LTDA.",
+                "fantasia": "NESTLE BRASIL",
+                "tipoPessoa": "J",
+                "sexo": null,
+                "status": "A",
+                "nomeCidade": "AQUIRAZ",
+                "ufCidade": "CE",
+                "paisCidade": "BRASIL",
+                "nomeBairro": "BAIRRO",
+                "tipoLogradouro": "RODOVIA",
+                "nomeLogradouro": "RUA EXEMPLO",
+                "numeroLogradouro": "0",
+                "complementoLogradouro": "COMPLEMENTO",
+                "cep": "00000000",
+                "telefoneDDD1": null,
+                "telefoneNumero1": null,
+                "telefoneComplemento1": null,
+                "telefoneDDD2": null,
+                "telefoneNumero2": null,
+                "telefoneComplemento2": null,
+                "telefoneDDD3": null,
+                "telefoneNumero3": null,
+                "telefoneComplemento3": null,
+                "numeroCPFCNPJ": "683066740487",
+                "digitoCPFCNPJ": 83,
+                "inscricaoEstadualRG": "000000000",
+                "email": "contato@fornecedor.example",
+                "homePage": null,
+                "estadoCivil": null,
+                "contribuinteICMS": "S",
+                "produtorRural": null,
+                "microEmpresa": "N",
+                "inscricaoProdutorRural": null,
+                "numeroCNPJProdutorRural": null,
+                "digitoCNPJProdutorRural": null,
+                "produtorRuralComCPF": null,
+                "numeroCPFProdutorRural": null,
+                "digitoCPFProdutorRural": null
+            },
+            "fornecedorDivisao": []
+        }
+    ]
+}
+```
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Pessoa?CPFCNPJ=68306674048783`:
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idPessoa": 1302,
+            "numeroCPFCNPJ": "683066740487",
+            "digitoCPFCNPJ": 83,
+            "cpfcnpj": "68306674048783",
+            "status": "A",
+            "nomeRazaoSocial": "NESTLE BRASIL LTDA.",
+            "fantasia": "NESTLE BRASIL",
+            "tipo": "J",
+            "nomeCidade": "AQUIRAZ",
+            "ufCidade": "CE",
+            "paisCidade": "BRASIL",
+            "nomeBairro": "BAIRRO",
+            "descricaoLogradouro": "RUA EXEMPLO",
+            "numeroLogradouro": "0",
+            "complementoLogradouro": "COMPLEMENTO",
+            "cep": "00000000",
+            "telefoneDDD1": null,
+            "telefoneNumero1": null,
+            "telefoneComplemento1": null,
+            "telefoneDDD2": null,
+            "telefoneNumero2": null,
+            "telefoneComplemento2": null,
+            "inscricaoEstadualRG": "000000000",
+            "contribuinteICMS": "S",
+            "email": "contato@fornecedor.example",
+            "homePage": null,
+            "sexo": null,
+            "estadoCivil": null,
+            "inscricaoProdutorRural": null,
+            "microEmpresa": "N",
+            "cnae": null,
+            "indVinculadaEmpresa": "N",
+            "_expandables": []
+        }
+    ]
+}
+```

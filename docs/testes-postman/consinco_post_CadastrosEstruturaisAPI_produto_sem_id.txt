@@ -1,0 +1,38 @@
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Produto` (20/11/2026) com body:
+```json
+{
+  "idFamilia": 112,
+  "descricaoCompleta": "TESTE C5FACIL SEQUENCIA",
+  "descricaoReduzida": "TESTE C5FACIL SEQ",
+  "processoFabricacao": "S"
+}
+```
+
+retornou 201 Created:
+```json
+{
+    "idProduto": 17,
+    "idFamilia": 112,
+    "complemento": null,
+    "descricaoCompleta": "TESTE C5FACIL SEQUENCIA",
+    "descricaoReduzida": "TESTE C5FACIL SEQ",
+    "descricaoGenerica": null,
+    "referenciaFabricante": null,
+    "especificacaoDetalhada": null,
+    "processoFabricacao": "S",
+    "idProdutoBase": null,
+    "numeroDiasValidadeRecebimento": null,
+    "codigoANP": null,
+    "descricaoANP": null,
+    "usuarioInclusao": "USUARIO1",
+    "dataHoraInclusao": "2026-11-20T13:30:27.2725697-03:00",
+    "idProdutoImportacaoERP": null,
+    "descricaoECommerce": null,
+    "descricaoComposicao": null,
+    "indIntegraECommerce": null,
+    "pzoValidadeDiaSaida": null,
+    "_expandables": []
+}
+```
+
+Sem `idProduto` no body, a API escolheu o produto 17 (o ultimo criado pelo SMProdutos era o 16).

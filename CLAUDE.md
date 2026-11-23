@@ -1,0 +1,92 @@
+# C5Facil
+
+Ferramenta web que simplifica o trabalho de cadastro no Consinco durante a migração do Varejo Fácil (VF).
+Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre com aprovação do operador.
+
+## Regras invioláveis
+
+- **Nada é gravado no Consinco sem aprovação do operador.** Todo item aparece numa tela com a proposta em
+  campos editáveis; o operador ajusta, aprova ou rejeita. Grava-se exatamente a versão aprovada.
+  Não existe gravação em lote sem aprovação item a item.
+- **O Consinco é a verdade.** Consulte o Consinco antes de decidir. O banco local guarda só fluxo de trabalho
+  (lotes, propostas, auditoria, configuração) e nunca é fonte de cadastro.
+- **Fontes externas são somente leitura.** O conector do VF bloqueia tudo que não for GET (exceto o login).
+  Nunca adicione rota de escrita no VF.
+- **Nada é apagado automaticamente**, nem no Consinco nem no VF. Não use rotas DELETE.
+- **Escrita nunca é repetida às cegas.** Depois de qualquer falha, consulte o Consinco pelo código tipo `I`
+  antes de tentar de novo. O conector repete só leituras, nunca escritas.
+- **Toda escrita é auditada** na tabela `auditoria`, com usuário, payload e resposta.
+- **Decisão de negócio fica em configuração** (tabelas `parametro` e `equivalencia`), não no código.
+
+## Convenções
+
+- Código, telas e mensagens em português. Telas sem jargão de sistema; mensagens de erro dizem o que
+  aconteceu e o que fazer.
+- Arquivos abertos no terminal por SSH (`.env`, `.env.example`, `docker-compose.yml`, `Dockerfile`, scripts)
+  ficam só em ASCII: sem acentos nem cedilha, nem nos comentários (ex.: "nao", "sessao", "Varejo Facil").
+- Código de transição (`TipoCodigo="I"`) do produto no Consinco = id do produto no VF. É a chave entre os sistemas.
+- Para vender no PDV o produto precisa de pelo menos um código com `IndUtilVenda="S"`. Todo código auxiliar do VF da
+  unidade (fator 1, EAN ou LITERAL numérico) vai como `E` com `S`. Sem nenhum, o id do VF vai também como código
+  interno com `S`, do tipo do parâmetro `codigo_interno_tipo` (B = Interno). O `I` vai sempre com `N`.
+- Tributação dos produtos novos vem do parâmetro `tributacao_padrao` (999, "A DEFINIR"); a Mix Fiscal classifica depois.
+- Origem da mercadoria (Tabela A do CST) é sempre `origem_padrao` = 0 (a loja não trabalha com importados; o `tabelaA`
+  do VF não é usado). Vai num PATCH da divisão da família logo depois do POST do produto (o POST não aceita).
+  Só para família nova.
+- Família do VF só agrupa produtos parecidos e não é a família do Consinco: por padrão é uma família por produto
+  (`familia_agrupar_pela_origem` = N).
+- Família nova vai com `IndicadorVasilhame = N` (parâmetro `familia_vasilhame`): sem o campo, a API grava `I`.
+  O IPI conforme NCM (`atualizNcmIpi`) não cabe no POST: vai `N` (parâmetro `familia_ipi_conforme_ncm`) num
+  `PATCH /api/v1/Familia` logo depois, junto com a origem (`AJUSTES_FAMILIA` em `app/importacao/servico.py`).
+  Esse PATCH dá sempre 400 (bug da API no Consinco 26.01.37, qualquer `op` e família); com o parâmetro vazio, o passo
+  não é feito. Pelo `POST /api/v1/Familia` do CadastrosEstruturais o campo vai direto.
+  A lista de venda (obrigatória) vai no mesmo passo, por `POST /api/v1/Familia/lista-venda` (parâmetros
+  `familia_lista_venda` = 1 e `familia_lista_venda_status` = A). Para ler a lista, use `Expand=listaVenda`.
+  Um 2º POST da mesma lista é recusado (400) e a API não troca o status (PATCH dá 405/400): só pela tela.
+- O produto novo é gravado por um de dois métodos, escolhido no parâmetro `cadastro_produto_api`. O método usado fica
+  em `auditoria.metodo_cadastro` e em `proposta.aprovada["metodo"]`.
+  - `smprodutos` (padrão): um `POST /api/v4/produtos/produto`. A família recebe ajustes depois, num passo à parte.
+  - `estruturais`: um POST do CadastrosEstruturais por parte, em `app/importacao/estruturais.py`, nesta ordem:
+    família, embalagens, divisão (com a origem), categoria, fornecedor, lista, produto e códigos (o `I` primeiro).
+    Família e produto vão sem número; o Consinco tira da sequência. Os dois levam o id do VF em
+    `idFamiliaImportacaoERP` e `idProdutoImportacaoERP`, para serem achados de novo. Antes de cada POST, o C5Facil
+    confere o Consinco. Cada passo fica salvo, e uma nova tentativa continua de onde parou.
+  - Um cadastro começado pelo `estruturais` termina por ele, mesmo que o parâmetro mude.
+- CST de PIS e COFINS (entrada e saída) vão no `dadosFamilia` do POST (`cstPISEntrada`, `cstPISSaida`, `cstCOFINSEntrada`,
+  `cstCOFINSSaida`). Vêm do VF: `itensImpostosFederais[].id` do produto → `GET /v1/fiscal/impostos-federais/{id}`, na
+  tabela e no regime dos parâmetros `pis_cofins_tabela_vf` e `pis_cofins_regime_vf`. Vazio não vai.
+- NCM: o C5Facil procura o NCM no `GET /api/v1/Ncm` do CadastrosEstruturais ao abrir a proposta (aviso ao lado do
+  campo; se existir, não mostra nada) e de novo ao aprovar. O Consinco aceita família com NCM que não existe, mas isso
+  atrapalha outras funções da tela dele. Por isso, com o parâmetro `ncm_inexistente` = impedir (padrão), família nova
+  com NCM que não existe ou está inativo não é aprovada; com `avisar`, só avisa. Produto em família existente não é
+  afetado, nem cadastro pelo CadastrosEstruturais já começado.
+- Categoria (árvore mercadológica) não é importada: sem `categoria_padrao`, a família fica sem categoria nenhuma (nos
+  dois métodos; não vai para A CLASSIFICAR) e a equipe classifica depois na tela do Consinco.
+  Marca sempre vai (é obrigatória): `marca_padrao` = 1, SEM MARCA.
+- Fornecedor: o Consinco só cria pessoa + fornecedor juntos e recusa se a pessoa já existir. Nesse caso a tela
+  avisa e o operador decide (tela do Consinco ou excluir a pessoa lá); o C5Facil nunca exclui.
+- Novas fontes (CSV, XLS, SysPDV, outro Consinco) implementam o protocolo em `app/fontes/base.py`
+  e reaproveitam o mesmo pipeline de propostas.
+
+## Mapa
+
+- `app/conectores/` — clientes HTTP. `varejofacil.py` (só leitura), `consinco.py` (leitura + escrita auditada).
+- `app/fontes/` — fontes de produtos normalizadas para o pipeline.
+- `app/importacao/` — prepara propostas de cadastro e grava a versão aprovada (`fornecedor.py`: cadastro do fornecedor;
+  `estruturais.py`: cadastro do produto pelo CadastrosEstruturais).
+- `app/precos/` — compara preços Consinco × fonte e grava os aprovados.
+- `app/web/` + `app/templates/` — telas (FastAPI + Jinja2). `app/web/campos_api.py` diz de que campo JSON do VF vem e
+  para que campo do Consinco vai cada campo da tela (ícone "i", macro `templates/_info.html`). Ao mudar um mapeamento,
+  um parâmetro ou um campo de tela, atualize esse mapa (`tests/test_campos_api.py` cobra as chaves).
+- `docs/apis/` — especificações das APIs (Consinco: autenticação, Cadastros Estruturais, SMProdutos, Precificação; VF).
+- `docs/pendencias.md` — dúvidas abertas que dependem de testes no Postman.
+- `docs/testes-postman/` — requisições e respostas reais do Consinco e do VF; use como referência de formato.
+
+## Comandos
+
+- Subir: `docker compose up -d --build` (app em http://localhost:8000).
+- Testes: `docker compose run --rm app python -m pytest` (ou `python -m pytest` num ambiente com as dependências).
+- Os testes nunca chamam o Consinco nem o VF de verdade: use `httpx.MockTransport`.
+
+## Stack
+
+Python 3.12, FastAPI, SQLAlchemy 2 (async), PostgreSQL, httpx (async), Jinja2, Docker Compose.

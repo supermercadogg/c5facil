@@ -1,0 +1,53 @@
+`GET https://SUA-LOJA.varejofacil.com/api/v1/fiscal/impostos-federais/03`:
+```json
+{
+    "id": "03",
+    "descricao": "COFINS NORMAL",
+    "retencao": 0.0000,
+    "observacao": "0",
+    "tipoImposto": "COFINS",
+    "impostoFederalGeral": {
+        "id": 3,
+        "cstEntrada": "50",
+        "cstSaida": "01",
+        "aliquotaEntrada": 7.6000,
+        "aliquotaSaida": 7.6000
+    },
+    "impostoFederalAtacado": {
+        "id": 3
+    },
+    "impostoFederalVarejo": {
+        "id": 3
+    },
+    "impostoFederalSimples": {
+        "id": 3
+    }
+}
+```
+
+`GET https://SUA-LOJA.varejofacil.com/api/v1/fiscal/impostos-federais/16`:
+```json
+{
+    "id": "16",
+    "descricao": "PIS NORMAL",
+    "retencao": 0.0000,
+    "observacao": "0",
+    "tipoImposto": "PIS",
+    "impostoFederalGeral": {
+        "id": 12,
+        "cstEntrada": "50",
+        "cstSaida": "01",
+        "aliquotaEntrada": 1.6500,
+        "aliquotaSaida": 1.6500
+    },
+    "impostoFederalAtacado": {
+        "id": 12
+    },
+    "impostoFederalVarejo": {
+        "id": 12
+    },
+    "impostoFederalSimples": {
+        "id": 12
+    }
+}
+```

@@ -1,0 +1,32 @@
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/precos?q=produtoId==7681;lojaId==1`:
+```json
+{
+    "start": 0,
+    "count": 1,
+    "total": 1,
+    "items": [
+        {
+            "id": 75504,
+            "lojaId": 1,
+            "produtoId": 7681,
+            "precoVenda1": 2.59,
+            "precoOferta1": 0.00,
+            "margemPreco1": 0.00,
+            "dataUltimoReajustePreco1": "2023-04-10T12:27:34.284+00:00",
+            "precoVenda2": 0.00,
+            "precoOferta2": 0.00,
+            "margemPreco2": 0.00,
+            "quantidadeMinimaPreco2": 0.000,
+            "precoVenda3": 0.00,
+            "precoOferta3": 0.00,
+            "margemPreco3": 0.00,
+            "quantidadeMinimaPreco3": 0.000,
+            "permiteDesconto": false,
+            "custoProduto": 1.00,
+            "precoMedioDeReposicao": 1.00,
+            "precoFiscalDeReposicao": 1.00,
+            "origem": "REAJUSTE_INDIVIDUAL"
+        }
+    ]
+}
+```

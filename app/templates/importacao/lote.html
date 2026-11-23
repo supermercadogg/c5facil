@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Lista {{ lote.id }} · C5Facil{% endblock %}
+{% block cabeca %}{% if lote.situacao == 'preparando' %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block conteudo %}
+<p><a href="/importacao/varejo-facil">‹ Importação › Varejo Fácil</a></p>
+<h1>Lista {{ lote.id }}</h1>
+
+{% if lote.situacao == 'preparando' %}
+  <div class="aviso">Preparando: {{ lote.processados }} de {{ lote.total }} conferidos. A página atualiza sozinha.</div>
+{% elif lote.situacao == 'erro' %}
+  <div class="aviso erro">{{ lote.mensagem }}</div>
+  <form method="post" action="/importacao/lotes/{{ lote.id }}/continuar"><button type="submit">Continuar preparação</button></form>
+{% elif sem_leitura %}
+  <div class="aviso erro">{{ sem_leitura }} item(ns) não foram lidos porque o Varejo Fácil ou o Consinco não responderam
+    (veja a observação de cada um). Nada foi gravado.</div>
+  <form method="post" action="/importacao/lotes/{{ lote.id }}/continuar"><button type="submit">Ler de novo os que faltam</button></form>
+{% endif %}
+
+<nav class="filtros">
+  <a href="?" class="{{ 'ativo' if not situacao }}">Todos ({{ lote.total }})</a>
+  {% for chave, qtd in contagem.items() %}
+    <a href="?situacao={{ chave }}" class="{{ 'ativo' if situacao == chave }}">{{ ROTULOS[chave] }} ({{ qtd }})</a>
+  {% endfor %}
+</nav>
+
+<table>
+  <thead><tr><th>Código VF</th><th>Descrição</th><th>Situação</th><th>Observação</th></tr></thead>
+  <tbody>
+  {% for p in propostas %}
+    <tr class="situacao-{{ p.situacao }}">
+      <td><a href="/importacao/propostas/{{ p.id }}">{{ p.chave_fonte }}</a></td>
+      <td>{{ p.resumo }}</td>
+      <td><span class="selo {{ p.situacao }}">{{ ROTULOS[p.situacao] }}</span></td>
+      <td>{{ p.mensagem }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

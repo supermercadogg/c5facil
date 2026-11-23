@@ -1,0 +1,181 @@
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Pessoa/`:
+```json
+{
+    "idPessoa": 1076,
+    "numeroCPFCNPJ": "683066740487",
+    "digitoCPFCNPJ": 83,
+    "cpfcnpj": "68306674048783",
+    "status": "A",
+    "nomeRazaoSocial": "NESTLE BRASIL LTDA.",
+    "fantasia": "NESTLE BRASIL",
+    "tipo": "J",
+    "nomeCidade": "AQUIRAZ",
+    "ufCidade": "CE",
+    "paisCidade": "BRASIL",
+    "nomeBairro": "BAIRRO",
+    "descricaoLogradouro": "RUA EXEMPLO",
+    "numeroLogradouro": "0",
+    "complementoLogradouro": "COMPLEMENTO",
+    "cep": "00000000",
+    "telefoneDDD1": null,
+    "telefoneNumero1": null,
+    "telefoneComplemento1": null,
+    "telefoneDDD2": null,
+    "telefoneNumero2": null,
+    "telefoneComplemento2": null,
+    "inscricaoEstadualRG": "000000000",
+    "contribuinteICMS": "S",
+    "email": "contato@fornecedor.example",
+    "homePage": null,
+    "sexo": null,
+    "estadoCivil": null,
+    "inscricaoProdutorRural": null,
+    "microEmpresa": "N",
+    "cnae": null,
+    "indVinculadaEmpresa": "N",
+    "_expandables": []
+}
+```
+
+Deletei a pessoa "1076" ("NESTLE BRASIL LTDA") via GUI no Consinco e em seguida apenas colei o mesmo JSON obtido via GET, e respondeu com:
+```json
+{
+    "code": "Zvpebfbsg.NfcArgPber.Zip.GasPbagebyyre+Reebe.2",
+    "message": "Erro ao salvar '/api/v1/Pessoa/'",
+    "detailedMessage": "AspNetCoreOnPostError",
+    "helpUrl": "",
+    "details": [
+        {
+            "guid": "4a2e87c1-2dfd-43cc-89a9-0cafb72f9aa1",
+            "code": "400",
+            "message": "Logradouro informado não está cadastrado na base de dados. Verifique.",
+            "detailedMessage": "Logradouro informado não está cadastrado na base de dados. Verifique."
+        },
+        {
+            "guid": "e10a5a83-d57d-4827-815c-97909f0f1d32",
+            "code": "400",
+            "message": "Ocorreu um erro ao adicionar a pessoa.",
+            "detailedMessage": "Ocorreu um erro ao adicionar a pessoa."
+        }
+    ]
+}
+```
+
+De fato, na GUI existe um cadastro hierárquico de "Cidade", "Bairro", "Logradouro" e "CEP", nesta ordem, e realmente não há um "R 116, KM 23" dentro de logradouro, porém, existe um "116, KM 23" de tipo "R"
+
+Há um campo `tipoLogradouro` documentado no POST que não apareceu no meu GET. Alterei o payload do POST adicionando este campo com `R` e removendo o `R ` de `descricaoLogradouro` ficando assim:
+
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Pessoa/`:
+```json
+{
+    "idPessoa": 1076,
+    "numeroCPFCNPJ": "683066740487",
+    "digitoCPFCNPJ": 83,
+    "cpfcnpj": "68306674048783",
+    "status": "A",
+    "nomeRazaoSocial": "NESTLE BRASIL LTDA.",
+    "fantasia": "NESTLE BRASIL",
+    "tipo": "J",
+    "nomeCidade": "AQUIRAZ",
+    "ufCidade": "CE",
+    "paisCidade": "BRASIL",
+    "nomeBairro": "BAIRRO",
+    "descricaoLogradouro": "RUA EXEMPLO",
+    "tipoLogradouro": "R",
+    "numeroLogradouro": "0",
+    "complementoLogradouro": "COMPLEMENTO",
+    "cep": "00000000",
+    "telefoneDDD1": null,
+    "telefoneNumero1": null,
+    "telefoneComplemento1": null,
+    "telefoneDDD2": null,
+    "telefoneNumero2": null,
+    "telefoneComplemento2": null,
+    "inscricaoEstadualRG": "000000000",
+    "contribuinteICMS": "S",
+    "email": "contato@fornecedor.example",
+    "homePage": null,
+    "sexo": null,
+    "estadoCivil": null,
+    "inscricaoProdutorRural": null,
+    "microEmpresa": "N",
+    "cnae": null,
+    "indVinculadaEmpresa": "N",
+    "_expandables": []
+}
+```
+
+resultando em:
+```json
+{
+    "idPessoa": 1301,
+    "versao": 0,
+    "nomeRazaoSocial": "NESTLE BRASIL LTDA.",
+    "fantasia": "NESTLE BRASIL",
+    "tipo": "J",
+    "sexo": null,
+    "status": "A",
+    "idCidade": 1104,
+    "nomeCidade": "AQUIRAZ",
+    "ufCidade": "CE",
+    "paisCidade": "BRASIL",
+    "idBairro": 55389,
+    "nomeBairro": "BAIRRO",
+    "idLogradouro": 1093211,
+    "descricaoLogradouro": "RUA EXEMPLO",
+    "numeroLogradouro": "0",
+    "complementoLogradouro": "COMPLEMENTO",
+    "cep": "00000000",
+    "telefoneDDD1": null,
+    "telefoneNumero1": null,
+    "telefoneComplemento1": null,
+    "telefoneDDD2": null,
+    "telefoneNumero2": null,
+    "telefoneComplemento2": null,
+    "telefoneDDD3": null,
+    "telefoneNumero3": null,
+    "telefoneComplemento3": null,
+    "numeroCPFCNPJ": "683066740487",
+    "digitoCPFCNPJ": 83,
+    "inscricaoEstadualRG": "000000000",
+    "email": "contato@fornecedor.example",
+    "homePage": null,
+    "estadoCivil": null,
+    "contribuinteICMS": "S",
+    "produtorRural": null,
+    "microEmpresa": "N",
+    "inscricaoProdutorRural": null,
+    "numeroCNPJProdutorRural": null,
+    "digitoCNPJProdutorRural": null,
+    "produtorRuralComCPF": null,
+    "numeroCPFProdutorRural": null,
+    "digitoCPFProdutorRural": null,
+    "_expandables": []
+}
+```
+
+O ID que forneci `1076` no POST foi ignorado e adicionou o proximo ID sequencial livre `1301`, como também concatenou de forma automatica o "R" em "descricaoLogradouro".
+
+Fiz um teste reenviando o mesmo POST pra ver como ele se comporta:
+```json
+{
+    "code": "Zvpebfbsg.NfcArgPber.Zip.GasPbagebyyre+Reebe.2",
+    "message": "Erro ao salvar '/api/v1/Pessoa/'",
+    "detailedMessage": "AspNetCoreOnPostError",
+    "helpUrl": "",
+    "details": [
+        {
+            "guid": "3ad5902a-e868-40b0-a3ee-b57444a1fd23",
+            "code": "400",
+            "message": "Pessoa com CPF/CNPJ 68306674048783 já existe.",
+            "detailedMessage": "Pessoa com CPF/CNPJ 68306674048783 já existe."
+        },
+        {
+            "guid": "c2d8d897-a279-4988-9f20-f78bccf66058",
+            "code": "400",
+            "message": "Ocorreu um erro ao adicionar a pessoa.",
+            "detailedMessage": "Ocorreu um erro ao adicionar a pessoa."
+        }
+    ]
+}
+```

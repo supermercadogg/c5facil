@@ -1,0 +1,588 @@
+import json
+
+import httpx
+import pytest
+from sqlalchemy import select
+
+from app import models as m
+from app.fontes.varejofacil import FonteVarejoFacil
+from app.importacao import servico
+from app.parametros import carregar
+from tests.conftest import FORNECEDOR_NESTLE_VF, PARAMS_FAMILIA, configurar
+
+
+def produto_vf(fake_vf, id_, descricao, **extra):
+    fake_vf.produtos[str(id_)] = {"id": id_, "descricao": descricao, "descricaoReduzida": descricao[:20],
+                                  "unidadeDeVenda": "UN", "ncmId": "1006.30.21", **extra}
+    fake_vf.vinculos[str(id_)] = [{"fornecedorId": 3, "produtoId": id_, "nivel": "PRINCIPAL"}]
+    fake_vf.fornecedores["3"] = {"id": 3, "nome": "CAMIL", "numeroDoDocumento": "67.074.924/0001-03"}
+
+
+def campos_basicos(**extra):
+    return {"descricao_completa": "Arroz Tipo 1 5kg", "descricao_reduzida": "ARROZ T1 5KG", "eans": "7896006716112",
+            "familia_modo": "nova", "familia_nome": "ARROZ T1", "pesavel": "N", "permite_decimal": "N",
+            "ncm": "10063021", "cest": "", "origem": "0", "id_marca": "1", "embalagem_sigla": "UN", "fornecedor_cnpj": "67074924000103",
+            **extra}
+
+
+def test_ler_chaves_aceita_colagem_de_planilha():
+    assert servico.ler_chaves("123\n\n 456\t ARROZ\n123\n789;x\n") == ["123", "456", "789"]
+
+
+async def test_payload_familia_nova_usa_tributacao_999_e_codigo_de_transicao(s):
+    await configurar(s, **PARAMS_FAMILIA)
+    payload = servico.montar_payload("123", campos_basicos(), await carregar(s))
+    assert payload["codigos"][0] == {"TipoCodigo": "I", "CodigoAcesso": "123", "QtdEmbalagem": 1, "IndUtilVenda": "N"}
+    assert payload["codigos"][1]["TipoCodigo"] == "E"
+    divisao = payload["dadosFamilia"]["divisoes"][0]
+    assert divisao["numeroTributacao"] == 999 and divisao["numeroDivisao"] == 1 and divisao["idComprador"] == 7
+    assert payload["dadosFamilia"]["fornecedores"] == [{"cnpj": "67074924000103", "fornecedorPrincipal": "S"}]
+    assert payload["descricaoCompleta"] == "ARROZ TIPO 1 5KG"
+    assert "seqFamilia" not in payload
+
+
+async def test_payload_familia_existente(s):
+    payload = servico.montar_payload("123", campos_basicos(familia_modo="existente", seq_familia="55"), await carregar(s))
+    assert payload["seqFamilia"] == 55 and "dadosFamilia" not in payload
+
+
+async def test_payload_explica_o_que_falta(s):
+    await configurar(s, divisao_padrao="")
+    with pytest.raises(servico.ErroValidacao) as e:
+        servico.montar_payload("123", campos_basicos(fornecedor_cnpj="123", eans="78A", id_marca=""), await carregar(s))
+    assert "divisão" in e.value.erros["familia_modo"] and "Configurações" in e.value.erros["familia_modo"]
+    assert "fornecedor_cnpj" in e.value.erros and "eans" in e.value.erros
+    assert "SEM MARCA" in e.value.erros["id_marca"]
+
+
+async def test_descricao_reduzida_tem_no_maximo_24_caracteres(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    # Sem descrição reduzida no VF, a proposta usa a completa cortada em 24.
+    produto_vf(fake_vf, 1, "CHOCOLATE NESTLE PRESTIGIO MORANGO 33G", descricaoReduzida="")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    campos, _ = await servico.montar_campos(s, proposta, FonteVarejoFacil(vf), sessao_consinco)
+    assert campos["descricao_reduzida"] == "CHOCOLATE NESTLE PRESTIG"
+
+    with pytest.raises(servico.ErroValidacao) as e:
+        servico.montar_payload("1", campos_basicos(descricao_reduzida="CHOCOLATE NESTLE PRESTIGIO"), await carregar(s))
+    assert "tem 26 caracteres" in e.value.erros["descricao_reduzida"] and "no máximo 24" in e.value.erros["descricao_reduzida"]
+    payload = servico.montar_payload("1", campos_basicos(descricao_reduzida="CHOCOLATE NESTLE PRESTIG"), await carregar(s))
+    assert payload["descricaoReduzida"] == "CHOCOLATE NESTLE PRESTIG"
+
+
+def imposto_vf(id_, tipo, entrada, saida, **extra):
+    """Como no Postman de 20/11/2026: só a tabela Geral vem preenchida (aqui com um presumido a mais, para o teste)."""
+    return {"id": id_, "descricao": f"{tipo} NORMAL", "retencao": 0.0, "observacao": "0", "tipoImposto": tipo,
+            "impostoFederalGeral": {"id": 3, "cstEntrada": entrada, "cstSaida": saida, "aliquotaEntrada": 7.6,
+                                    "aliquotaSaida": 7.6, "cstEntradaPresumido": "70", "cstSaidaPresumido": "04"},
+            "impostoFederalAtacado": {"id": 3}, "impostoFederalVarejo": {"id": 3}, "impostoFederalSimples": {"id": 3},
+            **extra}
+
+
+async def test_cst_de_pis_e_cofins_vem_do_imposto_federal_do_vf(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "AZEITE", itensImpostosFederais=[{"id": "03"}, {"id": "16"}, {"id": "99"}])
+    fake_vf.impostos["03"] = imposto_vf("03", "PIS", "50", "01")
+    fake_vf.impostos["16"] = imposto_vf("16", "COFINS", "50", "01")
+    fake_vf.impostos["99"] = {"id": "99", "tipoImposto": "IRPJ"}
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    campos, _ = await servico.montar_campos(s, proposta, FonteVarejoFacil(vf), sessao_consinco)
+    assert {k: campos[k] for k in servico.CSTS_PIS_COFINS} == {
+        "cst_pis_entrada": "50", "cst_pis_saida": "01", "cst_cofins_entrada": "50", "cst_cofins_saida": "01"}
+
+    await servico.aprovar_e_gravar(s, proposta, {**campos_basicos(), **{k: campos[k] for k in servico.CSTS_PIS_COFINS}},
+                                   sessao_consinco, "varejofacil")
+    familia = json.loads(fake_consinco.escritas[0].content)["dadosFamilia"]
+    assert {k: familia[k] for k in ("cstPISEntrada", "cstPISSaida", "cstCOFINSEntrada", "cstCOFINSSaida")} == {
+        "cstPISEntrada": "50", "cstPISSaida": "01", "cstCOFINSEntrada": "50", "cstCOFINSSaida": "01"}
+
+    # Outro regime em Configurações: muda o campo lido no VF.
+    await configurar(s, pis_cofins_regime_vf="Presumido")
+    item = servico.ItemFonte(**proposta.dados_fonte)
+    assert servico.csts_da_fonte(item, await carregar(s))["cst_pis_entrada"] == "70"
+
+
+async def test_cst_de_pis_e_cofins_invalido_ou_vazio(s):
+    params = await carregar(s)
+    with pytest.raises(servico.ErroValidacao) as e:
+        servico.montar_payload("1", campos_basicos(cst_pis_saida="1"), {**params, **PARAMS_FAMILIA})
+    assert "2 números" in e.value.erros["cst_pis_saida"]
+    payload = servico.montar_payload("1", campos_basicos(), {**params, **PARAMS_FAMILIA})
+    assert not any(k.startswith("cst") and k != "cestCodigo" for k in payload["dadosFamilia"])  # vazio: não vai
+
+
+def test_mensagem_do_consinco_traz_produto_e_familia():
+    assert servico.no_consinco(16, 102) == "produto 16, família 102"
+    assert servico.no_consinco(16) == "produto 16"
+    assert servico.no_consinco(None) == "produto (número não informado)"
+
+
+async def test_ja_cadastrado_mostra_a_familia(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    fake_consinco.codigos.append({"idProduto": 16, "idFamilia": 102, "codigoAcesso": "122", "tipoCodigo": "I"})
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["122"]))["122"]
+    assert proposta.situacao == m.JA_CADASTRADO
+    assert proposta.mensagem == "Já existe no Consinco como produto 16, família 102."
+
+
+async def test_payload_igual_ao_post_que_funcionou_no_postman(s):
+    """Corpo do POST /api/v4/produtos/produto que o Consinco aceitou (201) no teste de 01/11/2026."""
+    await configurar(s, categoria_padrao="1358")
+    campos = {"descricao_completa": "PRESTIGIO MORANGO/CHOCOLATE 33G", "descricao_reduzida": "PRESTIGIO MORANGO/CH",
+              "eans": "7891000364918", "familia_modo": "nova", "familia_nome": "PRESTIGIO MORANGO/CHOCOLATE 33G",
+              "pesavel": "N", "permite_decimal": "N", "ncm": "18063110", "cest": "1700200", "origem": "0", "id_marca": "1",
+              "embalagem_sigla": "UN", "embalagem_compra_sigla": "CX", "embalagem_compra_qtd": "30",
+              "fornecedor_cnpj": "68306674048783"}
+    payload = servico.montar_payload("7681", campos, await carregar(s))
+    assert payload["dadosFamilia"] == {
+        "familia": "PRESTIGIO MORANGO/CHOCOLATE 33G", "idMarca": 1, "pesavel": "N", "permiteDecimal": "N",
+        "permiteMultiplicacao": "N", "IndicadorVasilhame": "N", "codigoNBMSH": "18063110", "cestCodigo": "1700200",
+        "embalagem": [{"QtdEmbalagem": 1, "SiglaEmbalagem": "UN", "Status": "A", "QtdUnitEmbalagem": 1},
+                      {"QtdEmbalagem": 30, "SiglaEmbalagem": "CX", "Status": "A", "QtdUnitEmbalagem": 30}],
+        "fornecedores": [{"cnpj": "68306674048783", "fornecedorPrincipal": "S"}],
+        "divisoes": [{"numeroDivisao": 1, "embalagemCompraPadrao": 30, "idComprador": 1, "numeroTributacao": 999,
+                      "finalidadeFamilia": "R", "formaAbastecimento": "L", "idCategoria": 1358}],
+    }
+    assert sorted(payload["codigos"], key=lambda c: c["TipoCodigo"]) == [
+        {"TipoCodigo": "E", "CodigoAcesso": "7891000364918", "QtdEmbalagem": 1, "IndUtilVenda": "S"},
+        {"TipoCodigo": "I", "CodigoAcesso": "7681", "QtdEmbalagem": 1, "IndUtilVenda": "N"},
+    ]
+
+
+
+async def test_sem_codigo_de_barras_o_codigo_interno_vende_no_caixa(s):
+    payload = servico.montar_payload("25630", campos_basicos(eans=""), await carregar(s))
+    assert payload["codigos"] == [
+        {"TipoCodigo": "I", "CodigoAcesso": "25630", "QtdEmbalagem": 1, "IndUtilVenda": "N"},
+        {"TipoCodigo": "B", "CodigoAcesso": "25630", "QtdEmbalagem": 1, "IndUtilVenda": "S"},
+    ]
+    await configurar(s, codigo_interno_tipo="E")
+    assert servico.montar_payload("25630", campos_basicos(eans=""), await carregar(s))["codigos"][1]["TipoCodigo"] == "E"
+    await configurar(s, codigo_interno_tipo="")
+    with pytest.raises(servico.ErroValidacao) as e:
+        servico.montar_payload("25630", campos_basicos(eans=""), await carregar(s))
+    assert "codigo_interno_tipo" in e.value.erros["eans"]
+
+
+async def test_com_codigo_de_barras_todos_vendem_e_o_interno_nao_vai(s):
+    payload = servico.montar_payload("7681", campos_basicos(eans="7891000364918\n7891000364925"), await carregar(s))
+    assert [(c["TipoCodigo"], c["CodigoAcesso"], c["IndUtilVenda"]) for c in payload["codigos"]] == [
+        ("I", "7681", "N"), ("E", "7891000364918", "S"), ("E", "7891000364925", "S")]
+
+async def test_sem_categoria_configurada_nao_envia_categoria(s):
+    payload = servico.montar_payload("123", campos_basicos(), await carregar(s))
+    assert "idCategoria" not in payload["dadosFamilia"]["divisoes"][0]
+    assert payload["dadosFamilia"]["idMarca"] == 1
+    assert len(payload["dadosFamilia"]["embalagem"]) == 1
+
+
+async def test_le_do_vf_fornecedor_ean_e_embalagem_de_compra(vf, fake_vf):
+    """Formatos reais do produto 7681 do VF (Postman)."""
+    produto_vf(fake_vf, 7681, "PRESTIGIO MORANGO/CHOCOLATE 33G", unidadeDeCompra="CX", itensEmbalagem=30.000)
+    fake_vf.codigos["7681"] = [{"id": "07891000364918", "tipo": "EAN", "fator": 1.000},
+                               {"id": "17891000364915", "tipo": "EAN", "fator": 30.000}]
+    fake_vf.vinculos["7681"] = [{"fornecedorId": 9, "nivel": "SECUNDARIO"},
+                                {"fornecedorId": 246, "referencia": "12520233", "nivel": "PRINCIPAL"}]
+    fake_vf.fornecedores["246"] = FORNECEDOR_NESTLE_VF
+
+    item = await FonteVarejoFacil(vf).ler_item("7681")
+
+    assert item.eans == ["7891000364918"]  # sem o zero à esquerda
+    assert item.outros_codigos == ["17891000364915 (embalagem com 30)"]
+    assert (item.unidade_compra, item.qtd_compra) == ("CX", 30)
+    assert item.fornecedor_cnpj == "68306674048783" and item.fornecedor_nome == "NESTLE BRASIL LTDA (GAROTO)"
+    assert item.fornecedor_dados["cidade"] == "AQUIRAZ" and item.fornecedor_dados["inscricao_estadual"] == "000000000"
+    assert item.detalhes["referencia no fornecedor"] == "12520233"
+
+
+
+async def test_todos_os_codigos_auxiliares_da_unidade_viram_codigo_de_venda(vf, fake_vf):
+    produto_vf(fake_vf, 1, "BALA")
+    fake_vf.codigos["1"] = [{"id": "07891000364918", "tipo": "EAN", "fator": 1.0},
+                            {"id": "78912345", "tipo": "EAN", "fator": 1.0},
+                            {"id": "2001", "tipo": "LITERAL", "fator": 1.0},
+                            {"id": "AB12", "tipo": "LITERAL", "fator": 1.0},
+                            {"id": "17891000364915", "tipo": "EAN", "fator": 30.0}]
+    item = await FonteVarejoFacil(vf).ler_item("1")
+    assert item.eans == ["7891000364918", "78912345", "2001"]
+    assert item.outros_codigos == ["AB12 (tem letras)", "17891000364915 (embalagem com 30)"]
+
+async def test_campos_trazem_marca_padrao_e_embalagem_de_compra(s, fabrica, vf, fake_vf, sessao_consinco):
+    produto_vf(fake_vf, 1, "CHOCOLATE", unidadeDeCompra="CX", itensEmbalagem=30.0)
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    campos, _ = await servico.montar_campos(s, proposta, FonteVarejoFacil(vf), sessao_consinco)
+    assert campos["id_marca"] == "1"
+    assert (campos["embalagem_compra_sigla"], campos["embalagem_compra_qtd"]) == ("CX", "30")
+
+
+async def test_origem_e_sempre_o_padrao(s, fabrica, vf, fake_vf, sessao_consinco):
+    produto_vf(fake_vf, 1, "AZEITE", tabelaA="IMPORTACAO_DIRETA")  # o tabelaA do VF não é usado
+    produto_vf(fake_vf, 2, "ARROZ", tabelaA="NACIONAL")
+    propostas = await preparar(s, fabrica, vf, sessao_consinco, ["1", "2"])
+    campos1, _ = await servico.montar_campos(s, propostas["1"], FonteVarejoFacil(vf), sessao_consinco)
+    campos2, _ = await servico.montar_campos(s, propostas["2"], FonteVarejoFacil(vf), sessao_consinco)
+    assert (campos1["origem"], campos2["origem"]) == ("0", "0")
+
+
+async def test_payload_exige_origem_valida(s):
+    with pytest.raises(servico.ErroValidacao) as e:
+        servico.montar_payload("123", campos_basicos(origem="9"), await carregar(s))
+    assert set(e.value.erros) == {"origem"}
+    assert "origem" not in json.dumps(servico.montar_payload("123", campos_basicos(), await carregar(s))).lower()
+
+
+async def test_origem_que_falha_fica_pendente_e_e_conferida_antes_de_repetir(
+        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "AZEITE")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+
+    fake_consinco.resposta_patch = httpx.ReadTimeout("lento")
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(origem="1"), sessao_consinco, "varejofacil")
+    assert proposta.situacao == m.GRAVADO and servico.ajustes_pendentes(proposta) == {"Origem da mercadoria": "1"}
+    assert "não foi gravado na família: Origem da mercadoria" in proposta.mensagem
+    assert "IPI conforme NCM: N." in proposta.mensagem and len(fake_consinco.escritas) == 4  # produto, origem, IPI, lista
+
+    # Na verdade tinha gravado: a nova tentativa confere e não envia de novo.
+    fake_consinco.resposta_patch = None
+    fake_consinco.familias[proposta.aprovada["seq_familia"]]["familiaDivisao"][0]["codOrigemTrib"] = "1"
+    await servico.completar_familia(s, proposta, sessao_consinco, "varejofacil")
+    assert not servico.ajustes_pendentes(proposta) and len(fake_consinco.escritas) == 4
+
+
+
+async def test_ipi_conforme_ncm_que_falha_e_conferido_antes_de_repetir(
+        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "AZEITE")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+
+    fake_consinco.resposta_patch_familia = httpx.Response(400, json={"message": "Campo inválido"})
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+    assert servico.ajustes_pendentes(proposta) == {"IPI conforme NCM": "N"}
+    assert "família: IPI conforme NCM (" in proposta.mensagem and "Campo inválido" in proposta.mensagem
+
+    fake_consinco.resposta_patch_familia = None
+    await servico.completar_familia(s, proposta, sessao_consinco, "varejofacil")
+    assert not servico.ajustes_pendentes(proposta)
+    assert [e.method for e in fake_consinco.escritas] == ["POST", "PATCH", "PATCH", "POST", "PATCH"]  # só o IPI de novo
+    assert fake_consinco.familias[proposta.aprovada["seq_familia"]]["atualizNcmIpi"] == "N"
+
+
+async def test_proposta_antiga_com_familia_dentro_da_origem(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "AZEITE")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    fake_consinco.resposta_patch = httpx.ReadTimeout("lento")
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+    # Como ficava gravado antes do IPI: sem seq_familia no topo e sem ipi_ncm.
+    aprovada = {k: v for k, v in proposta.aprovada.items() if k not in ("seq_familia", "ipi_ncm")}
+    aprovada["origem"] = {**aprovada["origem"], "seq_familia": proposta.aprovada["seq_familia"]}
+    proposta.aprovada = aprovada
+    await s.commit()
+
+    fake_consinco.resposta_patch = None
+    await servico.completar_familia(s, proposta, sessao_consinco, "varejofacil")
+    assert not servico.ajustes_pendentes(proposta) and "Origem da mercadoria: 0." in proposta.mensagem
+
+
+async def test_lista_de_venda_sem_resposta_e_conferida_antes_de_repetir(
+        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "AZEITE")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+
+    fake_consinco.resposta_lista = httpx.ReadTimeout("lento")
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+    assert servico.ajustes_pendentes(proposta) == {"Lista de venda": "1"}
+
+    # Na verdade tinha gravado: só aparece no GET com Expand=listaVenda, e a nova tentativa não envia de novo.
+    fake_consinco.resposta_lista = None
+    seq = proposta.aprovada["seq_familia"]
+    fake_consinco.familias[seq]["listaVenda"] = [{"idFamilia": seq, "idLista": 1, "status": "A"}]
+    await servico.completar_familia(s, proposta, sessao_consinco, "varejofacil")
+    assert not servico.ajustes_pendentes(proposta) and len(fake_consinco.escritas) == 4
+
+
+async def test_lista_de_venda_com_outro_status_nao_reenvia(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "AZEITE")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    fake_consinco.resposta_lista = httpx.ReadTimeout("lento")
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+
+    # A lista ficou ligada com o Mix desmarcado (I): um 2º POST seria recusado, e não há rota para trocar o status.
+    fake_consinco.resposta_lista = None
+    seq = proposta.aprovada["seq_familia"]
+    fake_consinco.familias[seq]["listaVenda"] = [{"idFamilia": seq, "idLista": 1, "status": "I"}]
+    await servico.completar_familia(s, proposta, sessao_consinco, "varejofacil")
+    assert servico.ajustes_pendentes(proposta) == {"Lista de venda": "1"} and len(fake_consinco.escritas) == 4
+    assert "lista 1 com status I" in proposta.mensagem and "troque o Mix" in proposta.mensagem
+
+
+async def test_lista_de_venda_repetida_e_recusada_pelo_consinco(sessao_consinco, fake_consinco):
+    fake_consinco.familias[7] = {"idFamilia": 7, "listaVenda": [{"idFamilia": 7, "idLista": 1, "status": "A"}]}
+    with pytest.raises(servico.ErroConector) as e:
+        await sessao_consinco.incluir_lista_venda({"idFamilia": 7, "idLista": 1, "status": "A"}, referencia="t")
+    assert "Existe família com lista venda relacionada" in e.value.mensagem
+
+
+async def test_ipi_conforme_ncm_vazio_nao_altera_a_familia(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA, familia_ipi_conforme_ncm="")
+    produto_vf(fake_vf, 1, "AZEITE")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+    assert not servico.ajustes_pendentes(proposta) and "IPI" not in proposta.mensagem
+    assert [e.method for e in fake_consinco.escritas] == ["POST", "PATCH", "POST"]  # produto, origem, lista
+
+
+async def test_lista_de_venda_errada_na_configuracao_nao_grava_nada(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA, familia_lista_venda="LISTA 1")
+    produto_vf(fake_vf, 1, "AZEITE")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    with pytest.raises(servico.ErroValidacao) as e:
+        await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+    assert "familia_lista_venda" in e.value.erros["familia_modo"] and fake_consinco.escritas == []
+
+    await configurar(s, familia_lista_venda="")  # vazio: não vincula lista
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+    assert not servico.ajustes_pendentes(proposta) and len(fake_consinco.escritas) == 3
+
+async def test_familia_existente_nao_mexe_na_origem(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    produto_vf(fake_vf, 1, "ARROZ")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(familia_modo="existente", seq_familia="55"),
+                                   sessao_consinco, "varejofacil")
+    assert proposta.situacao == m.GRAVADO and len(fake_consinco.escritas) == 1
+    assert not servico.ajustes_pendentes(proposta)
+
+
+async def test_familia_nova_exige_fornecedor_no_consinco(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    produto_vf(fake_vf, 1, "ARROZ")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    with pytest.raises(servico.ErroValidacao) as e:
+        await servico.aprovar_e_gravar(s, proposta, campos_basicos(fornecedor_cnpj="68306674048783"),
+                                       sessao_consinco, "varejofacil")
+    assert "ainda não está cadastrado" in e.value.erros["fornecedor_cnpj"]
+    assert fake_consinco.escritas == [] and proposta.situacao == m.PENDENTE
+
+
+async def preparar(s, fabrica, vf, sessao_consinco, chaves):
+    lote = await servico.criar_lote(s, fonte="varejofacil", chaves=chaves, usuario="fulano")
+    lote_id = lote.id
+    await servico.preparar_lote(lote_id, FonteVarejoFacil(vf), sessao_consinco, fabrica)
+    s.expire_all()
+    return {p.chave_fonte: p for p in (await s.scalars(select(m.Proposta).where(m.Proposta.lote_id == lote_id))).all()}
+
+
+async def test_preparar_separa_o_que_ja_existe_e_o_que_nao_existe(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    produto_vf(fake_vf, 1, "ARROZ")
+    produto_vf(fake_vf, 2, "FEIJAO")
+    fake_vf.codigos["1"] = [{"id": "7896006716112", "tipo": "EAN"}, {"id": "ABC", "tipo": "LITERAL"}]
+    fake_consinco.codigos.append({"idProduto": 77, "idFamilia": 8, "codigoAcesso": "2", "tipoCodigo": "I"})
+
+    propostas = await preparar(s, fabrica, vf, sessao_consinco, ["1", "2", "3"])
+
+    assert propostas["1"].situacao == m.PENDENTE
+    assert propostas["1"].dados_fonte["eans"] == ["7896006716112"]
+    assert propostas["1"].dados_fonte["fornecedor_cnpj"] == "67074924000103"
+    assert propostas["2"].situacao == m.JA_CADASTRADO and propostas["2"].id_consinco == 77
+    assert propostas["3"].situacao == m.NAO_ENCONTRADO
+    assert (await s.get(m.Lote, propostas["1"].lote_id)).situacao == "pronto"
+    assert fake_consinco.escritas == []  # preparar nunca grava
+
+
+async def test_aprovar_grava_exatamente_a_versao_aprovada(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "ARROZ")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+
+    campos = campos_basicos(descricao_completa="Arroz editado pelo operador")
+    await servico.aprovar_e_gravar(s, proposta, campos, sessao_consinco, "varejofacil")
+
+    assert proposta.situacao == m.GRAVADO and proposta.id_consinco == 1001
+    escrita, origem, ipi, lista = fake_consinco.escritas
+    enviado = json.loads(escrita.content)
+    assert enviado == proposta.aprovada["payload"]
+    assert enviado["descricaoCompleta"] == "ARROZ EDITADO PELO OPERADOR"
+    assert origem.method == "PATCH" and json.loads(origem.content) == [
+        {"op": "replace", "path": "/codOrigemTrib", "value": "0"}]
+    assert ipi.method == "PATCH" and ipi.url.path.endswith("/api/v1/Familia") and json.loads(ipi.content) == [
+        {"op": "replace", "path": "/atualizNcmIpi", "value": "N"}]
+    assert lista.url.path.endswith("/api/v1/Familia/lista-venda") and json.loads(lista.content) == {
+        "idFamilia": proposta.aprovada["seq_familia"], "idLista": 1, "status": "A"}
+    assert proposta.mensagem.endswith("Origem da mercadoria: 0. IPI conforme NCM: N. Lista de venda: 1.")
+    assert not servico.ajustes_pendentes(proposta)
+    auditorias = (await s.scalars(select(m.Auditoria).order_by(m.Auditoria.id))).all()
+    assert auditorias[0].payload == enviado and {a.referencia for a in auditorias} == {"varejofacil:1"}
+    assert len(auditorias) == 4
+
+
+async def test_nao_grava_se_o_consinco_ja_tem(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "ARROZ")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    # outra pessoa cadastrou direto no Consinco depois da preparação
+    fake_consinco.codigos.append({"idProduto": 50, "idFamilia": 5, "codigoAcesso": "1", "tipoCodigo": "I"})
+
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+
+    assert proposta.situacao == m.JA_CADASTRADO and proposta.id_consinco == 50
+    assert fake_consinco.escritas == []
+
+
+async def test_depois_de_falha_incerta_consulta_antes_de_tentar_de_novo(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "ARROZ")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+
+    fake_consinco.resposta_post = httpx.ReadTimeout("lento")
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+    assert proposta.situacao == m.VERIFICAR
+
+    # na verdade tinha gravado: a segunda tentativa encontra e não envia de novo
+    fake_consinco.codigos.append({"idProduto": 1001, "idFamilia": 6001, "codigoAcesso": "1", "tipoCodigo": "I"})
+    fake_consinco.resposta_post = None
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+
+    assert proposta.situacao == m.GRAVADO and proposta.id_consinco == 1001
+    assert len(fake_consinco.escritas) == 1
+    assert servico.ajustes_pendentes(proposta)  # a família não é completada sozinha: o operador clica em Completar a família
+
+
+async def test_recusa_vira_falha_e_permite_corrigir(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "ARROZ")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+
+    fake_consinco.resposta_post = httpx.Response(400, json={"message": "NCM inexistente"})
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+    assert proposta.situacao == m.FALHA and "NCM inexistente" in proposta.mensagem
+
+    campos, _ = await servico.montar_campos(s, proposta, FonteVarejoFacil(vf), sessao_consinco)
+    assert campos["descricao_completa"] == "Arroz Tipo 1 5kg"  # volta com o que o operador tinha aprovado
+
+    fake_consinco.resposta_post = None
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(ncm="10063011"), sessao_consinco, "varejofacil")
+    assert proposta.situacao == m.GRAVADO and len(fake_consinco.escritas) == 5  # recusado, produto, origem, IPI, lista
+
+
+async def test_item_gravado_nao_grava_de_novo(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "ARROZ")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+    with pytest.raises(servico.ErroConector, match="não pode ser gravado"):
+        await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+    assert len(fake_consinco.escritas) == 4  # produto, origem, IPI e lista, uma vez só
+
+
+# Família do VF, como veio no Postman (03/11/2026): só agrupa produtos parecidos.
+FAMILIA_SAZON_VF = {"id": 78, "descricao": "SAZON LEV 37,5G", "utilizaPrecoPorQuantidade": False,
+                    "produtosIds": [298520, 298537]}
+
+
+async def test_por_padrao_e_uma_familia_por_produto(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    produto_vf(fake_vf, 298520, "SAZON CALDO LEV CARNE 37,5G", familiaId=78)
+    fake_vf.familias["78"] = FAMILIA_SAZON_VF
+    fake_consinco.codigos.append({"idProduto": 90, "idFamilia": 300, "codigoAcesso": "298537", "tipoCodigo": "I"})
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["298520"]))["298520"]
+
+    campos, sugestao = await servico.montar_campos(s, proposta, FonteVarejoFacil(vf), sessao_consinco)
+
+    assert sugestao is None and campos["familia_modo"] == "nova"
+    assert campos["familia_nome"] == "SAZON CALDO LEV CARNE 37,5G"
+    assert proposta.dados_fonte["familia_nome"] == "SAZON LEV 37,5G"  # aparece só como informação
+
+
+async def test_sugere_familia_do_irmao_ja_migrado(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, familia_agrupar_pela_origem="S")
+    produto_vf(fake_vf, 1, "REFRI COLA 2L", familiaId=40)
+    fake_vf.familias["40"] = {"id": 40, "descricao": "REFRI COLA", "produtosIds": [1, 2]}
+    fake_consinco.codigos.append({"idProduto": 90, "idFamilia": 300, "codigoAcesso": "2", "tipoCodigo": "I"})
+    fake_consinco.familias[300] = {"idFamilia": 300, "nomeFamilia": "REFRI COLA"}
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+
+    campos, sugestao = await servico.montar_campos(s, proposta, FonteVarejoFacil(vf), sessao_consinco)
+
+    assert sugestao == {"seq_familia": 300, "nome": "REFRI COLA", "via_produto": "2"}
+    assert campos["familia_modo"] == "existente" and campos["seq_familia"] == "300"
+
+
+async def test_equivalencia_de_unidade_vem_da_configuracao(s, fabrica, vf, fake_vf, sessao_consinco):
+    produto_vf(fake_vf, 1, "QUEIJO", unidadeDeVenda="KG", enviaBalanca=True)
+    s.add(m.Equivalencia(tipo="unidade", fonte="varejofacil", valor_fonte="KG", valor_consinco="KG1"))
+    await s.commit()
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    campos, _ = await servico.montar_campos(s, proposta, FonteVarejoFacil(vf), sessao_consinco)
+    assert campos["embalagem_sigla"] == "KG1" and campos["pesavel"] == "S"
+
+
+async def test_429_sem_fim_para_a_lista_e_continua_depois(s, fabrica, vf, fake_vf, sessao_consinco):
+    produto_vf(fake_vf, 1, "ARROZ T1 5KG")
+    fake_vf.limite_antes = 1000
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    lote_id = proposta.lote_id
+    lote = await s.get(m.Lote, lote_id)
+    assert proposta.dados_fonte is None and proposta.mensagem == ""  # o item não leva o erro: a lista inteira para
+    assert lote.situacao == "erro" and "erro 429" in lote.mensagem and "Continuar preparação" in lote.mensagem
+
+    fake_vf.limite_antes = 0
+    await servico.preparar_lote(lote_id, FonteVarejoFacil(vf), sessao_consinco, fabrica)
+    s.expire_all()
+    [proposta] = (await s.scalars(select(m.Proposta).where(m.Proposta.lote_id == lote_id))).all()
+    assert proposta.dados_fonte and (await s.get(m.Lote, lote_id)).situacao == "pronto"
+
+
+async def test_fornecedor_e_familia_repetidos_sao_lidos_uma_vez(s, fabrica, vf, fake_vf, sessao_consinco):
+    for id_ in (1, 2, 3):
+        produto_vf(fake_vf, id_, f"PRODUTO {id_}", familiaId=7)
+    fake_vf.familias["7"] = {"id": 7, "descricao": "ARROZ", "produtosIds": [1, 2, 3]}
+    await preparar(s, fabrica, vf, sessao_consinco, ["1", "2", "3"])
+    caminhos = [r.url.path for r in fake_vf.requisicoes]
+    assert caminhos.count("/api/v1/pessoa/fornecedores/3") == 1 and caminhos.count("/api/v1/produto/familias/7") == 1
+
+
+async def test_ncm_que_nao_existe_impede_familia_nova(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "ARROZ")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    fake_consinco.ncms = {"10063021": "A", "10063099": "I"}
+
+    for ncm, motivo in (("10063011", "não existe no cadastro de NCM"), ("10063099", "está inativo")):
+        with pytest.raises(servico.ErroValidacao) as e:
+            await servico.aprovar_e_gravar(s, proposta, campos_basicos(ncm=ncm), sessao_consinco, "varejofacil")
+        assert motivo in e.value.erros["ncm"] and "Nada foi gravado" in e.value.erros["ncm"]
+    assert fake_consinco.escritas == [] and proposta.situacao == m.PENDENTE
+
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+    assert proposta.situacao == m.GRAVADO
+
+
+async def test_ncm_que_nao_existe_so_avisa_se_configurado(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA, ncm_inexistente="avisar")
+    produto_vf(fake_vf, 1, "ARROZ")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    fake_consinco.ncms = {}
+    assert "O Consinco grava assim mesmo" in await servico.aviso_ncm(sessao_consinco, "10063011", await carregar(s))
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(ncm="10063011"), sessao_consinco, "varejofacil")
+    assert proposta.situacao == m.GRAVADO
+
+
+async def test_ncm_nao_importa_em_familia_existente(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "ARROZ")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    fake_consinco.ncms = {}
+    campos = campos_basicos(ncm="10063011", familia_modo="existente", seq_familia="55")
+    await servico.aprovar_e_gravar(s, proposta, campos, sessao_consinco, "varejofacil")
+    assert proposta.situacao == m.GRAVADO
+    assert not any(r.url.path.endswith("/Ncm") for r in fake_consinco.requisicoes)
+
+
+async def test_semear_atualiza_a_explicacao_e_mantem_o_valor(s):
+    from app.parametros import PADROES, semear
+    p = await s.get(m.Parametro, "categoria_padrao")
+    p.valor, p.descricao = "661", "explicação antiga"
+    await s.commit()
+    await semear(s)
+    await s.refresh(p)
+    assert p.valor == "661" and p.descricao == PADROES["categoria_padrao"][1]

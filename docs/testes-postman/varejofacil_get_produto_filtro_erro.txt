@@ -1,0 +1,9 @@
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/produtos?q=descricao=like=*PRESTIGIO*`:
+```
+{
+    "start": 0,
+    "count": 0,
+    "total": 0,
+    "items": []
+}
+```

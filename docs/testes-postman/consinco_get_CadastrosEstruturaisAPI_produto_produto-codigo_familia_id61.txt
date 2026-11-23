@@ -1,0 +1,34 @@
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo?SeqFamilia=61`:
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "cgcFornecedor": "0",
+            "tipoCodigo": "E",
+            "idFamilia": 61,
+            "qtdPorEmbalagem": 1.0,
+            "idProduto": 11,
+            "indUtilVenda": "S",
+            "codigoAcesso": "7891000364918",
+            "indPrefEdi": "N",
+            "indEanTribNfe": "N",
+            "indUtilWms": null,
+            "usuarioAlteracao": null
+        },
+        {
+            "cgcFornecedor": "0",
+            "tipoCodigo": "I",
+            "idFamilia": 61,
+            "qtdPorEmbalagem": 1.0,
+            "idProduto": 11,
+            "indUtilVenda": "N",
+            "codigoAcesso": "7681",
+            "indPrefEdi": "N",
+            "indEanTribNfe": "N",
+            "indUtilWms": null,
+            "usuarioAlteracao": null
+        }
+    ]
+}
+```

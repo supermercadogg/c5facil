@@ -1,0 +1,33 @@
+Autentiquei no Consinco via POST em https://HOSTNAME/api/v1/auth/login usando o seguinte JSON:
+```json
+{
+  "company": "1",
+  "username": "<REMOVIDO>",
+  "password": "<REMOVIDO>"
+}
+```
+
+e obtive:
+```json
+{
+    "access_token": "<REMOVIDO>",
+    "token_type": "bearer",
+    "expires_in": 14399,
+    "refresh_token": "<REMOVIDO>",
+    "username": "USUARIO1",
+    "id": "51",
+    "name": "<REMOVIDO>",
+    "email": "contato@fornecedor.example",
+    "userSequence": "51",
+    "company": "1",
+    "companyType": "E",
+    "userCode": "<REMOVIDO>",
+    "permissionRole": "Administrator",
+    "loginId": "<REMOVIDO>",
+    "isExt": "False",
+    "productLine": "CONSINCO",
+    "ADUser": "",
+    ".issued": "Thu, 29 Oct 2026 05:51:05 GMT",
+    ".expires": "Thu, 29 Oct 2026 09:51:05 GMT"
+}
+```

@@ -1,0 +1,130 @@
+Teste de 23/11/2026. Familia 63: criada pelo SMProdutos sem idCategoria. Familia 81: criada pelo SMProdutos sem
+idCategoria e classificada depois pela tela do Consinco (23/11/2026). Familia 112: criada pelo CadastrosEstruturais
+sem categoria (20/11/2026).
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Categoria/arvore-familia?IdFamilia=63&NroDivisao=1&Tipo=M`:
+```json
+{
+    "hasNext": false,
+    "items": []
+}
+```
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Categoria/arvore-familia?IdFamilia=81&NroDivisao=1&Tipo=M` (classificada pela tela depois do cadastro):
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idCategoria": 530,
+            "idCategoriaPai": null,
+            "nroDivisao": 1,
+            "descricao": "PERECIVEIS",
+            "tipo": "M",
+            "aceitaFamilia": "N",
+            "objetivoNoNegocio": "",
+            "percMargemLucro": 0.0,
+            "status": "A",
+            "idCategoriaImportacaoERP": null,
+            "nroDivisaoImportacaoERP": null,
+            "dataHoraAlteracao": "2019-12-04T11:02:20",
+            "categoriasFilho": [
+                {
+                    "idCategoria": 532,
+                    "idCategoriaPai": 530,
+                    "nroDivisao": 1,
+                    "descricao": "FLV",
+                    "tipo": "M",
+                    "aceitaFamilia": "N",
+                    "objetivoNoNegocio": "",
+                    "percMargemLucro": 0.0,
+                    "status": "A",
+                    "idCategoriaImportacaoERP": null,
+                    "nroDivisaoImportacaoERP": null,
+                    "dataHoraAlteracao": "2019-12-04T11:02:20",
+                    "categoriasFilho": [
+                        {
+                            "idCategoria": 578,
+                            "idCategoriaPai": 532,
+                            "nroDivisao": 1,
+                            "descricao": "LEGUMES",
+                            "tipo": "M",
+                            "aceitaFamilia": "N",
+                            "objetivoNoNegocio": "",
+                            "percMargemLucro": 0.0,
+                            "status": "A",
+                            "idCategoriaImportacaoERP": null,
+                            "nroDivisaoImportacaoERP": null,
+                            "dataHoraAlteracao": "2019-12-04T11:02:21",
+                            "categoriasFilho": [
+                                {
+                                    "idCategoria": 644,
+                                    "idCategoriaPai": 578,
+                                    "nroDivisao": 1,
+                                    "descricao": "TOMATE",
+                                    "tipo": "M",
+                                    "aceitaFamilia": "N",
+                                    "objetivoNoNegocio": "",
+                                    "percMargemLucro": 0.0,
+                                    "status": "A",
+                                    "idCategoriaImportacaoERP": null,
+                                    "nroDivisaoImportacaoERP": null,
+                                    "dataHoraAlteracao": "2019-12-04T11:02:21",
+                                    "categoriasFilho": [
+                                        {
+                                            "idCategoria": 661,
+                                            "idCategoriaPai": 644,
+                                            "nroDivisao": 1,
+                                            "descricao": "TOMATE GRANEL",
+                                            "tipo": "M",
+                                            "aceitaFamilia": "S",
+                                            "objetivoNoNegocio": "",
+                                            "percMargemLucro": 0.0,
+                                            "status": "A",
+                                            "idCategoriaImportacaoERP": null,
+                                            "nroDivisaoImportacaoERP": null,
+                                            "dataHoraAlteracao": "2019-12-04T11:02:21",
+                                            "categoriasFilho": [],
+                                            "familiaCategoria": [
+                                                {
+                                                    "idFamilia": 81,
+                                                    "idCategoria": 644,
+                                                    "nroDivisao": 1,
+                                                    "status": "A",
+                                                    "dataHoraAlteracao": "2026-11-23T09:14:35",
+                                                    "usuarioAlteracao": "USUARIO1",
+                                                    "categoria": null
+                                                }
+                                            ]
+                                        }
+                                    ],
+                                    "familiaCategoria": []
+                                }
+                            ],
+                            "familiaCategoria": []
+                        }
+                    ],
+                    "familiaCategoria": []
+                }
+            ],
+            "familiaCategoria": []
+        }
+    ]
+}
+```
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia/familia-categoria?IdFamilia=63&IdDivisao=1`:
+```json
+{
+    "hasNext": false,
+    "items": []
+}
+```
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia/familia-categoria?IdFamilia=112&IdDivisao=1`:
+```json
+{
+    "hasNext": false,
+    "items": []
+}
+```

@@ -1,0 +1,104 @@
+Teste de 03/11/2026.
+
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/PrecificacaoAPI/api/v1/Preco/inclusao-preco-simples` com payload:
+```json
+[
+    {
+        "nroLinha": 1,
+        "nroEmpresa": 1,
+        "nroSegmento": 1,
+        "seqProduto": 11,
+        "qtdEmbalagem": 1,
+        "preco": 5.49,
+        "motivoAltManual": "SINCRONIZACAO C5FACIL"
+    }
+]
+```
+
+Retornou 201 Created:
+```json
+[
+    {
+        "seqLogPreco": 1,
+        "expandables": []
+    }
+]
+```
+
+Logo depois, o preco continuava 0.0:
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/SMProdutosAPI/api/v4/produtos/precos-produtos?modelo.idProduto=11&modelo.nroEmpresa=1&modelo.numeroSegmento=1`:
+```json
+[
+    {
+        "NumeroEmpresa": 1,
+        "DescCompleta": "PRESTIGIO MORANGO CHOCOLATE 33G",
+        "NumeroSegmento": 1,
+        "PrecoVenda": 0.0,
+        "Embalagem": 1.0,
+        "PrecoVendaCaixa": 0.0,
+        "QuantidadeCaixa": 30.0,
+        "DataInicioPromocao": null,
+        "DataFimPromocao": null,
+        "PrecoPromocao": 0.0,
+        "PromocaoAPartir": [],
+        "DataAtualizacao": null,
+        "StatusVenda": "A",
+        "ClassificacaoComercial": "A",
+        "CodigoAcessoPrincipal": "7891000364918",
+        "IdProduto": 11,
+        "IdFamilia": 61,
+        "IdProdutoBase": null,
+        "DataUltimaAtualizacao": "2026-11-01T10:19:08"
+    }
+]
+```
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/SMProdutosAPI/api/v4/produtos/precos-embalagens?modelo.idProduto=11&modelo.nroEmpresa=1&modelo.numeroSegmento=1`:
+```json
+[
+    {
+        "CodigoAcesso": "7891000364918",
+        "IdProduto": 11,
+        "DescricaoProduto": "PRESTIGIO MORANGO CHOCOLATE 33G",
+        "IdFamilia": 61,
+        "IdProdutoBase": null,
+        "NumeroEmpresa": 1,
+        "NumeroSegmento": 1,
+        "Embalagem": 1.0,
+        "PrecoVenda": 0.0,
+        "StatusVenda": "A",
+        "DataUltimaAtualizacao": null
+    }
+]
+```
+
+19/11/2026, 16 dias depois do POST (seqLogPreco 1, preco 5.49):
+`GET .../SMProdutosAPI/api/v4/produtos/precos-produtos?modelo.idProduto=11&modelo.nroEmpresa=1&modelo.numeroSegmento=1`
+```json
+[
+    {
+        "NumeroEmpresa": 1,
+        "DescCompleta": "PRESTIGIO MORANGO CHOCOLATE 33G ",
+        "NumeroSegmento": 1,
+        "PrecoVenda": 0.0,
+        "Embalagem": 1.0,
+        "PrecoVendaCaixa": 0.0,
+        "QuantidadeCaixa": 30.0,
+        "DataInicioPromocao": null,
+        "DataFimPromocao": null,
+        "PrecoPromocao": 0.0,
+        "PromocaoAPartir": [],
+        "DataAtualizacao": null,
+        "StatusVenda": "A",
+        "ClassificacaoComercial": "A",
+        "CodigoAcessoPrincipal": "7891000364918",
+        "IdProduto": 11,
+        "IdFamilia": 61,
+        "IdProdutoBase": null,
+        "DataUltimaAtualizacao": "2026-11-12T16:36:48"
+    }
+]
+```
+O preco nao foi aplicado. O produto 1 (REFRES TANG, R$ 1,99, preco nao enviado pelo C5Facil) tem a mesma
+DataUltimaAtualizacao 2026-11-12T16:36:48: parece uma rotina que passou por todos os produtos e nao aplicou o registro.

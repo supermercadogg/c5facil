@@ -1,0 +1,256 @@
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia?IdFamilia=61&Expand=familiaDivisao,familiaEmbalagem,familiaFornecedor,familiaCategoria`:
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idFamilia": 61,
+            "idMarca": 1,
+            "nomeFamilia": "PRESTIGIO MORANGO/CHOCOLATE 33G",
+            "pesavel": "N",
+            "aliquotaIpi": 0.0,
+            "usuarioAlteracao": null,
+            "dtaHorAlteracao": "2026-11-01T08:06:31",
+            "usuarioInclusao": "USUARIO1",
+            "dtaHorInclusao": "2026-11-01T08:06:31",
+            "pmtDecimal": "N",
+            "pmtMultiplicacao": "N",
+            "indCalcIpiSaida": null,
+            "perBaseIpi": null,
+            "perIsentoIpi": null,
+            "perOutroIpi": null,
+            "perAliquotaIpi": null,
+            "vlrIpiPauta": null,
+            "codTipi": null,
+            "indComplVlrImp": null,
+            "codNbmsh": "18063110",
+            "situacaoNfPis": null,
+            "situacaoNfCofins": null,
+            "perBasePis": null,
+            "perBaseCofins": null,
+            "atualizNcmIpi": "S",
+            "aliqPadraoIcms": null,
+            "codNatRec": null,
+            "situacaoNfPisSai": null,
+            "atualizaNcmImpImport": null,
+            "perImpostoImport": 0.0,
+            "perRedImpostoImport": null,
+            "perRedBaseIpiEnt": null,
+            "seqNatRec": null,
+            "indBebidaAlcoolica": null,
+            "sitPisCofinsSimples": "N",
+            "situacaoNfIpi": null,
+            "situacaoNfIpiSai": null,
+            "aliqPadraoIcmsProtege": null,
+            "indEscritOutrosEI": null,
+            "codProdDacAl": null,
+            "codNve": null,
+            "classeEnquadramentoIpi": null,
+            "codigoSeloIpi": null,
+            "codigoEnquadramentoIpi": null,
+            "litrosTabIpiPisCofins": null,
+            "codCest": 1700200,
+            "indMaterialApoio": null,
+            "perTributadoInt": null,
+            "situacaoNfCofinsSai": null,
+            "indVasilhame": "I",
+            "indCadastroAtivo": null,
+            "idFamiliaImportacaoErp": null,
+            "marca": null,
+            "ncm": null,
+            "descEncarte": null,
+            "obsEncarte": null,
+            "indetiquetaantifurto": "N",
+            "checaPeso": "S",
+            "informacaoNutricionalFamilia": [],
+            "familiaEmbalagem": [
+                {
+                    "idFamilia": 61,
+                    "qtdPorEmbalagem": 1.0,
+                    "embalagem": "UN",
+                    "pesoBruto": 0.0,
+                    "pesoLiquido": 0.0,
+                    "altura": 0.0,
+                    "largura": 0.0,
+                    "profundidade": 0.0,
+                    "status": "A",
+                    "qtdUnidEmbalagem": 1.0,
+                    "multEquipQtdEmbalagem": null,
+                    "fatorMultVolume": null,
+                    "multEquipEmbalagem": null,
+                    "percToleranciaPeso": null,
+                    "_expandables": []
+                },
+                {
+                    "idFamilia": 61,
+                    "qtdPorEmbalagem": 30.0,
+                    "embalagem": "CX",
+                    "pesoBruto": 0.0,
+                    "pesoLiquido": 0.0,
+                    "altura": 0.0,
+                    "largura": 0.0,
+                    "profundidade": 0.0,
+                    "status": "A",
+                    "qtdUnidEmbalagem": 30.0,
+                    "multEquipQtdEmbalagem": null,
+                    "fatorMultVolume": null,
+                    "multEquipEmbalagem": null,
+                    "percToleranciaPeso": null,
+                    "_expandables": []
+                }
+            ],
+            "familiaDivisao": [
+                {
+                    "idFamilia": 61,
+                    "idDivisao": 1,
+                    "padraoEmbTransf": null,
+                    "padraoEmbCompra": 30.0,
+                    "idComprador": 1,
+                    "idTributacao": 999,
+                    "finalidadeFamilia": "R",
+                    "formaAbastecimento": "L",
+                    "dtaHorInclusao": "2026-11-01T08:06:32",
+                    "usuarioInclusao": null,
+                    "dtaHorAlteracao": "2026-11-01T08:06:32",
+                    "usuarioAlteracao": null,
+                    "codOrigemTrib": null,
+                    "idPauta": null,
+                    "idPautaIcms": null,
+                    "familia": {
+                        "idFamilia": 61,
+                        "nomeFamilia": "PRESTIGIO MORANGO/CHOCOLATE 33G",
+                        "_expandables": []
+                    },
+                    "divisao": null,
+                    "comprador": null,
+                    "pautaImposto": null,
+                    "pautaImpostoIcms": null,
+                    "tributacao": null,
+                    "familiaFinalidade": null,
+                    "formaAbastec": null,
+                    "_expandables": []
+                }
+            ],
+            "familiaFornecedor": [
+                {
+                    "idFamilia": 61,
+                    "idFornecedor": 1302,
+                    "principal": "S",
+                    "tipoAvaria": null,
+                    "tipoFornecedor": null,
+                    "embalagemCompra": null,
+                    "embalagemImportacaoXML": null,
+                    "fatorConversaoImportacaoXML": null,
+                    "dataAlteracao": "2026-11-01T08:06:31",
+                    "fornecedor": null,
+                    "_expandables": []
+                }
+            ],
+            "familiaCategoria": [
+                {
+                    "idFamilia": 61,
+                    "idCategoria": 1,
+                    "nroDivisao": 1,
+                    "status": "I",
+                    "dataHoraAlteracao": "2026-11-01T08:06:32",
+                    "usuarioAlteracao": "Consinco_API",
+                    "categoria": null
+                },
+                {
+                    "idFamilia": 61,
+                    "idCategoria": 2,
+                    "nroDivisao": 1,
+                    "status": "I",
+                    "dataHoraAlteracao": "2026-11-01T08:06:32",
+                    "usuarioAlteracao": "Consinco_API",
+                    "categoria": null
+                },
+                {
+                    "idFamilia": 61,
+                    "idCategoria": 3,
+                    "nroDivisao": 1,
+                    "status": "A",
+                    "dataHoraAlteracao": "2026-11-01T08:06:32",
+                    "usuarioAlteracao": "Consinco_API",
+                    "categoria": null
+                },
+                {
+                    "idFamilia": 61,
+                    "idCategoria": 4,
+                    "nroDivisao": 1,
+                    "status": "A",
+                    "dataHoraAlteracao": "2026-11-01T08:06:32",
+                    "usuarioAlteracao": "Consinco_API",
+                    "categoria": null
+                },
+                {
+                    "idFamilia": 61,
+                    "idCategoria": 5,
+                    "nroDivisao": 1,
+                    "status": "A",
+                    "dataHoraAlteracao": "2026-11-01T08:06:32",
+                    "usuarioAlteracao": "Consinco_API",
+                    "categoria": null
+                },
+                {
+                    "idFamilia": 61,
+                    "idCategoria": 6,
+                    "nroDivisao": 1,
+                    "status": "A",
+                    "dataHoraAlteracao": "2026-11-01T08:06:32",
+                    "usuarioAlteracao": "Consinco_API",
+                    "categoria": null
+                },
+                {
+                    "idFamilia": 61,
+                    "idCategoria": 945,
+                    "nroDivisao": 1,
+                    "status": "A",
+                    "dataHoraAlteracao": "2026-11-01T08:06:32",
+                    "usuarioAlteracao": "Consinco_API",
+                    "categoria": null
+                },
+                {
+                    "idFamilia": 61,
+                    "idCategoria": 950,
+                    "nroDivisao": 1,
+                    "status": "A",
+                    "dataHoraAlteracao": "2026-11-01T08:06:32",
+                    "usuarioAlteracao": "Consinco_API",
+                    "categoria": null
+                },
+                {
+                    "idFamilia": 61,
+                    "idCategoria": 1303,
+                    "nroDivisao": 1,
+                    "status": "A",
+                    "dataHoraAlteracao": "2026-11-01T08:06:32",
+                    "usuarioAlteracao": "Consinco_API",
+                    "categoria": null
+                },
+                {
+                    "idFamilia": 61,
+                    "idCategoria": 1336,
+                    "nroDivisao": 1,
+                    "status": "A",
+                    "dataHoraAlteracao": "2026-11-01T08:06:32",
+                    "usuarioAlteracao": "Consinco_API",
+                    "categoria": null
+                },
+                {
+                    "idFamilia": 61,
+                    "idCategoria": 1358,
+                    "nroDivisao": 1,
+                    "status": "A",
+                    "dataHoraAlteracao": "2026-11-01T08:06:32",
+                    "usuarioAlteracao": "Consinco_API",
+                    "categoria": null
+                }
+            ],
+            "listaVenda": [],
+            "_expandables": []
+        }
+    ]
+}
+```
+

@@ -1,0 +1,61 @@
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Fornecedor?IdFornecedor=1` (ainda não há fornecedores reais cadastrados):
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idFornecedor": 1,
+            "fornecedor": "EMPRESA EXEMPLO LTDA",
+            "tipo": "D",
+            "microEmpresa": "N",
+            "condicaoFrete": "C",
+            "status": "A",
+            "dadosAdicionais": null,
+            "dataAlteracao": "2015-02-26T00:00:00",
+            "pessoa": {
+                "idPessoa": 1,
+                "nomeRazaoSocial": "EMPRESA EXEMPLO LTDA",
+                "fantasia": "SUPERMERCADO EXEMPLO",
+                "tipoPessoa": "J",
+                "sexo": null,
+                "status": "A",
+                "nomeCidade": "CAUCAIA",
+                "ufCidade": "CE",
+                "paisCidade": "BRASIL",
+                "nomeBairro": "BAIRRO",
+                "tipoLogradouro": "RUA",
+                "nomeLogradouro": "RUA EXEMPLO",
+                "numeroLogradouro": "0",
+                "complementoLogradouro": "COMPLEMENTO",
+                "cep": "00000000",
+                "telefoneDDD1": "00",
+                "telefoneNumero1": "000000000",
+                "telefoneComplemento1": null,
+                "telefoneDDD2": null,
+                "telefoneNumero2": null,
+                "telefoneComplemento2": null,
+                "telefoneDDD3": null,
+                "telefoneNumero3": null,
+                "telefoneComplemento3": null,
+                "numeroCPFCNPJ": "123456780001",
+                "digitoCPFCNPJ": 16,
+                "inscricaoEstadualRG": "000000000",
+                "email": null,
+                "homePage": null,
+                "estadoCivil": null,
+                "contribuinteICMS": "S",
+                "produtorRural": "N",
+                "microEmpresa": null,
+                "inscricaoProdutorRural": null,
+                "numeroCNPJProdutorRural": null,
+                "digitoCNPJProdutorRural": null,
+                "produtorRuralComCPF": null,
+                "numeroCPFProdutorRural": null,
+                "digitoCPFProdutorRural": null
+            },
+            "fornecedorDivisao": []
+        }
+    ]
+}
+```
+

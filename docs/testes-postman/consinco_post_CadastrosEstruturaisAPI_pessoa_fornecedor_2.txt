@@ -1,0 +1,108 @@
+Só consigo criar o fornecedor por esse endpoint se eu fornecer o cadastro de pessoa junto. 
+Como a pessoa com esse CNPJ já existia, tive que deletar ela pra poder gravar.
+
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Fornecedor`:
+```json
+{
+    "idFornecedor": 1301,
+    "fornecedor": "NESTLE BRASIL LTDA.",
+    "tipo": "D",
+    "microEmpresa": "N",
+    "condicaoFrete": "C",
+    "status": "A",
+    "pessoa": {
+        "idPessoa": 1301,
+        "nomeRazaoSocial": "NESTLE BRASIL LTDA.",
+        "fantasia": "NESTLE BRASIL",
+        "tipoPessoa": "J",
+        "sexo": null,
+        "status": "A",
+        "nomeCidade": "AQUIRAZ",
+        "ufCidade": "CE",
+        "paisCidade": "BRASIL",
+        "nomeBairro": "BAIRRO",
+        "tipoLogradouro": "R",
+        "nomeLogradouro": "RUA EXEMPLO",
+        "numeroLogradouro": "0",
+        "complementoLogradouro": "COMPLEMENTO",
+        "cep": "00000000",
+        "telefoneDDD1": null,
+        "telefoneNumero1": null,
+        "telefoneComplemento1": null,
+        "telefoneDDD2": null,
+        "telefoneNumero2": null,
+        "telefoneComplemento2": null,
+        "telefoneDDD3": null,
+        "telefoneNumero3": null,
+        "telefoneComplemento3": null,
+        "numeroCPFCNPJ": "683066740487",
+        "digitoCPFCNPJ": 83,
+        "inscricaoEstadualRG": "000000000",
+        "email": "contato@fornecedor.example",
+        "homePage": null,
+        "estadoCivil": null,
+        "contribuinteICMS": "S",
+        "produtorRural": null,
+        "microEmpresa": "N",
+        "inscricaoProdutorRural": null,
+        "numeroCNPJProdutorRural": null,
+        "digitoCNPJProdutorRural": null,
+        "produtorRuralComCPF": null,
+        "numeroCPFProdutorRural": null,
+        "digitoCPFProdutorRural": null
+    }
+}
+```
+
+Retornou "201 CREATED" com a resposta:
+```json
+{
+    "idFornecedor": 1302,
+    "tipo": "D",
+    "microEmpresa": "N",
+    "condicaoFrete": "C",
+    "status": "A",
+    "dadosAdicionais": null,
+    "pessoa": {
+        "idPessoa": 1302,
+        "nomeRazaoSocial": "NESTLE BRASIL LTDA.",
+        "fantasia": "NESTLE BRASIL",
+        "tipoPessoa": "J",
+        "sexo": null,
+        "status": "A",
+        "nomeCidade": "AQUIRAZ",
+        "ufCidade": "CE",
+        "paisCidade": "BRASIL",
+        "nomeBairro": "BAIRRO",
+        "descricaoLogradouro": "RUA EXEMPLO",
+        "numeroLogradouro": "0",
+        "complementoLogradouro": "COMPLEMENTO",
+        "cep": "00000000",
+        "telefoneDDD1": null,
+        "telefoneNumero1": null,
+        "telefoneComplemento1": null,
+        "telefoneDDD2": null,
+        "telefoneNumero2": null,
+        "telefoneComplemento2": null,
+        "telefoneDDD3": null,
+        "telefoneNumero3": null,
+        "telefoneComplemento3": null,
+        "numeroCPFCNPJ": "683066740487",
+        "digitoCPFCNPJ": 83,
+        "inscricaoEstadualRG": "000000000",
+        "email": "contato@fornecedor.example",
+        "homePage": null,
+        "estadoCivil": null,
+        "contribuinteICMS": "S",
+        "produtorRural": null,
+        "microEmpresa": "N",
+        "inscricaoProdutorRural": null,
+        "numeroCNPJProdutorRural": "0",
+        "digitoCNPJProdutorRural": null,
+        "produtorRuralComCPF": null,
+        "numeroCPFProdutorRural": null,
+        "digitoCPFProdutorRural": null
+    },
+    "fornecedorDivisao": []
+}
+```

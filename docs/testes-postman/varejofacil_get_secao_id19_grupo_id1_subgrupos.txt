@@ -1,0 +1,26 @@
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/secoes/19/grupos/1/subgrupos`:
+```json
+{
+    "start": 0,
+    "count": 2,
+    "total": 2,
+    "items": [
+        {
+            "id": 1,
+            "subgrupoId": 10091,
+            "descricao": "CHOCOLATE",
+            "secaoId": 19,
+            "grupoId": 1,
+            "criadoEm": "2022-09-28T17:59:47.611+00:00"
+        },
+        {
+            "id": 2,
+            "subgrupoId": 10418,
+            "descricao": "BROWNIE",
+            "secaoId": 19,
+            "grupoId": 1,
+            "criadoEm": "2022-11-05T11:20:43.771+00:00"
+        }
+    ]
+}
+```

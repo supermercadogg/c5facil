@@ -1,0 +1,13 @@
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Divisao`:
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idDivisao": 1,
+            "nomeDivisao": "VAREJO",
+            "tipoDivisao": "V"
+        }
+    ]
+}
+```
