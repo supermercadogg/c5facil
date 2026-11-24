@@ -134,6 +134,13 @@
         {% endif %}
         <label class="opcao"><input type="radio" name="familia_modo" value="existente" {{ 'checked' if campos.get('familia_modo') == 'existente' }}> Colocar numa família que já existe no Consinco{{ info('familia_existente') }}</label>
         {{ campo('seq_familia', 'Número da família no Consinco') }}
+        <div class="busca-familia">
+          <label>Ou procure pelo nome{{ info('busca_familia') }}
+            <input type="search" id="busca-familia" placeholder="Ex.: ARROZ 5KG" autocomplete="off">
+          </label>
+          <button type="button" class="secundario" id="procurar-familia">Procurar</button>
+          <div id="familias-achadas" aria-live="polite"></div>
+        </div>
         <label class="opcao"><input type="radio" name="familia_modo" value="nova" {{ 'checked' if campos.get('familia_modo') != 'existente' }}> Criar família nova{{ info('familia_nova') }}</label>
         {% if erros.get('familia_modo') %}<span class="erro-campo">{{ erros.familia_modo }}</span>{% endif %}
         <div class="grade">
@@ -192,4 +199,37 @@
     {% endif %}
   </section>
 </div>
+<script>
+  // Busca de família pelo nome: preenche o número da família e marca "família que já existe".
+  (function () {
+    var campo = document.getElementById("busca-familia");
+    if (!campo) return;
+    var saida = document.getElementById("familias-achadas");
+    function procurar() {
+      saida.textContent = "Procurando no Consinco…";
+      fetch("/importacao/familias?q=" + encodeURIComponent(campo.value), {credentials: "same-origin"})
+        .then(function (r) {
+          if (r.redirected) throw new Error("Sua sessão terminou. Entre de novo para procurar.");
+          return r.text();
+        })
+        .then(function (html) { saida.innerHTML = html; })
+        .catch(function (e) { saida.textContent = e.message || "Não foi possível procurar agora. Tente de novo."; });
+    }
+    document.getElementById("procurar-familia").addEventListener("click", procurar);
+    campo.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); procurar(); }  // Enter procura; não aprova o item
+    });
+    saida.addEventListener("click", function (e) {
+      var botao = e.target.closest("button[data-familia]");
+      if (!botao) return;
+      campo.form.elements["seq_familia"].value = botao.dataset.familia;
+      campo.form.querySelector('input[name="familia_modo"][value="existente"]').checked = true;
+      saida.innerHTML = "";
+      var escolhida = document.createElement("p");
+      escolhida.className = "dica";
+      escolhida.textContent = "Escolhida: família " + botao.dataset.familia + " — " + botao.dataset.nome + ".";
+      saida.appendChild(escolhida);
+    });
+  })();
+</script>
 {% endblock %}

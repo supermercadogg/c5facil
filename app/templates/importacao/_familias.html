@@ -1,0 +1,15 @@
+{# Resultado da busca de família pelo nome, inserido na tela da proposta. #}
+{% if erro %}
+  <p class="erro-campo">{{ erro }}</p>
+{% elif not familias %}
+  <p class="dica">Nenhuma família do Consinco tem “{{ texto }}” no nome. Tente outra palavra ou crie uma família nova.</p>
+{% else %}
+  <p class="dica">{% if total > familias | length %}Mostrando {{ familias | length }} de {{ total }} famílias. Digite mais
+    palavras para achar mais rápido.{% else %}{{ total }} família(s) com “{{ texto }}” no nome.{% endif %}</p>
+  <ul class="familias-achadas">
+    {% for f in familias %}
+    <li><button type="button" class="secundario" data-familia="{{ f.idFamilia }}" data-nome="{{ f.nomeFamilia }}">Usar</button>
+      {{ f.idFamilia }} — {{ f.nomeFamilia }}</li>
+    {% endfor %}
+  </ul>
+{% endif %}

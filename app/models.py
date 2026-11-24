@@ -99,6 +99,7 @@ class Proposta(Base):
 PENDENTE = "pendente"  # aguardando o operador
 JA_CADASTRADO = "ja_cadastrado"  # o Consinco já tem o item (achado pelo código de transição)
 NAO_ENCONTRADO = "nao_encontrado"  # a fonte não tem o item
+REPETIDO = "repetido"  # o código levou a um produto que já está na mesma lista
 GRAVANDO = "gravando"  # escrita enviada, sem resposta ainda
 GRAVADO = "gravado"
 FALHA = "falha"  # o Consinco recusou; dá para corrigir e aprovar de novo
@@ -115,6 +116,7 @@ ROTULOS = {
     PENDENTE: "Aguardando revisão",
     JA_CADASTRADO: "Já está no Consinco",
     NAO_ENCONTRADO: "Não encontrado na origem",
+    REPETIDO: "Repetido na lista",
     GRAVANDO: "Gravando…",
     GRAVADO: "Gravado",
     FALHA: "Recusado pelo Consinco",

@@ -1,6 +1,7 @@
 """Conector do Varejo Fácil. SOMENTE LEITURA: qualquer requisição que não seja GET é barrada antes de sair,
 com exceção do login (POST /auth). Não adicione métodos de escrita aqui."""
 
+import re
 from collections.abc import AsyncIterator
 
 import httpx
@@ -131,8 +132,15 @@ class VarejoFacil:
     async def fornecedores_do_produto(self, produto_id: str | int) -> list[dict]:
         return itens(await self._get(f"/v1/produto/produtos/{produto_id}/fornecedores", {"count": TAMANHO_PAGINA}))
 
+    async def codigos_auxiliares_por_codigo(self, codigo: str) -> list[dict]:
+        """Códigos auxiliares (EAN, LITERAL...) com este código, de qualquer produto. Cada um traz o produtoId."""
+        if not re.fullmatch(r"[0-9A-Za-z.\-]+", codigo or ""):
+            return []  # o filtro FIQL não aceita outros caracteres sem aspas
+        achados = itens(await self._get("/v1/produto/codigos-auxiliares", {"q": f"id=={codigo}"}))
+        return [c for c in achados if str(c.get("id") or "").strip() == codigo]
+
     async def produto_id_por_ean(self, ean: str) -> int | None:
-        achados = itens(await self._get("/v1/produto/codigos-auxiliares", {"q": f"id=={ean}"}))
+        achados = await self.codigos_auxiliares_por_codigo(ean)
         return achados[0].get("produtoId") if achados else None
 
     async def familia(self, familia_id: int) -> dict | None:

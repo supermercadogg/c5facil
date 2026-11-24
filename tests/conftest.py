@@ -178,6 +178,11 @@ class FakeConsinco:
             achadas = [f for f in self.familias.values()
                        if str(f.get("idFamiliaImportacaoErp")) == p["IdFamiliaImportacaoErp"]]
             return httpx.Response(200, json={"hasNext": False, "items": achadas})
+        if url == f"{CAD}/api/v1/Familia" and "IdFamilia" not in p:  # lista paginada, sem filtro
+            todas = sorted(self.familias.values(), key=lambda f: f["idFamilia"])
+            pagina, tamanho = int(p.get("Page", 1)), int(p.get("PageSize", 20))
+            lote = todas[(pagina - 1) * tamanho: pagina * tamanho]
+            return httpx.Response(200, json={"hasNext": pagina * tamanho < len(todas), "items": lote})
         if url == f"{CAD}/api/v1/Familia":
             f = self.familias.get(int(p["IdFamilia"]))
             if f and "listaVenda" not in p.get("Expand", ""):

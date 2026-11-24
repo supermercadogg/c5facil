@@ -1,0 +1,19 @@
+Teste de 23/11/2026: busca de produto pelo codigo auxiliar (EAN), usada na importacao e na comparacao de precos.
+
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/codigos-auxiliares?q=id==07891000364918`:
+```json
+{
+    "start": 0,
+    "count": 1,
+    "total": 1,
+    "items": [
+        {
+            "id": "07891000364918",
+            "tipo": "EAN",
+            "fator": 1.000,
+            "eanTributado": true,
+            "produtoId": 7681
+        }
+    ]
+}
+```

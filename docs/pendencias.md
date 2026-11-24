@@ -102,6 +102,17 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
   GRANEL. Mas o vínculo veio com `idCategoria` = 644 (TOMATE) dentro do nível 661 (TOMATE GRANEL, o único que aceita
   família). A consulta: `GET Categoria/arvore-familia` exige `IdFamilia`, `NroDivisao` e `Tipo` juntos.
 
+- **Busca no VF pelo código auxiliar** (23/11/2026,
+  [testes-postman/varejofacil_get_codigos-auxiliares_filtro_id.txt](testes-postman/varejofacil_get_codigos-auxiliares_filtro_id.txt)):
+  `GET /v1/produto/codigos-auxiliares?q=id==07891000364918` devolve só esse código, com `produtoId` = 7681. O teste foi
+  com o EAN como o VF guarda (com o zero na frente); o C5Facil procura com e sem o zero. A importação usa a
+  consulta quando o código digitado não é o id de um produto, e a comparação de preços também.
+  O LITERAL também é achado
+  ([testes-postman/varejofacil_get_codigos-auxiliares_literal.txt](testes-postman/varejofacil_get_codigos-auxiliares_literal.txt)),
+  e o VF guarda ele com zeros à esquerda até 14 dígitos (`00000000043569`). Por isso o C5Facil procura o código
+  digitado também completado com zeros até 14 dígitos. O filtro precisa de `==`: com `id=7681` o VF responde 400
+  "operador de comparação esperado".
+
 - **Consulta de NCM** (21/11/2026,
   [testes-postman/consinco_get_CadastrosEstruturaisAPI_ncm.txt](testes-postman/consinco_get_CadastrosEstruturaisAPI_ncm.txt)):
   `GET CadastrosEstruturaisAPI/api/v1/Ncm?CodNcm=16023200` devolve o NCM com `codNcm` só com dígitos ("16023200"),
@@ -117,8 +128,18 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
 2. **Produto sem código de barras no PDV**: o Consinco aceitou o código interno `B` com `IndUtilVenda = S` (veja
    Confirmado). Falta conferir se o PDV acha o produto 14 (TOMATINHO RAMA TREBESCHI KG) pelo código 22433. Se não achar,
    mude `codigo_interno_tipo` para `E`.
-3. **Código auxiliar LITERAL do VF** (código curto, que não é EAN) gravado como `E`: o Consinco aceita, ou confere o
-   dígito do EAN?
+3. **Busca de família pelo nome** (implementada em 23/11/2026): hoje o C5Facil lê todas as famílias pelo
+   `GET /api/v1/Familia?Page=N&PageSize=500` e filtra do lado de cá. Com poucas famílias é rápido; com milhares fica
+   lento. Teste se o Consinco filtra pelo nome (o parâmetro `Filter` existe, mas sem descrição na especificação):
+   - `GET .../CadastrosEstruturaisAPI/api/v1/Familia?Filter=nomeFamilia eq 'ARROZ'`
+   - `GET .../CadastrosEstruturaisAPI/api/v1/Familia?Filter=contains(nomeFamilia,'ARROZ')`
+   - `GET .../CadastrosEstruturaisAPI/api/v1/Familia?NomeFamilia=ARROZ`
+   - `GET .../SMProdutosAPI/api/v4/produtos/dados-cadastrais?modelo.familia=ARROZ` (devolve produtos, com a família)
+   - `GET .../CadastrosEstruturaisAPI/api/v1/Familia?Fields=idFamilia,nomeFamilia&PageSize=500` (se o `Fields`
+     funcionar, a leitura de todas as famílias fica bem mais leve)
+4. **Código auxiliar LITERAL do VF** (código curto, que não é EAN) gravado como `E`: o Consinco aceita, ou confere o
+   dígito do EAN? E com que zeros: o VF guarda `00000000043569`, e hoje o C5Facil tira só o primeiro zero (regra do
+   EAN-13) e mandaria `0000000043569`. O PDV acha o produto pelo `43569`?
 
 ## Numeração de família e produto (cadastro só pelo CadastrosEstruturais)
 

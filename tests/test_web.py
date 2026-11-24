@@ -253,3 +253,36 @@ def test_ncm_que_nao_existe_impede_aprovar_na_tela(cliente, fake_vf, fake_consin
             "origem": "0", "fornecedor_cnpj": "67074924000103", "ncm": "07133319"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)
     assert r.status_code == 422 and "Nada foi gravado" in r.text and fake_consinco.escritas == []
+
+
+def test_procura_familia_pelo_nome(cliente, fake_consinco, monkeypatch):
+    monkeypatch.setattr("app.conectores.consinco.TAMANHO_PAGINA", 2)  # força ler várias páginas
+    for id_, nome in ((10, "ARROZ TIPO 1 5KG"), (11, "FEIJÃO CARIOCA 1KG"), (12, "ARROZ INTEGRAL 1KG"),
+                      (13, "AÇÚCAR REFINADO 5KG"), (14, "arroz parboilizado 5kg")):
+        fake_consinco.familias[id_] = {"idFamilia": id_, "nomeFamilia": nome}
+    entrar(cliente)
+
+    html = cliente.get("/importacao/familias", params={"q": "arroz 5kg"}).text
+    assert "10 — ARROZ TIPO 1 5KG" in html and "14 — arroz parboilizado 5kg" in html
+    assert "12 —" not in html and "2 família(s)" in html
+    assert 'data-familia="10"' in html
+    assert "13 — AÇÚCAR REFINADO 5KG" in cliente.get("/importacao/familias", params={"q": "acucar"}).text  # sem acento
+    assert "Nenhuma família" in cliente.get("/importacao/familias", params={"q": "macarrao"}).text
+    assert "pelo menos 3 letras" in cliente.get("/importacao/familias", params={"q": "ar"}).text
+    assert fake_consinco.escritas == []
+
+
+def test_procura_familia_mostra_no_maximo_30(cliente, fake_consinco):
+    for id_ in range(1, 41):
+        fake_consinco.familias[id_] = {"idFamilia": id_, "nomeFamilia": f"BISCOITO {id_:02d}"}
+    entrar(cliente)
+    html = cliente.get("/importacao/familias", params={"q": "biscoito"}).text
+    assert "Mostrando 30 de 40" in html and html.count("data-familia=") == 30
+
+
+def test_proposta_tem_a_busca_de_familia(cliente, fake_vf, fake_consinco):
+    fake_vf.produtos["1"] = {"id": 1, "descricao": "ARROZ T1 5KG", "unidadeDeVenda": "UN"}
+    entrar(cliente)
+    preparar_um(cliente, "1")
+    html = cliente.get("/importacao/propostas/1").text
+    assert 'id="busca-familia"' in html and "/importacao/familias?q=" in html

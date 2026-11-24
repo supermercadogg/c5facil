@@ -25,6 +25,10 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - Arquivos abertos no terminal por SSH (`.env`, `.env.example`, `docker-compose.yml`, `Dockerfile`, scripts)
   ficam só em ASCII: sem acentos nem cedilha, nem nos comentários (ex.: "nao", "sessao", "Varejo Facil").
 - Código de transição (`TipoCodigo="I"`) do produto no Consinco = id do produto no VF. É a chave entre os sistemas.
+  Na importação, o operador pode digitar o id ou um código auxiliar do VF (EAN, LITERAL). Se o código não é um id,
+  o C5Facil procura em `GET /v1/produto/codigos-auxiliares?q=id==...` (o EAN-13 também com o zero na frente, como o
+  VF guarda) e a proposta passa a usar o id achado. Código de mais de um produto não é escolhido sozinho; produto
+  que já está na lista fica "Repetido na lista".
 - Para vender no PDV o produto precisa de pelo menos um código com `IndUtilVenda="S"`. Todo código auxiliar do VF da
   unidade (fator 1, EAN ou LITERAL numérico) vai como `E` com `S`. Sem nenhum, o id do VF vai também como código
   interno com `S`, do tipo do parâmetro `codigo_interno_tipo` (B = Interno). O `I` vai sempre com `N`.
@@ -59,6 +63,9 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   atrapalha outras funções da tela dele. Por isso, com o parâmetro `ncm_inexistente` = impedir (padrão), família nova
   com NCM que não existe ou está inativo não é aprovada; com `avisar`, só avisa. Produto em família existente não é
   afetado, nem cadastro pelo CadastrosEstruturais já começado.
+- Família existente: na proposta, o operador digita o número ou procura pelo nome. O `GET /api/v1/Familia` não tem
+  filtro por nome testado, então a busca lê todas as páginas e filtra do lado do C5Facil (todas as palavras, sem
+  diferença de maiúscula ou acento). Só leitura.
 - Categoria (árvore mercadológica) não é importada: sem `categoria_padrao`, a família fica sem categoria nenhuma (nos
   dois métodos; não vai para A CLASSIFICAR) e a equipe classifica depois na tela do Consinco.
   Marca sempre vai (é obrigatória): `marca_padrao` = 1, SEM MARCA.

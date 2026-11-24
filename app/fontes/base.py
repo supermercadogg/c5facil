@@ -50,6 +50,10 @@ class FonteProdutos(Protocol):
 
     async def ler_item(self, chave: str) -> ItemFonte | None: ...
 
+    async def chaves_por_codigo(self, codigo: str) -> list[str]:
+        """Chaves dos produtos que têm este código auxiliar (EAN, código de balança...). Vazio se nenhum."""
+        ...
+
 
 class FontePrecos(Protocol):
     nome: str

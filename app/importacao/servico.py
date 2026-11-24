@@ -79,20 +79,58 @@ def no_consinco(id_produto, id_familia=None) -> str:
 
 
 async def _examinar(chave: str, fonte: FonteProdutos, consinco: SessaoConsinco) -> dict:
-    """Consulta o Consinco primeiro (é a verdade); só lê a origem se o item ainda não existe lá."""
+    """Consulta o Consinco primeiro (é a verdade); só lê a origem se o item ainda não existe lá.
+    Se o código não é a chave de um produto na origem, procura como código auxiliar (EAN etc.). Achando, a proposta
+    passa a usar a chave do produto ("chave_fonte" no resultado), que é o código de transição no Consinco."""
     try:
         existente = await consinco.produto_por_transicao(chave)
         if existente:
             return {"situacao": m.JA_CADASTRADO, "id_consinco": existente.get("idProduto"),
                     "mensagem": f"Já existe no Consinco como {no_consinco(existente.get('idProduto'), existente.get('idFamilia'))}."}
         item = await fonte.ler_item(chave)
+        if item is not None:
+            return {"situacao": m.PENDENTE, "dados_fonte": asdict(item), "resumo": item.descricao[:300], "mensagem": ""}
+
+        donos = await fonte.chaves_por_codigo(chave)
+        if not donos:
+            return {"situacao": m.NAO_ENCONTRADO, "mensagem": (
+                f"O código {chave} não existe no {fonte.rotulo}, nem como código do produto nem como código auxiliar.")}
+        if len(donos) > 1:
+            return {"situacao": m.NAO_ENCONTRADO, "mensagem": (
+                f"O código {chave} é código auxiliar de mais de um produto do {fonte.rotulo} ({', '.join(donos)}). "
+                "Prepare de novo com o código do produto que você quer.")}
+        dono = donos[0]
+        nota = f"Achado pelo código auxiliar {chave}: é o produto {dono} do {fonte.rotulo}."
+        existente = await consinco.produto_por_transicao(dono)
+        if existente:
+            return {"chave_fonte": dono, "situacao": m.JA_CADASTRADO, "id_consinco": existente.get("idProduto"),
+                    "mensagem": f"{nota} Já existe no Consinco como "
+                                f"{no_consinco(existente.get('idProduto'), existente.get('idFamilia'))}."}
+        item = await fonte.ler_item(dono)
         if item is None:
-            return {"situacao": m.NAO_ENCONTRADO, "mensagem": f"Código {chave} não existe no {fonte.rotulo}."}
-        return {"situacao": m.PENDENTE, "dados_fonte": asdict(item), "resumo": item.descricao[:300], "mensagem": ""}
+            return {"situacao": m.NAO_ENCONTRADO, "mensagem": f"{nota} Mas o produto {dono} não abriu no {fonte.rotulo}."}
+        return {"chave_fonte": dono, "situacao": m.PENDENTE, "dados_fonte": asdict(item),
+                "resumo": item.descricao[:300], "mensagem": nota}
     except (SessaoExpirada, FalhaGeral):
         raise  # vale para todos os itens: para a preparação inteira
     except ErroConector as e:
         return {"situacao": m.PENDENTE, "mensagem": e.mensagem}
+
+
+async def _aplicar(s: AsyncSession, proposta: m.Proposta, resultado: dict) -> None:
+    """Põe o resultado de _examinar na proposta. Se o código auxiliar levou a um produto que já está na lista,
+    a proposta fica como repetida (a outra cuida dele)."""
+    nova = resultado.get("chave_fonte")
+    if nova and nova != proposta.chave_fonte:
+        outra = await s.scalar(select(m.Proposta.chave_fonte).where(
+            m.Proposta.lote_id == proposta.lote_id, m.Proposta.chave_fonte == nova, m.Proposta.id != proposta.id))
+        if outra is not None:
+            proposta.situacao = m.REPETIDO
+            proposta.mensagem = (f"O código {proposta.chave_fonte} é código auxiliar do produto {nova}, "
+                                 "que já está nesta lista.")
+            return
+    for campo, valor in resultado.items():
+        setattr(proposta, campo, valor)
 
 
 async def preparar_lote(
@@ -116,8 +154,7 @@ async def preparar_lote(
                 grupo = pendentes[i:i + PARALELO]
                 resultados = await asyncio.gather(*(_examinar(p.chave_fonte, fonte, consinco) for p in grupo))
                 for proposta, r in zip(grupo, resultados):
-                    for campo, valor in r.items():
-                        setattr(proposta, campo, valor)
+                    await _aplicar(s, proposta, r)
                 lote.processados += len(grupo)
                 await s.commit()
             lote.situacao = "pronto"
@@ -200,14 +237,11 @@ async def montar_campos(
     """Campos editáveis do formulário. Se houve tentativa anterior, volta com o que o operador aprovou."""
     params = await carregar(s)
     if proposta.dados_fonte is None:
-        item = await fonte.ler_item(proposta.chave_fonte)
-        if item is None:
-            proposta.situacao = m.NAO_ENCONTRADO
-            proposta.mensagem = f"Código {proposta.chave_fonte} não existe no {fonte.rotulo}."
-            await s.commit()
-            return {}, None
-        proposta.dados_fonte, proposta.resumo, proposta.mensagem = asdict(item), item.descricao[:300], ""
+        # A preparação não chegou a ler este item (falha de conexão): lê agora, do mesmo jeito.
+        await _aplicar(s, proposta, await _examinar(proposta.chave_fonte, fonte, consinco))
         await s.commit()
+        if proposta.situacao != m.PENDENTE or proposta.dados_fonte is None:
+            return {}, None
     item = ItemFonte(**proposta.dados_fonte)
     sugestao = await sugerir_familia(item, consinco, params)
 

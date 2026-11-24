@@ -586,3 +586,46 @@ async def test_semear_atualiza_a_explicacao_e_mantem_o_valor(s):
     await semear(s)
     await s.refresh(p)
     assert p.valor == "661" and p.descricao == PADROES["categoria_padrao"][1]
+
+
+async def test_codigo_que_nao_e_do_produto_e_procurado_como_codigo_auxiliar(
+        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    produto_vf(fake_vf, 7681, "PRESTIGIO 33G")
+    fake_vf.codigos["7681"] = [{"id": "07891000364918", "tipo": "EAN", "fator": 1.0, "produtoId": 7681}]
+    produto_vf(fake_vf, 50, "TOMATE KG")
+    # Como no VF (docs/testes-postman): o LITERAL também fica com zeros à esquerda até 14 dígitos.
+    fake_vf.codigos["50"] = [{"id": "00000000002233", "tipo": "LITERAL", "fator": 1.0, "produtoId": 50}]
+    produto_vf(fake_vf, 60, "LEITE 1L")
+    fake_vf.codigos["60"] = [{"id": "07890000000017", "tipo": "EAN", "fator": 1.0, "produtoId": 60}]
+    fake_consinco.codigos.append({"idProduto": 9, "idFamilia": 4, "codigoAcesso": "60", "tipoCodigo": "I"})
+
+    # EAN-13 digitado sem o zero que o VF guarda; LITERAL digitado sem os zeros; EAN de produto já no Consinco;
+    # código que não existe.
+    propostas = await preparar(s, fabrica, vf, sessao_consinco, ["7891000364918", "2233", "7890000000017", "999999"])
+
+    p = propostas["7681"]
+    assert p.situacao == m.PENDENTE and p.dados_fonte["chave"] == "7681"
+    assert "Achado pelo código auxiliar 7891000364918: é o produto 7681" in p.mensagem
+    assert propostas["50"].situacao == m.PENDENTE
+    assert propostas["60"].situacao == m.JA_CADASTRADO and "produto 9, família 4" in propostas["60"].mensagem
+    assert propostas["999999"].situacao == m.NAO_ENCONTRADO
+    assert "nem como código do produto nem como código auxiliar" in propostas["999999"].mensagem
+
+
+async def test_codigo_auxiliar_de_produto_que_ja_esta_na_lista_fica_repetido(
+        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    produto_vf(fake_vf, 7681, "PRESTIGIO 33G")
+    fake_vf.codigos["7681"] = [{"id": "07891000364918", "tipo": "EAN", "fator": 1.0, "produtoId": 7681}]
+    propostas = await preparar(s, fabrica, vf, sessao_consinco, ["7891000364918", "7681"])
+    assert propostas["7681"].situacao == m.PENDENTE
+    repetida = propostas["7891000364918"]
+    assert repetida.situacao == m.REPETIDO and "já está nesta lista" in repetida.mensagem
+
+
+async def test_codigo_auxiliar_de_mais_de_um_produto_pede_o_codigo_do_produto(
+        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    for id_ in (1, 2):
+        produto_vf(fake_vf, id_, f"PRODUTO {id_}")
+        fake_vf.codigos[str(id_)] = [{"id": "12345", "tipo": "LITERAL", "fator": 1.0, "produtoId": id_}]
+    p = (await preparar(s, fabrica, vf, sessao_consinco, ["12345"]))["12345"]
+    assert p.situacao == m.NAO_ENCONTRADO and "mais de um produto" in p.mensagem and "(1, 2)" in p.mensagem

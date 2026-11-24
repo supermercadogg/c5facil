@@ -26,6 +26,7 @@ C_DIVISAO = "PATCH CadastrosEstruturaisAPI/api/v1/Familia/divisao?idFamilia={id}
 C_LISTA = "POST CadastrosEstruturaisAPI/api/v1/Familia/lista-venda"
 C_FORNECEDOR = "POST CadastrosEstruturaisAPI/api/v1/Fornecedor"
 C_FORN_BUSCA = "GET CadastrosEstruturaisAPI/api/v1/Fornecedor?CpfCnpjFornecedor={doc}"
+C_FAMILIA_LISTA = "GET CadastrosEstruturaisAPI/api/v1/Familia?Page={n}&PageSize=500"
 C_NCM_BUSCA = "GET CadastrosEstruturaisAPI/api/v1/Ncm?CodNcm={ncm}"
 C_PESSOA_BUSCA = "GET CadastrosEstruturaisAPI/api/v1/Pessoa?CPFCNPJ={doc}"
 C_PRECO_LER = "GET SMProdutosAPI/api/v4/produtos/precos-produtos"
@@ -52,9 +53,12 @@ def _c(*campos: str, rota: str = C_PRODUTO) -> list[tuple[str, str]]:
 CAMPOS: dict[str, dict] = {
     # ---- Importação: códigos digitados ----
     "codigos_vf": {
-        "vf": [(VF_PRODUTO, "id")],
+        "vf": [(VF_PRODUTO, "id"), (VF_EAN, "produtoId")],
         "consinco": [(C_CODIGO + "?CodigoAcesso={id}&TipoCodigo=I", "idProduto")],
-        "obs": "O C5Facil procura cada código no Consinco como código de transição; os que existem lá são separados.",
+        "obs": "Vale o código do produto ou um código auxiliar (EAN, código de balança). O C5Facil procura primeiro "
+               "como código do produto; se não achar, como código auxiliar (o EAN-13 também com o zero que o VF põe "
+               "na frente), e a proposta passa a usar o código do produto. Depois procura no Consinco como código de "
+               "transição; os que existem lá são separados.",
     },
     # ---- Produto ----
     "descricao_completa": {"vf": [(VF_PRODUTO, "descricao")], "consinco": _c("descricaoCompleta")},
@@ -160,6 +164,12 @@ CAMPOS: dict[str, dict] = {
         "obs": "Com família existente, dadosFamilia não é enviado.",
     },
     "seq_familia": {"vf": [], "consinco": _c("seqFamilia")},
+    "busca_familia": {
+        "vf": [],
+        "consinco": [(C_FAMILIA_LISTA, "idFamilia, nomeFamilia")],
+        "obs": "Lê todas as famílias do Consinco, página por página, e mostra as que têm todas as palavras digitadas no "
+               "nome (sem diferença de maiúscula ou acento). Usar preenche o número da família. Só leitura.",
+    },
     "familia_nova": {
         "vf": [],
         "consinco": [(C_PRODUTO, "dadosFamilia"), (C_DIVISAO, "codOrigemTrib"), (C_FAMILIA, "atualizNcmIpi"),

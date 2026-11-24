@@ -1,0 +1,9 @@
+Teste de 23/11/2026: filtro FIQL com um "=" so. O VF exige o operador de comparacao "==" (ex.: q=id==07891000364918).
+
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/codigos-auxiliares?q=id=7681` retornou 400 Bad Request:
+```json
+{
+    "message": "operador de comparação esperado",
+    "traceId": "b59e36d6-d5ea-40dd-9acc-767dba10e40e"
+}
+```

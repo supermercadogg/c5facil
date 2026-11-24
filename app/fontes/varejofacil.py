@@ -133,6 +133,17 @@ class FonteVarejoFacil:
             item.familia_irmaos = [str(i) for i in familia.get("produtosIds") or [] if str(i) != item.chave]
         return item
 
+    async def chaves_por_codigo(self, codigo: str) -> list[str]:
+        codigo = codigo.strip()
+        # O VF guarda os códigos numéricos com zeros à esquerda até 14 dígitos (EAN-13 "0789...", LITERAL
+        # "00000000043569"); procura como foi digitado e também completado com zeros.
+        variantes = [codigo] + ([codigo.zfill(14)] if codigo.isdigit() and len(codigo) < 14 else [])
+        donos = []
+        for variante in variantes:
+            donos += [str(c["produtoId"]) for c in await self.vf.codigos_auxiliares_por_codigo(variante)
+                      if c.get("produtoId") is not None]
+        return list(dict.fromkeys(donos))
+
     async def preco(self, chave: str, eans: list[str]) -> PrecoFonte | None:
         p = await self.vf.preco(chave, self.loja_preco) if str(chave).isdigit() else None
         if p and p.get("precoVenda1") is not None:

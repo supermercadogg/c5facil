@@ -1,0 +1,66 @@
+Teste de 23/11/2026: codigos auxiliares LITERAL. O VF guarda o LITERAL com zeros a esquerda ate 14 digitos
+(ex.: 00000000043569), como faz com o EAN-13. Existem 36 codigos LITERAL.
+
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/codigos-auxiliares?q=tipo==LITERAL&count=5`:
+```json
+{
+    "start": 0,
+    "count": 5,
+    "total": 36,
+    "items": [
+        {
+            "id": "09990010000446",
+            "tipo": "LITERAL",
+            "fator": 1.000,
+            "eanTributado": false,
+            "produtoId": 258166
+        },
+        {
+            "id": "09990010000538",
+            "tipo": "LITERAL",
+            "fator": 1.000,
+            "eanTributado": false,
+            "produtoId": 258180
+        },
+        {
+            "id": "09990010000774",
+            "tipo": "LITERAL",
+            "fator": 1.000,
+            "eanTributado": false,
+            "produtoId": 258210
+        },
+        {
+            "id": "02120051002100",
+            "tipo": "LITERAL",
+            "fator": 1.000,
+            "eanTributado": false,
+            "produtoId": 240246
+        },
+        {
+            "id": "00000000043569",
+            "tipo": "LITERAL",
+            "fator": 1.000,
+            "eanTributado": false,
+            "produtoId": 114806
+        }
+    ]
+}
+```
+
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/codigos-auxiliares?q=id==00000000043569`:
+```json
+{
+    "start": 0,
+    "count": 1,
+    "total": 1,
+    "items": [
+        {
+            "id": "00000000043569",
+            "tipo": "LITERAL",
+            "fator": 1.000,
+            "eanTributado": false,
+            "produtoId": 114806
+        }
+    ]
+}
+```

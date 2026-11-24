@@ -5,6 +5,7 @@ depois da resposta). Não há rotas de exclusão aqui, e não deve haver.
 """
 
 import re
+import unicodedata
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -90,6 +91,11 @@ def documento_da_pessoa(pessoa: dict) -> str:
 def _sem_caixa(dados: dict, nome: str):
     """O Consinco escreve o mesmo campo de jeitos diferentes (idProdutoImportacaoERP no POST, ...Erp no GET)."""
     return next((v for k, v in dados.items() if k.lower() == nome.lower()), None)
+
+
+def sem_acento(texto: str) -> str:
+    """Maiúsculas e sem acento, para comparar nomes digitados com os do Consinco."""
+    return "".join(c for c in unicodedata.normalize("NFKD", texto or "") if not unicodedata.combining(c)).upper()
 
 
 def _mesmo_documento(a: str, b: str) -> bool:
@@ -231,6 +237,25 @@ class SessaoConsinco:
         params = {"IdFamilia": id_familia, **({"Expand": expandir} if expandir else {})}
         achados = itens(await self._get(f"{self._c.cadastros_url}/api/v1/Familia", params))
         return achados[0] if achados else None
+
+    async def familias_por_nome(self, texto: str) -> list[dict]:
+        """Famílias cujo nome tem todas as palavras do texto (sem diferença de maiúscula ou acento), em ordem de nome.
+        O GET /Familia não tem filtro por nome testado: lê todas as páginas e filtra do lado de cá."""
+        palavras = sem_acento(texto).split()
+        if not palavras:
+            return []
+        achadas, pagina = [], 1
+        while True:
+            dados = await self._get(f"{self._c.cadastros_url}/api/v1/Familia", {"Page": pagina, "PageSize": TAMANHO_PAGINA})
+            lote = itens(dados)
+            for f in lote:
+                nome = str(f.get("nomeFamilia") or "")
+                if f.get("idFamilia") is not None and all(p in sem_acento(nome) for p in palavras):
+                    achadas.append({"idFamilia": f["idFamilia"], "nomeFamilia": nome})
+            if not lote or not (isinstance(dados, dict) and dados.get("hasNext")):
+                break
+            pagina += 1
+        return sorted(achadas, key=lambda f: (sem_acento(f["nomeFamilia"]), f["idFamilia"]))
 
     async def divisao_da_familia(self, id_familia: int, id_divisao: int) -> dict | None:
         familia = await self.familia(id_familia, expandir="familiaDivisao") or {}

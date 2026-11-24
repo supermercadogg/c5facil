@@ -9,9 +9,12 @@ from app.conectores.consinco import Credencial
 from app.conectores.erros import ErroConector, SessaoExpirada
 from app.importacao import fornecedor, servico
 from app.parametros import carregar
-from app.web.base import avisar, consinco_de, em_segundo_plano, fonte, operador, tela
+from app.web.base import avisar, consinco_de, em_segundo_plano, fonte, operador, tela, templates
 
 rotas = APIRouter(prefix="/importacao")
+
+BUSCA_FAMILIA_MIN = 3  # letras mínimas para procurar família pelo nome
+BUSCA_FAMILIA_MAX = 30  # famílias mostradas de uma vez
 
 CAMPOS = ["descricao_completa", "descricao_reduzida", "eans", "familia_modo", "seq_familia", "familia_nome",
           "pesavel", "permite_decimal", "ncm", "cest", "origem", "id_marca", "embalagem_sigla", "embalagem_compra_sigla",
@@ -120,6 +123,21 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
                 metodo_cadastro=("estruturais" if servico.estruturais.iniciado(proposta.aprovada)
                                  else str(params.get("cadastro_produto_api") or "").strip().lower()),
                 travada=servico.gravacao_travada(proposta, request.app.state.timeout * 2))
+
+
+@rotas.get("/familias")
+async def procurar_familias(request: Request, q: str = "", cred: Credencial = Depends(operador)):
+    """Pedaço de tela com as famílias do Consinco cujo nome tem o texto digitado (busca da proposta)."""
+    texto, familias, erro = q.strip(), [], ""
+    if len(texto.replace(" ", "")) < BUSCA_FAMILIA_MIN:
+        erro = f"Digite pelo menos {BUSCA_FAMILIA_MIN} letras do nome da família."
+    else:
+        try:
+            familias = await consinco_de(request, cred).familias_por_nome(texto)
+        except ErroConector as e:  # inclui sessão expirada: a mensagem já diz o que fazer
+            erro = e.mensagem
+    return templates.TemplateResponse(request, "importacao/_familias.html", {
+        "texto": texto, "familias": familias[:BUSCA_FAMILIA_MAX], "total": len(familias), "erro": erro})
 
 
 @rotas.get("/propostas/{proposta_id}")
