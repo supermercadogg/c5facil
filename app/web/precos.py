@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +8,7 @@ from app import models as m
 from app.conectores.consinco import Credencial
 from app.conectores.erros import ErroConector
 from app.parametros import carregar
+from app.importacao.servico import ler_chaves
 from app.precos import servico
 from app.web.base import avisar, consinco_de, em_segundo_plano, fonte, operador, tela
 
@@ -23,8 +24,13 @@ async def inicio(request: Request, _=Depends(operador), s: AsyncSession = Depend
 
 
 @rotas.post("")
-async def comparar(request: Request, cred: Credencial = Depends(operador), s: AsyncSession = Depends(db.sessao)):
-    lote = await servico.criar_lote(s, fonte="varejofacil", usuario=cred.usuario)
+async def comparar(request: Request, codigos: str = Form(""), cred: Credencial = Depends(operador),
+                   s: AsyncSession = Depends(db.sessao)):
+    chaves = ler_chaves(codigos)
+    if not chaves:
+        avisar(request, "Cole pelo menos um código do Varejo Fácil, um por linha.", "erro")
+        return RedirectResponse("/precos", status_code=303)
+    lote = await servico.criar_lote(s, fonte="varejofacil", chaves=chaves, usuario=cred.usuario)
     params = await carregar(s)
     em_segundo_plano(request, servico.comparar(
         lote.id, fonte(request, lote.fonte, params), consinco_de(request, cred), request.app.state.fabrica
@@ -39,9 +45,22 @@ async def lote(request: Request, lote_id: int, _=Depends(operador), s: AsyncSess
         avisar(request, "Comparação não encontrada.", "erro")
         return RedirectResponse("/precos", status_code=303)
     propostas = (await s.scalars(
-        select(m.Proposta).where(m.Proposta.lote_id == lote_id).order_by(m.Proposta.resumo)
+        select(m.Proposta).where(m.Proposta.lote_id == lote_id).order_by(m.Proposta.id)
     )).all()
-    return tela(request, "precos/lote.html", lote=lote, propostas=propostas)
+    sem_comparacao = sum(1 for p in propostas if p.situacao == m.PENDENTE and not p.comparacao)
+    return tela(request, "precos/lote.html", lote=lote, propostas=propostas, sem_comparacao=sem_comparacao)
+
+
+@rotas.post("/lotes/{lote_id}/continuar")
+async def continuar(request: Request, lote_id: int, cred: Credencial = Depends(operador),
+                    s: AsyncSession = Depends(db.sessao)):
+    lote = await s.get(m.Lote, lote_id)
+    if lote and lote.tipo == "precos" and lote.situacao != "preparando":
+        params = await carregar(s)
+        em_segundo_plano(request, servico.comparar(
+            lote.id, fonte(request, lote.fonte, params), consinco_de(request, cred), request.app.state.fabrica
+        ))
+    return RedirectResponse(f"/precos/lotes/{lote_id}", status_code=303)
 
 
 @rotas.post("/lotes/{lote_id}/gravar")

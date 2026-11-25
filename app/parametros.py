@@ -83,24 +83,25 @@ PADROES: dict[str, tuple[str, str]] = {
     "fornecedor_condicao_frete": ("C", "Condição de frete dos fornecedores novos. C = CIF."),
     "fornecedor_micro_empresa": ("N", "Se os fornecedores novos são microempresa (S/N)."),
     "fornecedor_pais": ("BRASIL", "País dos fornecedores novos, como está no cadastro de cidades do Consinco."),
-    "familia_agrupar_pela_origem": (
-        "N",
-        "N = uma família por produto (no VF a família só agrupa produtos parecidos; não é a família do Consinco). "
-        "S = produtos da mesma família na origem entram na mesma família no Consinco.",
-    ),
     "codigo_interno_tipo": (
         "B",
         "Tipo de código com que o código do produto na origem entra no Consinco para venda no caixa, quando o produto "
         "não tem código de barras. B = Interno; E = EAN.",
     ),
-    "precos_loja_vf": ("1", "Loja do Varejo Fácil de onde vem o preço."),
+    "precos_loja_vf": ("1", "Loja do Varejo Fácil de onde vem o preço (na importação e na sincronização)."),
     "precos_empresa_consinco": ("1", "Número da empresa do Consinco cujo preço é comparado."),
     "precos_segmento_consinco": ("1", "Número do segmento do Consinco cujo preço é comparado."),
     "precos_embalagem_consinco": ("1", "Quantidade da embalagem do Consinco cujo preço é comparado (1 = unidade)."),
     "precos_tolerancia": ("0.00", "Diferença em reais abaixo da qual o preço é considerado igual."),
     "precos_gravacao": (
         "precificacao",
-        "Como o preço é gravado no Consinco: precificacao = API de Precificação; indisponivel = não grava.",
+        "Como o preço é gravado no Consinco: precificacao = API de Precificação (na importação, vai logo depois do "
+        "produto); indisponivel = não grava (a importação não leva preço e a sincronização só compara).",
+    ),
+    "precos_aguardar_horas": (
+        "48",
+        "Horas em que um preço já enviado ao Consinco é tratado como preço base esperando a geração e a validação. "
+        "Nesse tempo, o C5Facil não manda o mesmo preço de novo.",
     ),
     "precos_motivo": ("SINCRONIZACAO C5FACIL", "Motivo da alteração de preço que fica registrado no Consinco."),
 }

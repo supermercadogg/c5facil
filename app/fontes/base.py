@@ -1,7 +1,7 @@
 """Contrato das fontes. Toda fonte (VF, CSV, XLS, SysPDV, outro Consinco) entrega os mesmos objetos,
 e o resto do pipeline não sabe de onde vieram. Fontes são somente leitura."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Protocol
 
 
@@ -24,12 +24,17 @@ class ItemFonte:
     fornecedor_cnpj: str = ""
     fornecedor_nome: str = ""
     fornecedor_dados: dict = field(default_factory=dict)  # cadastro do fornecedor na origem (ver DadosFornecedor)
-    familia_fonte: str = ""
-    familia_nome: str = ""
-    familia_irmaos: list[str] = field(default_factory=list)  # chaves dos outros produtos da mesma família na origem
+    preco: float | None = None  # preço de venda normal na origem (loja do parâmetro precos_loja_vf)
     # PIS e COFINS: {"PIS": {"id", "descricao", "tabelas": {"Geral": {"cstEntrada", "cstSaida", ...}, ...}}, "COFINS": ...}
     impostos_federais: dict = field(default_factory=dict)
     detalhes: dict = field(default_factory=dict)  # campos originais, só para exibir
+
+
+def item_de(dados: dict) -> ItemFonte:
+    """Reconstrói o item salvo na proposta. Ignora campos que não existem mais (ex.: a família da origem, que as
+    propostas antigas guardavam)."""
+    nomes = {f.name for f in fields(ItemFonte)}
+    return ItemFonte(**{k: v for k, v in dados.items() if k in nomes})
 
 
 # Chaves de ItemFonte.fornecedor_dados: nome, fantasia, documento (só números), tipo_pessoa (J/F),
@@ -37,18 +42,14 @@ class ItemFonte:
 # cidade, uf, bairro, logradouro, numero, complemento, cep, email.
 
 
-@dataclass
-class PrecoFonte:
-    chave: str
-    preco: float
-    achado_por: str  # "transicao" ou "ean"
-
-
 class FonteProdutos(Protocol):
     nome: str
     rotulo: str
 
-    async def ler_item(self, chave: str) -> ItemFonte | None: ...
+    async def ler_item(self, chave: str) -> ItemFonte | None:
+        """O produto com o preço de venda (ItemFonte.preco). ItemFonte.chave é a chave como a origem guarda (ex.: sem
+        os zeros que o operador digitou); é ela que vira o código de transição."""
+        ...
 
     async def chaves_por_codigo(self, codigo: str) -> list[str]:
         """Chaves dos produtos que têm este código auxiliar (EAN, código de balança...). Vazio se nenhum."""
@@ -59,6 +60,14 @@ class FontePrecos(Protocol):
     nome: str
     rotulo: str
 
-    async def preco(self, chave: str, eans: list[str]) -> PrecoFonte | None:
-        """Procura pelo código de transição; se não achar, pelos EANs."""
+    async def preco(self, chave: str) -> float | None:
+        """Preço de venda normal do produto na origem; None se não tem."""
+        ...
+
+    async def chave_do_produto(self, codigo: str) -> str | None:
+        """A chave do produto na origem, se o código é a chave (ex.: com zeros na frente); None se não é."""
+        ...
+
+    async def chaves_por_codigo(self, codigo: str) -> list[str]:
+        """O mesmo de FonteProdutos: a sincronização aceita os mesmos códigos que a importação."""
         ...

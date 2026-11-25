@@ -13,7 +13,9 @@ rotas = APIRouter(prefix="/configuracoes")
 
 @rotas.get("")
 async def configuracoes(request: Request, _=Depends(operador), s: AsyncSession = Depends(db.sessao)):
-    parametros = (await s.scalars(select(m.Parametro).order_by(m.Parametro.chave))).all()
+    # Só os parâmetros em uso: um que saiu do código (ex.: familia_agrupar_pela_origem) fica no banco, mas não aparece.
+    parametros = (await s.scalars(select(m.Parametro).where(m.Parametro.chave.in_(PADROES))
+                                  .order_by(m.Parametro.chave))).all()
     equivalencias = (await s.scalars(
         select(m.Equivalencia).order_by(m.Equivalencia.tipo, m.Equivalencia.valor_fonte)
     )).all()

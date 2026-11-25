@@ -58,10 +58,10 @@ def test_fluxo_completo_de_importacao(cliente, fake_vf, fake_consinco):
 
     form = {"descricao_completa": "ARROZ T1 5KG", "descricao_reduzida": "ARROZ 5KG", "eans": "7896006716112",
             "familia_modo": "nova", "familia_nome": "ARROZ", "pesavel": "N", "permite_decimal": "N",
-            "embalagem_sigla": "UN", "id_marca": "1", "origem": "0", "fornecedor_cnpj": "67074924000103"}
+            "embalagem_sigla": "UN", "id_marca": "1", "origem": "0", "fornecedor_cnpj": "67074924000103", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)
     assert "Gravado no Consinco como produto 1001" in r.text and "Origem da mercadoria: 0" in r.text
-    escrita, _origem, _ipi, _lista = fake_consinco.escritas
+    escrita, _origem, _ipi, _lista, _preco = fake_consinco.escritas
     assert json.loads(escrita.content)["codigos"][0] == {"TipoCodigo": "I", "CodigoAcesso": "1", "QtdEmbalagem": 1, "IndUtilVenda": "N"}
 
     r = cliente.get("/auditoria")
@@ -134,14 +134,15 @@ def test_origem_que_nao_gravou_tem_botao_para_tentar_de_novo(cliente, fake_vf, f
     fake_consinco.resposta_patch = httpx.Response(400, json={"message": "Origem inválida"})
     form = {"descricao_completa": "AZEITE 500ML", "descricao_reduzida": "AZEITE", "familia_modo": "nova",
             "familia_nome": "AZEITE", "embalagem_sigla": "UN", "id_marca": "1", "origem": "1",
-            "fornecedor_cnpj": "67074924000103"}
+            "fornecedor_cnpj": "67074924000103", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)
-    assert "Origem inválida" in r.text and "Completar a família" in r.text
+    assert "Origem inválida" in r.text and "Completar o cadastro" in r.text
 
     fake_consinco.resposta_patch = None
     r = cliente.post("/importacao/propostas/1/familia")
-    assert "Origem da mercadoria: 1" in r.text and "Completar a família" not in r.text
-    assert [e.method for e in fake_consinco.escritas] == ["POST", "PATCH", "PATCH", "POST", "PATCH"]  # IPI e lista na 1ª vez
+    assert "Origem da mercadoria: 1" in r.text and "Completar o cadastro" not in r.text
+    # IPI, lista e preço na 1ª vez; só a origem de novo
+    assert [e.method for e in fake_consinco.escritas] == ["POST", "PATCH", "PATCH", "POST", "POST", "PATCH"]
 
 
 def test_telas_abrem(cliente):
@@ -159,15 +160,15 @@ def test_comparar_precos_sem_chave_do_vf_para_com_aviso(fake_vf, consinco, fake_
     sem_chave = VarejoFacil(VF_URL, transport=httpx.MockTransport(fake_vf), espera=0)
     with TestClient(criar_app(vf=sem_chave, consinco=consinco, database_url=database_url)) as cliente:
         entrar(cliente)
-        url = cliente.post("/precos", follow_redirects=False).headers["location"]
+        url = cliente.post("/precos", data={"codigos": "2"}, follow_redirects=False).headers["location"]
         for _ in range(100):
             pagina = cliente.get(url)
             assert pagina.status_code == 200
             if "Comparando:" not in pagina.text:
                 break
             time.sleep(0.05)
-        assert "VF_API_KEY" in pagina.text and "Comparar agora de novo" in pagina.text
-        assert "situacao-pendente" not in pagina.text  # nenhum item criado com o mesmo erro
+        assert "VF_API_KEY" in pagina.text and "Comparar de novo os que faltam (1)" in pagina.text
+        assert 'name="marcado"' not in pagina.text  # o item fica sem comparação, sem o mesmo erro nele
 
 
 def test_item_com_erro_na_comparacao_abre_sem_preco():
@@ -202,10 +203,10 @@ def test_cadastro_pelo_cadastros_estruturais_mostra_o_metodo(cliente, fake_vf, f
 
     form = {"descricao_completa": "ARROZ T1 5KG", "descricao_reduzida": "ARROZ 5KG", "familia_modo": "nova",
             "familia_nome": "ARROZ", "pesavel": "N", "permite_decimal": "N", "embalagem_sigla": "UN", "id_marca": "1",
-            "origem": "0", "fornecedor_cnpj": "67074924000103"}
+            "origem": "0", "fornecedor_cnpj": "67074924000103", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)
     assert "Gravado no Consinco como produto 1001" in r.text and "(CadastrosEstruturaisAPI)" in r.text
-    assert len(fake_consinco.escritas) == 8  # família, embalagem, divisão, fornecedor, lista, produto, códigos I e B
+    assert len(fake_consinco.escritas) == 9  # família, embalagem, divisão, fornecedor, lista, produto, códigos I e B, preço
 
     r = cliente.get("/importacao/propostas/1")
     assert "Gravado pelo CadastrosEstruturaisAPI" in r.text and "Completar o cadastro" not in r.text
@@ -235,7 +236,7 @@ def test_ncm_corrigido_na_tela_e_conferido_de_novo(cliente, fake_vf, fake_consin
     preparar_um(cliente, "2")
     form = {"descricao_completa": "FEIJAO 1KG", "descricao_reduzida": "FEIJAO 1KG", "familia_modo": "nova",
             "familia_nome": "", "pesavel": "N", "permite_decimal": "N", "embalagem_sigla": "UN", "id_marca": "1",
-            "origem": "0", "fornecedor_cnpj": "", "ncm": "07133399"}
+            "origem": "0", "fornecedor_cnpj": "", "ncm": "07133399", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)  # recusado por outro motivo (nome vazio)
     assert r.status_code == 422 and "O NCM 07133399" not in r.text and 'value="07133399"' in r.text
 
@@ -250,7 +251,7 @@ def test_ncm_que_nao_existe_impede_aprovar_na_tela(cliente, fake_vf, fake_consin
     preparar_um(cliente, "2")
     form = {"descricao_completa": "FEIJAO 1KG", "descricao_reduzida": "FEIJAO 1KG", "familia_modo": "nova",
             "familia_nome": "FEIJAO", "pesavel": "N", "permite_decimal": "N", "embalagem_sigla": "UN", "id_marca": "1",
-            "origem": "0", "fornecedor_cnpj": "67074924000103", "ncm": "07133319"}
+            "origem": "0", "fornecedor_cnpj": "67074924000103", "ncm": "07133319", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)
     assert r.status_code == 422 and "Nada foi gravado" in r.text and fake_consinco.escritas == []
 
@@ -286,3 +287,39 @@ def test_proposta_tem_a_busca_de_familia(cliente, fake_vf, fake_consinco):
     preparar_um(cliente, "1")
     html = cliente.get("/importacao/propostas/1").text
     assert 'id="busca-familia"' in html and "/importacao/familias?q=" in html
+
+
+def test_proposta_tem_o_preco_e_o_nome_da_familia_igual_a_descricao(cliente, fake_vf, fake_consinco):
+    fake_vf.produtos["1"] = {"id": 1, "descricao": "ARROZ T1 5KG", "unidadeDeVenda": "UN", "familiaId": 9}
+    fake_vf.precos = [{"produtoId": 1, "lojaId": 1, "precoVenda1": 21.9}]
+    entrar(cliente)
+    preparar_um(cliente, "1")
+    html = cliente.get("/importacao/propostas/1").text
+    assert 'name="preco" value="21,90"' in html and "R$ 21,90" in html
+    assert 'name="familia_nome" value="ARROZ T1 5KG" maxlength="35"' in html
+    assert 'name="complemento" value="" maxlength="15"' in html
+
+
+def test_sincronizacao_de_precos_por_lista_de_codigos(cliente, fake_vf, fake_consinco):
+    fake_consinco.codigos.append({"idProduto": 11, "idFamilia": 1, "codigoAcesso": "2", "tipoCodigo": "I"})
+    fake_consinco.precos[11] = [{"IdProduto": 11, "DescCompleta": "PRODUTO 11", "Embalagem": 1, "PrecoVenda": 5.0}]
+    fake_vf.precos = [{"produtoId": 2, "lojaId": 1, "precoVenda1": 5.49}]
+    entrar(cliente)
+    assert 'name="codigos"' in cliente.get("/precos").text
+
+    r = cliente.post("/precos", data={"codigos": ""}, follow_redirects=True)
+    assert "Cole pelo menos um código" in r.text
+
+    url = cliente.post("/precos", data={"codigos": "2\n404"}, follow_redirects=False).headers["location"]
+    for _ in range(50):
+        pagina = cliente.get(url).text
+        if "Comparando:" not in pagina:
+            break
+        time.sleep(0.05)
+    assert "PRODUTO 11" in pagina and 'name="preco_1" value="5,49"' in pagina
+    assert "Não encontrado na origem" in pagina  # o 404
+
+    r = cliente.post(url + "/gravar", data={"marcado": "1", "preco_1": "5,49"})
+    assert "1 preço(s) gravado(s)" in r.text
+    [escrita] = fake_consinco.escritas
+    assert json.loads(escrita.content)[0]["seqProduto"] == 11

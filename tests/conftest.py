@@ -51,7 +51,8 @@ class FakeVF:
         if caminho.startswith("/v1/produto/produtos/") and caminho.endswith("/fornecedores"):
             return httpx.Response(200, json={"items": self.vinculos.get(partes[3], []), "total": 0})
         if caminho.startswith("/v1/produto/produtos/"):
-            p = self.produtos.get(partes[3])
+            # Como o VF real: acha também pelo id com zeros na frente (ex.: 00000000029554), e devolve o id sem eles.
+            p = self.produtos.get(partes[3]) or self.produtos.get(partes[3].lstrip("0"))
             return httpx.Response(200, json=p) if p else httpx.Response(404)
         if caminho == "/v1/produto/codigos-auxiliares":
             ean = q.removeprefix("id==")
@@ -89,6 +90,7 @@ class FakeConsinco:
         self.resposta_patch_familia: httpx.Response | Exception | None = None
         self.resposta_lista: httpx.Response | Exception | None = None  # POST /Familia/lista-venda
         self.resposta_preco: httpx.Response | Exception | None = None
+        self.resposta_ler_preco: httpx.Response | None = None  # GET precos-produtos
         self.aplica_preco = True  # False: aceita, mas a consulta continua com o preço antigo
         self.proximo_log_preco = 500
         self.proximo_produto = 1000
@@ -235,6 +237,8 @@ class FakeConsinco:
                 respostas.append({"seqLogPreco": self.proximo_log_preco, "expandables": []})
             return httpx.Response(201, json=respostas)
         if url == f"{PROD}/api/v4/produtos/precos-produtos":
+            if self.resposta_ler_preco is not None:
+                return self.resposta_ler_preco
             return httpx.Response(200, json=self.precos.get(int(p["modelo.idProduto"]), []))
         if url == f"{PROD}/api/v4/produtos/produto" and req.method == "POST":
             if isinstance(self.resposta_post, Exception):

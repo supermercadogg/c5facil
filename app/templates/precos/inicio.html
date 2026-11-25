@@ -1,17 +1,23 @@
 {% extends "base.html" %}
 {% block titulo %}Sincronização de preços · C5Facil{% endblock %}
+{% from "_info.html" import info %}
 {% block conteudo %}
 <h1>Importação › Sincronização de preços</h1>
 <section class="cartao">
-  <p>Compara o preço de cada produto do Consinco que veio do Varejo Fácil com o preço atual no Varejo Fácil
-    (loja {{ params.precos_loja_vf }} do VF × empresa {{ params.precos_empresa_consinco }}, segmento
-    {{ params.precos_segmento_consinco }} do Consinco). Só os preços diferentes aparecem na lista.</p>
-  <form method="post"><button type="submit">Comparar agora</button></form>
+  <form method="post">
+    <label>Códigos dos produtos no Varejo Fácil{{ info('preco:codigos') }}
+      <textarea name="codigos" rows="12" placeholder="Um código por linha: o código do produto ou um código de barras. Pode colar direto da planilha do relatório." required></textarea>
+    </label>
+    <p class="dica">O C5Facil acha cada produto no Consinco e compara o preço de venda com o do Varejo Fácil
+      (loja {{ params.precos_loja_vf }} do VF × empresa {{ params.precos_empresa_consinco }}, segmento
+      {{ params.precos_segmento_consinco }} do Consinco). Nada é gravado sem a sua aprovação.</p>
+    <button type="submit">Comparar</button>
+  </form>
 </section>
 {% if lotes %}
 <h2>Comparações anteriores</h2>
 <table>
-  <thead><tr><th>Comparação</th><th>Feita por</th><th>Quando</th><th>Produtos</th><th>Situação</th></tr></thead>
+  <thead><tr><th>Comparação</th><th>Feita por</th><th>Quando</th><th>Códigos</th><th>Situação</th></tr></thead>
   <tbody>
   {% for l in lotes %}
     <tr>

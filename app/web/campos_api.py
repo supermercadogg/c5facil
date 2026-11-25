@@ -12,7 +12,6 @@ VF_PRODUTO = "GET /v1/produto/produtos/{id}"
 VF_CODIGOS = "GET /v1/produto/produtos/{id}/codigos-auxiliares"
 VF_FORNECEDORES = "GET /v1/produto/produtos/{id}/fornecedores"
 VF_FORNECEDOR = "GET /v1/pessoa/fornecedores/{id}"
-VF_FAMILIA = "GET /v1/produto/familias/{id}"
 VF_MARCA = "GET /v1/produto/marcas/{id}"
 VF_PRECO = "GET /v1/produto/precos?q=produtoId=={id};lojaId=={loja}"
 VF_EAN = "GET /v1/produto/codigos-auxiliares?q=id=={ean}"
@@ -66,6 +65,11 @@ CAMPOS: dict[str, dict] = {
         "vf": [(VF_PRODUTO, "descricaoReduzida")],
         "consinco": _c("descricaoReduzida"),
         "obs": "Sem descricaoReduzida no VF, usa a descricao. Até 24 caracteres.",
+    },
+    "complemento": {
+        "vf": [],
+        "consinco": _c("complemento"),
+        "obs": "O VF não tem complemento do produto: vem vazio. Até 15 caracteres; vazio não vai.",
     },
     "eans": {
         "vf": [(VF_CODIGOS, "id (fator = 1)")],
@@ -153,15 +157,10 @@ CAMPOS: dict[str, dict] = {
         "vf": [(VF_FORNECEDORES, "fornecedorId"), (VF_FORNECEDOR, "numeroDoDocumento")],
         "consinco": _c("dadosFamilia.fornecedores[0].cnpj", "dadosFamilia.fornecedores[0].fornecedorPrincipal = S"),
     },
-    "familia_vf": {
-        "vf": [(VF_PRODUTO, "familiaId"), (VF_FAMILIA, "descricao"), (VF_FAMILIA, "produtosIds")],
-        "consinco": [],
-        "obs": "Só informação, salvo familia_agrupar_pela_origem = S.",
-    },
     "familia_existente": {
-        "vf": [(VF_FAMILIA, "produtosIds")],
-        "consinco": [(C_CODIGO + "?CodigoAcesso={irmão}&TipoCodigo=I", "idFamilia"), (C_PRODUTO, "seqFamilia")],
-        "obs": "Com família existente, dadosFamilia não é enviado.",
+        "vf": [],
+        "consinco": [(C_PRODUTO, "seqFamilia")],
+        "obs": "Com família existente, dadosFamilia não é enviado. A família do VF não é usada.",
     },
     "seq_familia": {"vf": [], "consinco": _c("seqFamilia")},
     "busca_familia": {
@@ -174,12 +173,22 @@ CAMPOS: dict[str, dict] = {
         "vf": [],
         "consinco": [(C_PRODUTO, "dadosFamilia"), (C_DIVISAO, "codOrigemTrib"), (C_FAMILIA, "atualizNcmIpi"),
                      (C_LISTA, "idLista, status")],
-        "obs": "SMProdutos: depois do POST, “Completar a família” grava origem, IPI conforme NCM e lista de venda. "
+        "obs": "SMProdutos: depois do POST, “Completar o cadastro” grava origem, IPI conforme NCM e lista de venda. "
                "CadastrosEstruturais: tudo vai já nos POSTs de cada parte.",
     },
     "familia_nome": {
-        "vf": [(VF_PRODUTO, "descricao"), (VF_FAMILIA, "descricao (só com familia_agrupar_pela_origem = S)")],
+        "vf": [(VF_PRODUTO, "descricao")],
         "consinco": _c("dadosFamilia.familia"),
+        "obs": "Igual à descrição completa, cortada em 35 caracteres (acompanha o que for digitado nela). "
+               "A família do VF não é usada.",
+    },
+    "preco_vf": {"vf": [(VF_PRECO, "precoVenda1 (loja = precos_loja_vf)")], "consinco": []},
+    "preco": {
+        "vf": [(VF_PRECO, "precoVenda1 (loja = precos_loja_vf)")],
+        "consinco": _c("preco", "seqProduto", "qtdEmbalagem", "nroEmpresa", "nroSegmento", "motivoAltManual",
+                       rota=C_PRECO),
+        "obs": "Vai logo depois do produto, como preço base. Antes, o C5Facil confere o preço de venda e os envios "
+               "recentes. Vira preço de venda no dia seguinte ou pela Geração e Validação de Preço no Consinco.",
     },
     "tributacao_categoria": {
         "vf": [],
@@ -258,24 +267,34 @@ CAMPOS: dict[str, dict] = {
     },
     "forn:email": {"vf": [(VF_FORNECEDOR, "email")], "consinco": _c("pessoa.email", rota=C_FORNECEDOR)},
     # ---- Preços ----
+    "preco:codigos": {
+        "vf": [(VF_EAN, "produtoId (quando o código não é o código de transição)")],
+        "consinco": [(C_CODIGO + "?CodigoAcesso={código}&TipoCodigo=I", "idProduto"),
+                     (C_CODIGO + "?CodigoAcesso={código}&TipoCodigo=E", "idProduto (produto sem código de transição)")],
+        "obs": "Um código por linha: o código do produto no VF (código de transição no Consinco) ou um código "
+               "auxiliar (EAN, LITERAL), como na importação.",
+    },
     "preco:produto": {
         "vf": [],
         "consinco": [(C_CODIGO + "?TipoCodigo=I", "idProduto, codigoAcesso"), (C_PRECO_LER, "DescCompleta")],
     },
     "preco:codigo_vf": {
-        "vf": [(VF_PRECO, "produtoId"), (VF_EAN, "produtoId (quando achado pelo EAN)")],
-        "consinco": [(C_CODIGO + "?TipoCodigo=I", "codigoAcesso"), (C_CODIGO + "?SeqProduto={id}&TipoCodigo=E", "codigoAcesso")],
+        "vf": [(VF_PRECO, "produtoId"), (VF_EAN, "produtoId (quando digitado um código auxiliar)")],
+        "consinco": [(C_CODIGO + "?TipoCodigo=I", "codigoAcesso")],
     },
     "preco:consinco": {
         "vf": [],
         "consinco": [(C_PRECO_LER, "PrecoVenda (linha com Embalagem = precos_embalagem_consinco)")],
+        "obs": "É o preço praticado (o de venda). Zerado ou diferente do enviado: o preço base ainda não foi gerado e "
+               "validado no Consinco.",
     },
     "preco:vf": {"vf": [(VF_PRECO, "precoVenda1")], "consinco": [], "obs": "precoOferta1 (oferta) não entra."},
     "preco:gravar": {
         "vf": [(VF_PRECO, "precoVenda1")],
         "consinco": _c("preco", "seqProduto", "qtdEmbalagem", "nroEmpresa", "nroSegmento", "motivoAltManual",
                        rota=C_PRECO),
-        "obs": "Só registra a alteração; ainda não aplica o preço (veja docs/pendencias.md).",
+        "obs": "Grava o preço base. Ele vira preço de venda no dia seguinte, pela rotina diária do Consinco, ou na "
+               "hora, pela tela: Preço › Atacado/Varejo › Geração de Preço e depois Validação de Preço.",
     },
     # ---- Configurações: parâmetros ----
     "param:tributacao_padrao": {"vf": [], "consinco": _c(DIV + "numeroTributacao")},
@@ -301,10 +320,6 @@ CAMPOS: dict[str, dict] = {
         "vf": [], "consinco": _c("microEmpresa", "pessoa.microEmpresa", rota=C_FORNECEDOR),
     },
     "param:fornecedor_pais": {"vf": [], "consinco": _c("pessoa.paisCidade", rota=C_FORNECEDOR)},
-    "param:familia_agrupar_pela_origem": {
-        "vf": [(VF_PRODUTO, "familiaId"), (VF_FAMILIA, "descricao, produtosIds")],
-        "consinco": [(C_PRODUTO, "seqFamilia ou dadosFamilia.familia")],
-    },
     "param:codigo_interno_tipo": {"vf": [(VF_PRODUTO, "id")], "consinco": _c("codigos[].TipoCodigo")},
     "param:precos_loja_vf": {"vf": [(VF_PRECO, "lojaId")], "consinco": []},
     "param:precos_empresa_consinco": {
@@ -317,6 +332,7 @@ CAMPOS: dict[str, dict] = {
     "param:precos_tolerancia": {"vf": [(VF_PRECO, "precoVenda1")], "consinco": [(C_PRECO_LER, "PrecoVenda")],
                                 "obs": "Só compara; não é enviado."},
     "param:precos_gravacao": {"vf": [], "consinco": [(C_PRECO, "(rota usada)")]},
+    "param:precos_aguardar_horas": {"vf": [], "consinco": [(C_PRECO, "(envios anteriores, pela auditoria)")]},
     "param:precos_motivo": {"vf": [], "consinco": _c("motivoAltManual", rota=C_PRECO)},
     # ---- Configurações: equivalências ----
     "equiv:unidade": {
@@ -336,6 +352,7 @@ _ESTRUTURAIS = {
     "codigos_vf": [(E_PRODUTO_ERP, "idProdutoImportacaoERP")],
     "descricao_completa": [(E_PRODUTO, "descricaoCompleta")],
     "descricao_reduzida": [(E_PRODUTO, "descricaoReduzida")],
+    "complemento": [(E_PRODUTO, "complemento")],
     "eans": [(E_CODIGO, "codigoAcesso"), (E_CODIGO, "tipoCodigo = E"), (E_CODIGO, "indUtilVenda = S")],
     "codigo_transicao": [(E_CODIGO, "codigoAcesso"), (E_CODIGO, "tipoCodigo = I"), (E_CODIGO, "indUtilVenda = N"),
                          (E_PRODUTO, "idProdutoImportacaoERP"), (E_FAMILIA, "idFamiliaImportacaoERP")],
@@ -361,6 +378,7 @@ _ESTRUTURAIS = {
     "familia_nova": [(E_FAMILIA, "(sem idFamilia: o Consinco tira da sequência)"), (E_EMBALAGEM, "..."),
                      (E_DIVISAO, "..."), (E_FORNECEDOR, "..."), (C_LISTA, "...")],
     "familia_nome": [(E_FAMILIA, "nomeFamilia (até 35)")],
+    "preco": [(C_PRECO, "(o mesmo POST, depois dos códigos)")],
     "tributacao_categoria": [(E_DIVISAO, "idTributacao"), (E_CATEGORIA, "idCategoria"), (E_FAMILIA, "indVasilhame"),
                              (E_FAMILIA, "pmtMultiplicacao")],
     "id_consinco": [(E_PRODUTO, "resposta: idProduto")],

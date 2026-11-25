@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -11,8 +12,10 @@ from app.precos import servico
 from tests.conftest import configurar
 
 
-def cadastrar(fake_consinco, id_produto, codigo_vf, preco, eans=()):
-    fake_consinco.codigos.append({"idProduto": id_produto, "idFamilia": 1, "codigoAcesso": str(codigo_vf), "tipoCodigo": "I"})
+def cadastrar(fake_consinco, id_produto, codigo_vf, preco, eans=(), transicao=True):
+    if transicao:
+        fake_consinco.codigos.append({"idProduto": id_produto, "idFamilia": 1, "codigoAcesso": str(codigo_vf),
+                                      "tipoCodigo": "I"})
     for ean in eans:
         fake_consinco.codigos.append({"idProduto": id_produto, "idFamilia": 1, "codigoAcesso": ean, "tipoCodigo": "E"})
     fake_consinco.precos[id_produto] = [{"IdProduto": id_produto, "DescCompleta": f"PRODUTO {id_produto}",
@@ -20,8 +23,8 @@ def cadastrar(fake_consinco, id_produto, codigo_vf, preco, eans=()):
                                         {"IdProduto": id_produto, "Embalagem": 12, "PrecoVenda": preco * 12}]
 
 
-async def comparar(s, fabrica, vf, sessao_consinco):
-    lote = await servico.criar_lote(s, fonte="varejofacil", usuario="fulano")
+async def comparar(s, fabrica, vf, sessao_consinco, chaves=("2",)):
+    lote = await servico.criar_lote(s, fonte="varejofacil", chaves=list(chaves), usuario="fulano")
     lote_id = lote.id
     await servico.comparar(lote_id, FonteVarejoFacil(vf), sessao_consinco, fabrica)
     s.expire_all()
@@ -29,25 +32,105 @@ async def comparar(s, fabrica, vf, sessao_consinco):
     return lote, {p.chave_fonte: p for p in (await s.scalars(select(m.Proposta).where(m.Proposta.lote_id == lote_id))).all()}
 
 
-async def test_lista_so_divergentes_e_usa_ean_quando_o_codigo_nao_existe(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+async def test_compara_so_os_codigos_da_lista(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
     cadastrar(fake_consinco, 10, 1, 9.90)  # igual
     cadastrar(fake_consinco, 11, 2, 5.00)  # diferente
-    cadastrar(fake_consinco, 12, 999, 3.00, eans=["7891000100103"])  # código mudou no VF; acha pelo EAN
-    cadastrar(fake_consinco, 13, 888, 1.00)  # não existe no VF
+    cadastrar(fake_consinco, 12, 3, 1.00)  # fora da lista: não é consultado
     fake_vf.precos = [{"produtoId": 1, "lojaId": 1, "precoVenda1": 9.90},
                       {"produtoId": 2, "lojaId": 1, "precoVenda1": 5.49},
-                      {"produtoId": 3, "lojaId": 1, "precoVenda1": 3.50},
                       {"produtoId": 2, "lojaId": 2, "precoVenda1": 1.00}]
-    fake_vf.codigos["3"] = [{"id": "07891000100103", "produtoId": 3}]  # o VF guarda com zero à esquerda
+
+    lote, propostas = await comparar(s, fabrica, vf, sessao_consinco, ["1", "2", "999"])
+
+    assert lote.situacao == "pronto" and lote.total == 3
+    assert lote.mensagem == "1 com preço diferente, 1 com preço igual."
+    assert propostas["1"].situacao == m.SEM_DIVERGENCIA
+    assert propostas["2"].situacao == m.PENDENTE and propostas["2"].resumo == "PRODUTO 11"
+    assert propostas["2"].comparacao == {"id_produto": 11, "chave_na_fonte": "2", "descricao": "PRODUTO 11",
+                                         "preco_consinco": 5.00, "preco_fonte": 5.49}
+    assert propostas["999"].situacao == m.NAO_ENCONTRADO and "importe o produto antes" in propostas["999"].mensagem
+    consultados = {r.url.params.get("modelo.idProduto") for r in fake_consinco.requisicoes}
+    assert "12" not in consultados and fake_consinco.escritas == []
+
+
+async def test_aceita_codigo_auxiliar_como_na_importacao(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    cadastrar(fake_consinco, 11, 2, 5.00)
+    fake_vf.precos = [{"produtoId": 2, "lojaId": 1, "precoVenda1": 5.49}]
+    fake_vf.codigos["2"] = [{"id": "07891000100103", "produtoId": 2}]  # o VF guarda o EAN com zero à esquerda
+
+    _, propostas = await comparar(s, fabrica, vf, sessao_consinco, ["7891000100103"])
+
+    p = propostas["7891000100103"]
+    assert p.situacao == m.PENDENTE and p.comparacao["chave_na_fonte"] == "2" and p.comparacao["id_produto"] == 11
+    assert "Achado pelo código auxiliar 7891000100103: é o produto 2" in p.mensagem
+
+    # A gravação fica registrada pelo código do produto no VF, como na importação.
+    await servico.gravar_preco(s, p, 5.49, sessao_consinco)
+    assert (await s.scalars(select(m.Auditoria))).one().referencia == "preco:2"
+
+
+async def test_codigo_do_produto_com_zeros_como_no_relatorio(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    cadastrar(fake_consinco, 20, 29554, 5.00)
+    fake_vf.produtos["29554"] = {"id": 29554, "descricao": "SUCO UVA 1L"}
+    fake_vf.produtos["2040"] = {"id": 2040, "descricao": "NAO MIGRADO"}
+    fake_vf.precos = [{"produtoId": 29554, "lojaId": 1, "precoVenda1": 5.49}]
+
+    _, propostas = await comparar(s, fabrica, vf, sessao_consinco, ["00000000029554", "00000000002040"])
+
+    p = propostas["00000000029554"]
+    assert p.situacao == m.PENDENTE and p.comparacao["id_produto"] == 20 and p.comparacao["chave_na_fonte"] == "29554"
+    assert "O código 00000000029554 é o produto 29554" in p.mensagem
+    assert propostas["00000000002040"].situacao == m.NAO_ENCONTRADO
+    assert "O produto 2040 não está no Consinco" in propostas["00000000002040"].mensagem
+
+
+async def test_produto_sem_codigo_de_transicao_e_achado_pelo_ean_no_consinco(
+        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    cadastrar(fake_consinco, 40, 5, 3.00, eans=["7891000100103"], transicao=False)  # cadastrado à mão no Consinco
+    fake_vf.precos = [{"produtoId": 5, "lojaId": 1, "precoVenda1": 3.50}]
+    fake_vf.codigos["5"] = [{"id": "07891000100103", "produtoId": 5}]
+
+    _, propostas = await comparar(s, fabrica, vf, sessao_consinco, ["07891000100103"])
+
+    p = propostas["07891000100103"]
+    assert p.situacao == m.PENDENTE and p.comparacao["id_produto"] == 40 and p.comparacao["chave_na_fonte"] == "5"
+    assert "achado pelo código de barras 7891000100103" in p.mensagem
+
+
+async def test_dois_codigos_do_mesmo_produto_ficam_como_repetido(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    cadastrar(fake_consinco, 11, 2, 5.00)
+    fake_vf.precos = [{"produtoId": 2, "lojaId": 1, "precoVenda1": 5.49}]
+    fake_vf.codigos["2"] = [{"id": "07891000100103", "produtoId": 2}]
+
+    _, propostas = await comparar(s, fabrica, vf, sessao_consinco, ["2", "7891000100103"])
+
+    assert propostas["2"].situacao == m.PENDENTE
+    assert propostas["7891000100103"].situacao == m.REPETIDO and "código 2" in propostas["7891000100103"].mensagem
+
+
+async def test_produto_sem_preco_no_vf(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    cadastrar(fake_consinco, 11, 2, 5.00)
+    fake_vf.precos = [{"produtoId": 2, "lojaId": 2, "precoVenda1": 5.49}]  # só em outra loja
+    _, propostas = await comparar(s, fabrica, vf, sessao_consinco)
+    assert propostas["2"].situacao == m.NAO_ENCONTRADO and "não tem preço" in propostas["2"].mensagem
+
+
+async def test_falha_de_um_item_fica_para_comparar_de_novo(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    cadastrar(fake_consinco, 11, 2, 5.00)
+    fake_vf.precos = [{"produtoId": 2, "lojaId": 1, "precoVenda1": 5.49}]
+    fake_consinco.resposta_ler_preco = httpx.Response(400, json={"message": "Empresa inválida"})
 
     lote, propostas = await comparar(s, fabrica, vf, sessao_consinco)
+    assert propostas["2"].situacao == m.PENDENTE and propostas["2"].comparacao is None
+    assert "Empresa inválida" in propostas["2"].mensagem and "Comparar de novo" in propostas["2"].mensagem
 
-    assert lote.situacao == "pronto" and lote.total == 4 and "1 produto(s) com preço igual" in lote.mensagem
-    assert set(propostas) == {"2", "999", "888"}
-    assert propostas["2"].comparacao["preco_consinco"] == 5.00 and propostas["2"].comparacao["preco_fonte"] == 5.49
-    assert propostas["999"].comparacao["achado_por"] == "ean" and propostas["999"].comparacao["chave_na_fonte"] == "3"
-    assert propostas["888"].situacao == m.NAO_ENCONTRADO
-    assert fake_consinco.escritas == []
+    # Comparar de novo: só os que faltam.
+    lote_id, proposta_id = lote.id, propostas["2"].id
+    fake_consinco.resposta_ler_preco = None
+    await servico.comparar(lote_id, FonteVarejoFacil(vf), sessao_consinco, fabrica)
+    s.expire_all()
+    proposta = await s.get(m.Proposta, proposta_id)
+    assert proposta.comparacao["preco_consinco"] == 5.00 and proposta.mensagem == ""
 
 
 async def divergente(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
@@ -86,7 +169,8 @@ async def test_aceito_mas_ainda_nao_aplicado_avisa_sem_reenviar(s, fabrica, vf, 
     proposta = await divergente(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco)
     fake_consinco.aplica_preco = False
     await servico.gravar_preco(s, proposta, 5.49, sessao_consinco)
-    assert proposta.situacao == m.GRAVADO and "ainda mostra R$ 5,00" in proposta.mensagem and "registro de preço 501" in proposta.mensagem
+    assert proposta.situacao == m.GRAVADO and "Preço base R$ 5,49 gravado (registro de preço 501)" in proposta.mensagem
+    assert "ainda mostra R$ 5,00" in proposta.mensagem and "Geração de Preço" in proposta.mensagem
     assert len(fake_consinco.escritas) == 1
 
 
@@ -146,9 +230,62 @@ async def test_nova_comparacao_avisa_preco_ja_enviado_e_nao_aplicado(s, fabrica,
     fake_consinco.aplica_preco = False  # como no Postman: 201, mas o preço de venda não muda
     await servico.gravar_preco(s, proposta, 5.49, sessao_consinco)
 
+    # Preço base enviado há pouco e ainda não validado: aparece como gravado, sem caixa para gravar de novo.
     _, propostas = await comparar(s, fabrica, vf, sessao_consinco)
     nova = propostas["2"]
-    assert nova.situacao == m.PENDENTE and nova.comparacao["enviado"]["preco"] == 5.49
-    assert "Já foi enviado R$ 5,49" in nova.mensagem and "registro de preço 501" in nova.mensagem
-    assert "Confira no Consinco antes de gravar de novo" in nova.mensagem
+    assert nova.situacao == m.GRAVADO and nova.comparacao["enviado"]["preco"] == 5.49
+    assert "O preço base R$ 5,49 foi enviado" in nova.mensagem and "registro de preço 501" in nova.mensagem
+    assert "Validação de Preço" in nova.mensagem
     assert len(fake_consinco.escritas) == 1
+
+
+async def envio_antigo(s, horas):
+    registro = (await s.scalars(select(m.Auditoria))).one()
+    registro.criado_em = registro.criado_em - timedelta(hours=horas)
+    await s.commit()
+
+
+async def test_envio_antigo_ainda_nao_aplicado_volta_para_revisao(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    proposta = await divergente(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco)
+    fake_consinco.aplica_preco = False
+    await servico.gravar_preco(s, proposta, 5.49, sessao_consinco)
+    await envio_antigo(s, 49)  # passou do parâmetro precos_aguardar_horas (48)
+
+    _, propostas = await comparar(s, fabrica, vf, sessao_consinco)
+    nova = propostas["2"]
+    assert nova.situacao == m.PENDENTE
+    assert "Já foi enviado o preço base R$ 5,49" in nova.mensagem and "antes de gravar de novo" in nova.mensagem
+
+    # O operador viu o aviso e aprovou: envia de novo.
+    await servico.gravar_preco(s, nova, 5.49, sessao_consinco)
+    assert len(fake_consinco.escritas) == 2
+
+
+async def test_vf_mudou_depois_do_envio_volta_para_revisao(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    proposta = await divergente(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco)
+    fake_consinco.aplica_preco = False
+    await servico.gravar_preco(s, proposta, 5.49, sessao_consinco)
+    fake_vf.precos = [{"produtoId": 2, "lojaId": 1, "precoVenda1": 5.79}]
+
+    _, propostas = await comparar(s, fabrica, vf, sessao_consinco)
+    assert propostas["2"].situacao == m.PENDENTE and "Já foi enviado o preço base R$ 5,49" in propostas["2"].mensagem
+
+
+async def test_nao_reenvia_preco_base_que_esta_esperando(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    """Duas comparações abertas ao mesmo tempo: o mesmo preço não sai duas vezes enquanto espera a validação."""
+    primeira = await divergente(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco)
+    _, propostas = await comparar(s, fabrica, vf, sessao_consinco)
+    segunda = propostas["2"]
+    await s.refresh(primeira)
+    fake_consinco.aplica_preco = False
+    await servico.gravar_preco(s, primeira, 5.49, sessao_consinco)
+
+    await servico.gravar_preco(s, segunda, 5.49, sessao_consinco)
+    assert segunda.situacao == m.GRAVADO and "Nada foi gravado agora" in segunda.mensagem
+    assert len(fake_consinco.escritas) == 1
+
+    # O VF mudou de novo: o novo valor, aprovado pelo operador, vai.
+    fake_vf.precos = [{"produtoId": 2, "lojaId": 1, "precoVenda1": 5.59}]
+    _, propostas = await comparar(s, fabrica, vf, sessao_consinco)
+    await servico.gravar_preco(s, propostas["2"], 5.59, sessao_consinco)
+    assert len(fake_consinco.escritas) == 2

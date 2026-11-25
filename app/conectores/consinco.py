@@ -6,7 +6,6 @@ depois da resposta). Não há rotas de exclusão aqui, e não deve haver.
 
 import re
 import unicodedata
-from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Protocol
@@ -207,31 +206,14 @@ class SessaoConsinco:
         return [i for i in itens(dados) if str(i.get("codigoAcesso")) == str(codigo) and i.get("tipoCodigo") == tipo]
 
     async def produto_por_transicao(self, codigo: str) -> dict | None:
-        """Procura o produto pelo código de transição (tipo I). É a consulta obrigatória antes de qualquer escrita."""
+        """Procura o produto pelo código de transição (tipo I). É a consulta obrigatória antes de qualquer escrita.
+        Até 24/11/2026, um código digitado com zeros na frente (como sai no relatório do VF) era gravado assim (ex.: o
+        produto 23, com 00000000245722). Por isso também procura o id completado com zeros até 14 dígitos: sem isso, o
+        C5Facil não acharia o produto e criaria outro igual."""
         achados = await self.codigos_de_acesso(codigo, "I")
+        if not achados and str(codigo).isdigit() and len(str(codigo)) < 14:
+            achados = await self.codigos_de_acesso(str(codigo).zfill(14), "I")
         return achados[0] if achados else None
-
-    async def todos_codigos_transicao(self) -> AsyncIterator[dict]:
-        pagina = 1
-        while True:
-            dados = await self._get(
-                f"{self._c.cadastros_url}/api/v1/Produto/produto-codigo",
-                {"TipoCodigo": "I", "Page": pagina, "PageSize": TAMANHO_PAGINA},
-            )
-            lote = itens(dados)
-            for item in lote:
-                if item.get("tipoCodigo", "I") == "I":
-                    yield item
-            if not lote or not (isinstance(dados, dict) and dados.get("hasNext")):
-                return
-            pagina += 1
-
-    async def codigos_do_produto(self, id_produto: int, tipo: str) -> list[str]:
-        dados = await self._get(
-            f"{self._c.cadastros_url}/api/v1/Produto/produto-codigo",
-            {"SeqProduto": id_produto, "TipoCodigo": tipo, "PageSize": TAMANHO_PAGINA},
-        )
-        return [str(i["codigoAcesso"]) for i in itens(dados) if i.get("codigoAcesso") and i.get("tipoCodigo", tipo) == tipo]
 
     async def familia(self, id_familia: int, *, expandir: str = "") -> dict | None:
         params = {"IdFamilia": id_familia, **({"Expand": expandir} if expandir else {})}

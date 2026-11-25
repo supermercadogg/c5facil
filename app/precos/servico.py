@@ -1,13 +1,21 @@
-"""Sincronização de preços: compara o preço do Consinco com o da origem e grava só os itens que o operador marcar."""
+"""Preço de venda no Consinco.
+
+- Sincronização: o operador cola uma lista de códigos da origem (código do produto ou código auxiliar, como na
+  importação); o C5Facil acha cada produto no Consinco, compara o preço de venda e grava só os itens que ele marcar.
+- Importação: o preço aprovado na proposta vai logo depois do produto (gravar_preco_novo).
+
+O POST grava o preço base (COMO_APLICAR); nada sai de novo enquanto o mesmo preço ainda espera virar preço de venda."""
 
 import asyncio
 import logging
+from datetime import datetime, timedelta, timezone
 from typing import Protocol
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import models as m
+from app.models import agora
 from app.conectores.consinco import SessaoConsinco
 from app.conectores.erros import ErroConector, FalhaGeral, ResultadoIncerto, SessaoExpirada
 from app.fontes.base import FontePrecos
@@ -16,6 +24,11 @@ from app.parametros import carregar
 log = logging.getLogger(__name__)
 
 PARALELO = 8
+
+# O POST da PrecificacaoAPI grava o preço base. Ele só vira preço praticado (o de venda, que o GET precos-produtos
+# mostra) pela rotina diária do Consinco ou pela tela. Explicação dada ao operador:
+COMO_APLICAR = ("Ele vira preço de venda no dia seguinte, pela rotina diária do Consinco, ou na hora, pela tela do "
+                "Consinco: Preço › Atacado/Varejo › Geração de Preço e depois Validação de Preço.")
 
 
 class EscritorPreco(Protocol):
@@ -62,16 +75,44 @@ def _numero(params: dict, chave: str, tipo=int):
         raise ErroConector(f"O parâmetro {chave} está vazio ou inválido. Corrija em Configurações.")
 
 
+def configuracao(params: dict) -> dict:
+    """Empresa, segmento e embalagem do preço no Consinco, e os limites da comparação. Erro claro se faltar algum."""
+    return {
+        "empresa": _numero(params, "precos_empresa_consinco"),
+        "segmento": _numero(params, "precos_segmento_consinco"),
+        "embalagem": _numero(params, "precos_embalagem_consinco", float),
+        "tolerancia": _numero(params, "precos_tolerancia", float),
+        "aguardar_horas": _numero(params, "precos_aguardar_horas", float),
+        "motivo": params.get("precos_motivo") or "C5FACIL",
+    }
+
+
+def escritor_de(params: dict) -> EscritorPreco:
+    escritor = ESCRITORES.get(params.get("precos_gravacao", ""))
+    if escritor is None:
+        raise ErroConector("O modo de gravação de preço configurado não existe. Corrija precos_gravacao em Configurações.")
+    return escritor
+
+
+def gravacao_ligada(params: dict) -> bool:
+    return params.get("precos_gravacao") == "precificacao"
+
+
+def referencia_preco(chave: str) -> str:
+    """Referência da auditoria de cada envio de preço: o código do produto na origem (o código de transição)."""
+    return f"preco:{chave}"
+
+
 def _brl(valor: float) -> str:
     return f"R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-async def envios_anteriores(s: AsyncSession) -> dict[int, dict]:
-    """Último preço que o Consinco aceitou para cada produto, pela auditoria. O Consinco registra a alteração mas
-    não aplica na hora (teste de 03/11/2026); isto evita mandar de novo, sem saber, um preço que já está na fila."""
+async def envios_anteriores(s: AsyncSession, referencia: str | None = None) -> dict[int, dict]:
+    """Último preço que o Consinco aceitou para cada produto, pela auditoria. O POST grava o preço base, que só vira
+    preço de venda depois (COMO_APLICAR); isto evita mandar de novo, sem saber, um preço que já está esperando."""
+    filtro = m.Auditoria.referencia == referencia if referencia else m.Auditoria.referencia.like("preco:%")
     registros = await s.scalars(
-        select(m.Auditoria).where(m.Auditoria.referencia.like("preco:%"), m.Auditoria.status_http.between(200, 299))
-        .order_by(m.Auditoria.id)
+        select(m.Auditoria).where(filtro, m.Auditoria.status_http.between(200, 299)).order_by(m.Auditoria.id)
     )
     enviados = {}
     for r in registros:
@@ -80,15 +121,35 @@ async def envios_anteriores(s: AsyncSession) -> dict[int, dict]:
         for i, linha in enumerate(linhas):
             if isinstance(linha, dict) and linha.get("seqProduto") is not None and linha.get("preco") is not None:
                 resposta = respostas[i] if i < len(respostas) and isinstance(respostas[i], dict) else {}
-                enviados[linha["seqProduto"]] = {"preco": linha["preco"], "em": r.criado_em.strftime("%d/%m/%Y %H:%M"),
+                enviados[linha["seqProduto"]] = {"preco": linha["preco"], "quando": r.criado_em.isoformat(),
+                                                 "em": r.criado_em.strftime("%d/%m/%Y %H:%M"),
                                                  "por": r.usuario, "seq_log_preco": resposta.get("seqLogPreco")}
     return enviados
 
 
+def _registro(seq) -> str:
+    return f" (registro de preço {seq})" if seq else ""
+
+
+def aguardando(enviado: dict | None, horas: float) -> bool:
+    """O envio é recente: o preço base ainda pode estar esperando a geração e a validação."""
+    if not enviado or not enviado.get("quando"):
+        return False
+    quando = datetime.fromisoformat(enviado["quando"])
+    if quando.tzinfo is None:  # o SQLite dos testes devolve sem fuso; a auditoria grava em UTC
+        quando = quando.replace(tzinfo=timezone.utc)
+    return agora() - quando < timedelta(hours=horas)
+
+
+def aviso_base(enviado: dict) -> str:
+    return (f"O preço base {_brl(enviado['preco'])} foi enviado ao Consinco em {enviado['em']} por {enviado['por']}"
+            f"{_registro(enviado.get('seq_log_preco'))} e ainda não virou preço de venda. {COMO_APLICAR}")
+
+
 def aviso_envio(enviado: dict) -> str:
-    registro = f" (registro de preço {enviado['seq_log_preco']})" if enviado.get("seq_log_preco") else ""
-    return (f"Já foi enviado {_brl(enviado['preco'])} ao Consinco em {enviado['em']} por {enviado['por']}{registro}, "
-            "mas o preço de venda ainda não mudou. Confira no Consinco antes de gravar de novo.")
+    return (f"Já foi enviado o preço base {_brl(enviado['preco'])} ao Consinco em {enviado['em']} por {enviado['por']}"
+            f"{_registro(enviado.get('seq_log_preco'))}, e o preço de venda ainda não é ele. Confira no Consinco "
+            "(Preço › Atacado/Varejo › Geração de Preço e Validação de Preço) antes de gravar de novo.")
 
 
 def preco_da_embalagem(linhas: list[dict], embalagem: float) -> tuple[float | None, str]:
@@ -98,87 +159,138 @@ def preco_da_embalagem(linhas: list[dict], embalagem: float) -> tuple[float | No
     return None, (linhas[0].get("DescCompleta") or "") if linhas else ""
 
 
-async def criar_lote(s: AsyncSession, *, fonte: str, usuario: str) -> m.Lote:
-    lote = m.Lote(tipo="precos", fonte=fonte, criado_por=usuario)
+# --- sincronização por lista de códigos ---
+
+async def criar_lote(s: AsyncSession, *, fonte: str, chaves: list[str], usuario: str) -> m.Lote:
+    lote = m.Lote(tipo="precos", fonte=fonte, criado_por=usuario, total=len(chaves))
     s.add(lote)
+    await s.flush()
+    for chave in chaves:
+        s.add(m.Proposta(lote_id=lote.id, chave_fonte=chave))
     await s.commit()
     return lote
 
 
-async def _comparar_item(codigo: dict, fonte: FontePrecos, consinco: SessaoConsinco, cfg: dict) -> dict | None:
-    id_produto = codigo["idProduto"]
-    chave = str(codigo["codigoAcesso"])
+def _variantes_ean(codigo: str) -> list[str]:
+    """O Consinco guarda o EAN-13 sem o zero que o VF põe na frente."""
+    return list(dict.fromkeys([codigo] + ([codigo[1:]] if len(codigo) == 14 and codigo.startswith("0") else [])))
+
+
+async def _achar_produto(codigo: str, fonte: FontePrecos, consinco: SessaoConsinco) -> tuple[str, dict | None, str]:
+    """(código do produto na origem, código do produto no Consinco ou None, nota para o operador).
+    Primeiro o código como código de transição no Consinco; senão, como código auxiliar na origem."""
+    existente = await consinco.produto_por_transicao(codigo)
+    if existente:
+        return codigo, existente, ""
+    chave = await fonte.chave_do_produto(codigo)
+    if chave:
+        # O código é o id do produto na origem, talvez com zeros na frente ("00000000029554", como sai no relatório).
+        nota = "" if chave == codigo else f"O código {codigo} é o produto {chave} do {fonte.rotulo}."
+        existente = await consinco.produto_por_transicao(chave) if chave != codigo else None
+        if existente:
+            return chave, existente, nota
+        return chave, None, f"{nota} O produto {chave} não está no Consinco: importe o produto antes.".strip()
+    donos = await fonte.chaves_por_codigo(codigo)
+    if len(donos) > 1:
+        return codigo, None, (f"O código {codigo} é código auxiliar de mais de um produto do {fonte.rotulo} "
+                              f"({', '.join(donos)}). Compare de novo com o código do produto que você quer.")
+    if not donos:
+        return codigo, None, (f"Não achei no Consinco um produto com o código de transição {codigo}, nem no "
+                              f"{fonte.rotulo} um código auxiliar {codigo}. Confira o código ou importe o produto antes.")
+    dono = donos[0]
+    nota = f"Achado pelo código auxiliar {codigo}: é o produto {dono} do {fonte.rotulo}."
+    existente = await consinco.produto_por_transicao(dono)
+    if not existente:
+        # Produto cadastrado no Consinco sem o código de transição: procura pelo mesmo código de barras.
+        for variante in _variantes_ean(codigo):
+            achados = await consinco.codigos_de_acesso(variante, "E")
+            if achados:
+                return dono, achados[0], f"{nota} No Consinco, achado pelo código de barras {variante}."
+        return dono, None, f"{nota} Mas ele não está no Consinco: importe o produto antes."
+    return dono, existente, nota
+
+
+async def _examinar(codigo: str, fonte: FontePrecos, consinco: SessaoConsinco, cfg: dict) -> dict:
     try:
+        chave, produto, nota = await _achar_produto(codigo, fonte, consinco)
+        if produto is None:
+            return {"situacao": m.NAO_ENCONTRADO, "mensagem": nota, "comparacao": {"chave_na_fonte": chave}}
+        id_produto = produto.get("idProduto")
         preco_consinco, descricao = preco_da_embalagem(
-            await consinco.precos(id_produto, cfg["empresa"], cfg["segmento"]), cfg["embalagem"]
-        )
-        eans = await consinco.codigos_do_produto(id_produto, "E")
-        achado = await fonte.preco(chave, eans)
+            await consinco.precos(id_produto, cfg["empresa"], cfg["segmento"]), cfg["embalagem"])
+        preco_fonte = await fonte.preco(chave)
     except (SessaoExpirada, FalhaGeral):
         raise  # vale para todos os itens: para a comparação inteira
     except ErroConector as e:
-        return {"chave": chave, "situacao": m.PENDENTE, "resumo": f"Produto {id_produto}", "mensagem": e.mensagem,
-                "comparacao": {"id_produto": id_produto, "preco_consinco": None, "preco_fonte": None}}
+        return {"situacao": m.PENDENTE, "mensagem": e.mensagem + " Clique em Comparar de novo os que faltam.",
+                "comparacao": None}
 
-    comparacao = {"id_produto": id_produto, "descricao": descricao, "preco_consinco": preco_consinco,
-                  "preco_fonte": achado.preco if achado else None, "achado_por": achado.achado_por if achado else None,
-                  "chave_na_fonte": achado.chave if achado else None}
-    resumo = descricao or f"Produto {id_produto}"
-    if achado is None:
-        return {"chave": chave, "situacao": m.NAO_ENCONTRADO, "resumo": resumo, "comparacao": comparacao,
-                "mensagem": f"Não achei este produto no {fonte.rotulo} nem pelo código de transição nem pelo EAN."}
-    if preco_consinco is not None and abs(preco_consinco - achado.preco) <= cfg["tolerancia"]:
-        return None  # preço igual: não entra no grid
-    enviado = cfg.get("enviados", {}).get(id_produto)
+    comparacao = {"id_produto": id_produto, "chave_na_fonte": chave, "descricao": descricao,
+                  "preco_consinco": preco_consinco, "preco_fonte": preco_fonte}
+    resumo = {"resumo": (descricao or f"Produto {id_produto}")[:300], "comparacao": comparacao}
+    if preco_fonte is None:
+        return {**resumo, "situacao": m.NAO_ENCONTRADO,
+                "mensagem": f"{nota} O produto {chave} não tem preço no {fonte.rotulo} (loja do parâmetro precos_loja_vf).".strip()}
+    if preco_consinco is not None and abs(preco_consinco - preco_fonte) <= cfg["tolerancia"]:
+        return {**resumo, "situacao": m.SEM_DIVERGENCIA, "mensagem": nota}
+    enviado = cfg["enviados"].get(id_produto)
     if enviado:
         comparacao["enviado"] = enviado
-    return {"chave": chave, "situacao": m.PENDENTE, "resumo": resumo, "comparacao": comparacao,
-            "mensagem": aviso_envio(enviado) if enviado else ""}
+        if aguardando(enviado, cfg["aguardar_horas"]) and abs(enviado["preco"] - preco_fonte) <= cfg["tolerancia"]:
+            # O preço da origem já foi enviado e está esperando virar preço de venda: não há o que gravar.
+            return {**resumo, "situacao": m.GRAVADO, "mensagem": f"{nota} {aviso_base(enviado)}".strip()}
+    return {**resumo, "situacao": m.PENDENTE, "mensagem": f"{nota} {aviso_envio(enviado) if enviado else ''}".strip()}
 
 
 async def comparar(lote_id: int, fonte: FontePrecos, consinco: SessaoConsinco,
                    fabrica: async_sessionmaker[AsyncSession]) -> None:
-    """Roda em segundo plano: percorre os produtos do Consinco que têm código de transição."""
+    """Roda em segundo plano. Compara os códigos da lista que ainda não foram comparados; pode ser chamada de novo
+    para continuar de onde parou."""
     async with fabrica() as s:
         lote = await s.get(m.Lote, lote_id)
+        lote.situacao, lote.mensagem = "preparando", ""
+        await s.commit()
         try:
-            params = await carregar(s)
-            cfg = {
-                "empresa": _numero(params, "precos_empresa_consinco"),
-                "segmento": _numero(params, "precos_segmento_consinco"),
-                "embalagem": _numero(params, "precos_embalagem_consinco", float),
-                "tolerancia": _numero(params, "precos_tolerancia", float),
-                "enviados": await envios_anteriores(s),
-            }
-            codigos, vistos = [], set()
-            async for c in consinco.todos_codigos_transicao():
-                if c.get("idProduto") not in vistos:
-                    vistos.add(c.get("idProduto"))
-                    codigos.append(c)
-            lote.total = len(codigos)
+            cfg = {**configuracao(await carregar(s)), "enviados": await envios_anteriores(s)}
+            todas = (await s.scalars(select(m.Proposta).where(m.Proposta.lote_id == lote_id)
+                                     .order_by(m.Proposta.id))).all()
+            pendentes = [p for p in todas if p.situacao == m.PENDENTE and not p.comparacao]
+            vistos = {p.comparacao.get("id_produto"): p.chave_fonte for p in todas
+                      if p.comparacao and p.comparacao.get("id_produto") and p.situacao != m.REPETIDO}
+            lote.processados = lote.total - len(pendentes)
             await s.commit()
 
-            iguais = 0
-            for i in range(0, len(codigos), PARALELO):
-                grupo = codigos[i:i + PARALELO]
-                for r in await asyncio.gather(*(_comparar_item(c, fonte, consinco, cfg) for c in grupo)):
-                    if r is None:
-                        iguais += 1
+            for i in range(0, len(pendentes), PARALELO):
+                grupo = pendentes[i:i + PARALELO]
+                for proposta, r in zip(grupo, await asyncio.gather(*(_examinar(p.chave_fonte, fonte, consinco, cfg)
+                                                                     for p in grupo))):
+                    id_produto = (r.get("comparacao") or {}).get("id_produto")
+                    if id_produto and id_produto in vistos:
+                        proposta.situacao, proposta.comparacao = m.REPETIDO, r["comparacao"]
+                        proposta.resumo = r.get("resumo", "")
+                        proposta.mensagem = (f"O código {proposta.chave_fonte} é do mesmo produto que o código "
+                                             f"{vistos[id_produto]}, que já está nesta lista.")
                         continue
-                    s.add(m.Proposta(lote_id=lote_id, chave_fonte=r["chave"], situacao=r["situacao"],
-                                     resumo=r["resumo"][:300], comparacao=r["comparacao"], mensagem=r["mensagem"]))
+                    if id_produto:
+                        vistos[id_produto] = proposta.chave_fonte
+                    for campo, valor in r.items():
+                        setattr(proposta, campo, valor)
                 lote.processados += len(grupo)
                 await s.commit()
+            contagem = {}
+            for p in todas:
+                contagem[p.situacao] = contagem.get(p.situacao, 0) + 1
             lote.situacao = "pronto"
-            lote.mensagem = f"{iguais} produto(s) com preço igual."
+            lote.mensagem = (f"{contagem.get(m.PENDENTE, 0)} com preço diferente, "
+                             f"{contagem.get(m.SEM_DIVERGENCIA, 0)} com preço igual.")
         except FalhaGeral as e:
-            lote.situacao, lote.mensagem = "erro", e.mensagem + " Depois clique em Comparar agora de novo."
+            lote.situacao, lote.mensagem = "erro", e.mensagem + " Depois clique em Comparar de novo os que faltam."
         except ErroConector as e:
             lote.situacao, lote.mensagem = "erro", e.mensagem
         except Exception:
             log.exception("falha ao comparar preços no lote %s", lote_id)
             lote.situacao = "erro"
-            lote.mensagem = "A comparação parou por um erro inesperado. Comece uma nova; se repetir, avise o suporte."
+            lote.mensagem = "A comparação parou por um erro inesperado. Clique em Comparar de novo os que faltam; se repetir, avise o suporte."
         await s.commit()
 
 
@@ -189,24 +301,28 @@ async def gravar_preco(s: AsyncSession, proposta: m.Proposta, novo_preco: float,
         raise ErroConector("O preço precisa ser maior que zero.")
 
     params = await carregar(s)
-    empresa = _numero(params, "precos_empresa_consinco")
-    segmento = _numero(params, "precos_segmento_consinco")
-    embalagem = _numero(params, "precos_embalagem_consinco", float)
+    cfg = configuracao(params)
+    escritor = escritor_de(params)
     id_produto = proposta.comparacao["id_produto"]
-
-    escritor = ESCRITORES.get(params.get("precos_gravacao", ""))
-    if escritor is None:
-        raise ErroConector("O modo de gravação de preço configurado não existe. Corrija precos_gravacao em Configurações.")
+    referencia = referencia_preco(proposta.comparacao.get("chave_na_fonte") or proposta.chave_fonte)
 
     async with _travas.setdefault(id_produto, asyncio.Lock()):  # dois envios do mesmo item não gravam duas vezes
         await s.refresh(proposta)
         if proposta.situacao not in (m.PENDENTE, m.FALHA, m.VERIFICAR):
             raise ErroConector(f"Este item está como “{m.ROTULOS[proposta.situacao]}” e não pode ser gravado agora.")
 
-        atual, _ = preco_da_embalagem(await consinco.precos(id_produto, empresa, segmento), embalagem)
+        atual, _ = preco_da_embalagem(await consinco.precos(id_produto, cfg["empresa"], cfg["segmento"]),
+                                      cfg["embalagem"])
         if atual is not None and abs(atual - novo_preco) < 0.005:
             proposta.situacao = m.GRAVADO if proposta.situacao == m.VERIFICAR else m.SEM_DIVERGENCIA
             proposta.mensagem = f"O Consinco já está com {_brl(atual)}. Nada foi gravado agora."
+            await s.commit()
+            return
+
+        enviado = (await envios_anteriores(s, referencia)).get(id_produto)
+        if aguardando(enviado, cfg["aguardar_horas"]) and abs(enviado["preco"] - novo_preco) < 0.005:
+            proposta.situacao = m.GRAVADO
+            proposta.mensagem = aviso_base(enviado) + " Nada foi gravado agora."
             await s.commit()
             return
 
@@ -214,9 +330,8 @@ async def gravar_preco(s: AsyncSession, proposta: m.Proposta, novo_preco: float,
         proposta.atualizado_por = consinco.usuario
         try:
             resultado = await escritor.gravar(
-                consinco, id_produto=id_produto, empresa=empresa, segmento=segmento, embalagem=embalagem,
-                preco=novo_preco, motivo=params.get("precos_motivo") or "C5FACIL",
-                referencia=f"preco:{proposta.chave_fonte}",
+                consinco, id_produto=id_produto, empresa=cfg["empresa"], segmento=cfg["segmento"],
+                embalagem=cfg["embalagem"], preco=novo_preco, motivo=cfg["motivo"], referencia=referencia,
             )
         except SessaoExpirada as e:
             proposta.mensagem = e.mensagem
@@ -240,16 +355,38 @@ async def gravar_preco(s: AsyncSession, proposta: m.Proposta, novo_preco: float,
 
         # Conferência: só leitura. Se o Consinco ainda mostra outro preço, avisa em vez de reenviar.
         try:
-            depois, _ = preco_da_embalagem(await consinco.precos(id_produto, empresa, segmento), embalagem)
+            depois, _ = preco_da_embalagem(await consinco.precos(id_produto, cfg["empresa"], cfg["segmento"]),
+                                           cfg["embalagem"])
         except SessaoExpirada:
             raise
         except ErroConector:
             return
         if depois is None or abs(depois - novo_preco) >= 0.005:
-            seq = (resultado or {}).get("seq_log_preco")
-            registro = f" (registro de preço {seq})" if seq else ""
             mostra = _brl(depois) if depois is not None else "nenhum preço"
-            proposta.mensagem = (f"O Consinco aceitou {_brl(novo_preco)}{registro}, mas o preço de venda ainda mostra "
-                                 f"{mostra}: ele registra a alteração e aplica depois. Confira no Consinco antes de "
-                                 "gravar de novo.")
+            proposta.mensagem = (f"Preço base {_brl(novo_preco)} gravado{_registro((resultado or {}).get('seq_log_preco'))}. "
+                                 f"O preço de venda ainda mostra {mostra}. {COMO_APLICAR}")
             await s.commit()
+
+
+# --- preço do produto recém-importado ---
+
+async def gravar_preco_novo(s: AsyncSession, consinco: SessaoConsinco, *, id_produto: int, chave: str,
+                            preco: float) -> dict:
+    """Grava o preço aprovado na proposta de importação, depois que o produto existe no Consinco.
+    Consulta antes (preço de venda e envios recentes): não manda de novo o que já está lá ou esperando.
+    Devolve {"mensagem", "seq_log_preco"}; levanta ErroConector (e ResultadoIncerto) como as outras escritas."""
+    params = await carregar(s)
+    cfg = configuracao(params)
+    escritor = escritor_de(params)
+    referencia = referencia_preco(chave)
+    atual, _ = preco_da_embalagem(await consinco.precos(id_produto, cfg["empresa"], cfg["segmento"]), cfg["embalagem"])
+    if atual is not None and abs(atual - preco) < 0.005:
+        return {"mensagem": f"O preço de venda no Consinco já é {_brl(preco)}."}
+    enviado = (await envios_anteriores(s, referencia)).get(id_produto)
+    if aguardando(enviado, cfg["aguardar_horas"]) and abs(enviado["preco"] - preco) < 0.005:
+        return {"mensagem": aviso_base(enviado), "seq_log_preco": enviado.get("seq_log_preco")}
+    resultado = await escritor.gravar(consinco, id_produto=id_produto, empresa=cfg["empresa"],
+                                      segmento=cfg["segmento"], embalagem=cfg["embalagem"], preco=preco,
+                                      motivo=cfg["motivo"], referencia=referencia)
+    seq = (resultado or {}).get("seq_log_preco")
+    return {"mensagem": f"Preço base {_brl(preco)} gravado{_registro(seq)}. {COMO_APLICAR}", "seq_log_preco": seq}

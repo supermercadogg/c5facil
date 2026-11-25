@@ -28,7 +28,10 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   Na importação, o operador pode digitar o id ou um código auxiliar do VF (EAN, LITERAL). Se o código não é um id,
   o C5Facil procura em `GET /v1/produto/codigos-auxiliares?q=id==...` (o EAN-13 também com o zero na frente, como o
   VF guarda) e a proposta passa a usar o id achado. Código de mais de um produto não é escolhido sozinho; produto
-  que já está na lista fica "Repetido na lista".
+  que já está na lista fica "Repetido na lista". O id com zeros na frente, como sai no relatório do VF
+  ("00000000029554"), também vira o id que o VF devolve ("29554"), na importação e na sincronização de preços. O código
+  de transição é sempre o id sem zeros. A consulta pelo `I` também tenta o id com zeros até 14 dígitos, como proteção
+  (o produto 23 foi gravado assim em 24/11/2026 e corrigido pela tela).
 - Para vender no PDV o produto precisa de pelo menos um código com `IndUtilVenda="S"`. Todo código auxiliar do VF da
   unidade (fator 1, EAN ou LITERAL numérico) vai como `E` com `S`. Sem nenhum, o id do VF vai também como código
   interno com `S`, do tipo do parâmetro `codigo_interno_tipo` (B = Interno). O `I` vai sempre com `N`.
@@ -36,8 +39,11 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - Origem da mercadoria (Tabela A do CST) é sempre `origem_padrao` = 0 (a loja não trabalha com importados; o `tabelaA`
   do VF não é usado). Vai num PATCH da divisão da família logo depois do POST do produto (o POST não aceita).
   Só para família nova.
-- Família do VF só agrupa produtos parecidos e não é a família do Consinco: por padrão é uma família por produto
-  (`familia_agrupar_pela_origem` = N).
+- A família do VF é ignorada por completo (nem é lida): ela só agrupa produtos parecidos e não é a família do Consinco.
+  Família nova = uma por produto, com o nome igual à descrição completa, cortada em 35 caracteres (limite do
+  Consinco, conferido nos dois métodos; o campo acompanha a descrição na tela).
+- Complemento do produto (`complemento` no POST do SMProdutos e do CadastrosEstruturais): até 15 caracteres, em
+  maiúsculas. O VF não tem esse campo, então a proposta vem vazia e o operador preenche se quiser; vazio não vai.
 - Família nova vai com `IndicadorVasilhame = N` (parâmetro `familia_vasilhame`): sem o campo, a API grava `I`.
   O IPI conforme NCM (`atualizNcmIpi`) não cabe no POST: vai `N` (parâmetro `familia_ipi_conforme_ncm`) num
   `PATCH /api/v1/Familia` logo depois, junto com a origem (`AJUSTES_FAMILIA` em `app/importacao/servico.py`).
@@ -71,6 +77,15 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   Marca sempre vai (é obrigatória): `marca_padrao` = 1, SEM MARCA.
 - Fornecedor: o Consinco só cria pessoa + fornecedor juntos e recusa se a pessoa já existir. Nesse caso a tela
   avisa e o operador decide (tela do Consinco ou excluir a pessoa lá); o C5Facil nunca exclui.
+- Preço: o `POST PrecificacaoAPI/api/v1/Preco/inclusao-preco-simples` grava o preço base, que só vira preço praticado
+  (o de venda, lido em `GET SMProdutosAPI/api/v4/produtos/precos-produtos`) pela rotina diária do Consinco ou pela tela
+  (Preço › Atacado/Varejo › Geração de Preço e depois Validação de Preço). Preço zerado ou diferente no GET logo depois
+  do envio é preço base ainda não gerado e validado. Durante `precos_aguardar_horas` o mesmo preço não é reenviado.
+  - Na importação, o preço de venda do VF vem num campo da proposta (obrigatório) e vai logo depois do produto
+    (`completar_preco` em `app/importacao/servico.py`); se falhar, o botão "Completar o cadastro" tenta de novo.
+    Com `precos_gravacao` = indisponivel, não vai.
+  - A sincronização de preços recebe uma lista de códigos (id do VF ou código auxiliar), como a importação. A auditoria
+    de cada preço usa a referência `preco:{id do VF}` nos dois lugares.
 - Novas fontes (CSV, XLS, SysPDV, outro Consinco) implementam o protocolo em `app/fontes/base.py`
   e reaproveitam o mesmo pipeline de propostas.
 

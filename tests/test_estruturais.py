@@ -8,14 +8,14 @@ from sqlalchemy import select, text
 from app import db
 from app import models as m
 from app.importacao import servico
-from tests.conftest import CAD, PARAMS_FAMILIA, configurar
+from tests.conftest import PARAMS_FAMILIA, configurar
 from tests.test_importacao import campos_basicos, preparar, produto_vf
 
 ESTRUTURAIS = {**PARAMS_FAMILIA, "cadastro_produto_api": "estruturais"}
 
 
 def rotas(fake_consinco):
-    return [f"{r.method} {str(r.url).split('?')[0].removeprefix(CAD + '/api/v1/')}" for r in fake_consinco.escritas]
+    return [f"{r.method} {r.url.path.split('/api/v1/')[-1]}" for r in fake_consinco.escritas]
 
 
 def corpo(fake_consinco, rota):
@@ -34,13 +34,14 @@ async def test_familia_nova_vai_em_um_post_por_parte_com_tudo_no_primeiro_envio(
     proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
 
     campos = campos_basicos(cest="1234567", cst_pis_entrada="50", cst_pis_saida="01", cst_cofins_entrada="50",
-                            cst_cofins_saida="01", embalagem_compra_sigla="CX", embalagem_compra_qtd="12")
+                            cst_cofins_saida="01", embalagem_compra_sigla="CX", embalagem_compra_qtd="12",
+                            complemento="garrafa")
     await servico.aprovar_e_gravar(s, proposta, campos, sessao_consinco, "varejofacil")
 
     assert rotas(fake_consinco) == [
         "POST Familia", "POST Familia/embalagem", "POST Familia/embalagem", "POST Familia/divisao",
         "POST Familia/vinculo-fornecedor", "POST Familia/lista-venda", "POST Produto",
-        "POST Produto/produto-codigo", "POST Produto/produto-codigo"]
+        "POST Produto/produto-codigo", "POST Produto/produto-codigo", "POST Preco/inclusao-preco-simples"]
     familia = corpo(fake_consinco, "Familia")
     assert "idFamilia" not in familia  # o Consinco tira da sequência
     assert {k: familia[k] for k in ("nomeFamilia", "atualizNcmIpi", "indVasilhame", "checaPeso", "idMarca", "codCest",
@@ -60,7 +61,7 @@ async def test_familia_nova_vai_em_um_post_por_parte_com_tudo_no_primeiro_envio(
                                                                  "principal": "S"}
     assert corpo(fake_consinco, "Produto") == {
         "idFamilia": id_familia, "descricaoCompleta": "ARROZ TIPO 1 5KG", "descricaoReduzida": "ARROZ T1 5KG",
-        "processoFabricacao": "S", "idProdutoImportacaoERP": 1}
+        "processoFabricacao": "S", "complemento": "GARRAFA", "idProdutoImportacaoERP": 1}
     codigos = [json.loads(r.content) for r in fake_consinco.escritas if r.url.path.endswith("produto-codigo")]
     assert [(c["tipoCodigo"], c["indUtilVenda"], c["idProduto"]) for c in codigos] == [
         ("I", "N", fake_consinco.proximo_produto), ("E", "S", fake_consinco.proximo_produto)]
@@ -68,7 +69,9 @@ async def test_familia_nova_vai_em_um_post_por_parte_com_tudo_no_primeiro_envio(
     assert proposta.situacao == m.GRAVADO and proposta.id_consinco == fake_consinco.proximo_produto
     assert f"família {id_familia}" in proposta.mensagem and "CadastrosEstruturaisAPI" in proposta.mensagem
     assert not servico.ajustes_pendentes(proposta)
-    assert {r.metodo_cadastro for r in await auditoria(s)} == {"estruturais"}
+    registros = await auditoria(s)
+    assert {r.metodo_cadastro for r in registros if r.referencia == "varejofacil:1"} == {"estruturais"}
+    assert registros[-1].referencia == "preco:1" and registros[-1].metodo_cadastro is None  # o preço não é cadastro
 
 
 async def test_smprodutos_continua_sendo_o_padrao_e_fica_na_auditoria(
@@ -80,7 +83,7 @@ async def test_smprodutos_continua_sendo_o_padrao_e_fica_na_auditoria(
     assert proposta.aprovada["metodo"] == "smprodutos"
     registros = await auditoria(s)
     assert registros[0].rota.endswith("/api/v4/produtos/produto")
-    assert {r.metodo_cadastro for r in registros} == {"smprodutos"}  # o POST e os ajustes da família
+    assert {r.metodo_cadastro for r in registros if r.referencia == "varejofacil:1"} == {"smprodutos"}  # o POST e os ajustes da família
 
 
 async def test_familia_existente_so_cria_produto_e_codigos(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
@@ -89,7 +92,8 @@ async def test_familia_existente_so_cria_produto_e_codigos(s, fabrica, vf, fake_
     proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
     await servico.aprovar_e_gravar(s, proposta, campos_basicos(familia_modo="existente", seq_familia="55", eans=""),
                                    sessao_consinco, "varejofacil")
-    assert rotas(fake_consinco) == ["POST Produto", "POST Produto/produto-codigo", "POST Produto/produto-codigo"]
+    assert rotas(fake_consinco) == ["POST Produto", "POST Produto/produto-codigo", "POST Produto/produto-codigo",
+                                    "POST Preco/inclusao-preco-simples"]
     assert corpo(fake_consinco, "Produto")["idFamilia"] == 55
     assert [(c["tipoCodigo"], c["codigoAcesso"]) for c in fake_consinco.codigos] == [("I", "1"), ("B", "1")]
     assert proposta.situacao == m.GRAVADO
@@ -114,7 +118,8 @@ async def test_falha_antes_do_produto_continua_de_onde_parou(s, fabrica, vf, fak
     assert proposta.situacao == m.GRAVADO
     assert rotas(fake_consinco)[3:] == [
         "POST Familia/divisao", "POST Familia/vinculo-fornecedor", "POST Familia/lista-venda", "POST Produto",
-        "POST Produto/produto-codigo", "POST Produto/produto-codigo"]  # família e embalagem não vão de novo
+        "POST Produto/produto-codigo", "POST Produto/produto-codigo",
+        "POST Preco/inclusao-preco-simples"]  # família e embalagem não vão de novo
     assert corpo(fake_consinco, "Produto")["idFamilia"] == id_familia
 
 

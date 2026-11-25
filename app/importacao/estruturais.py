@@ -17,7 +17,6 @@ from collections.abc import Awaitable, Callable
 from app.conectores.consinco import ROTAS_CADASTRO, SessaoConsinco
 from app.conectores.erros import ErroConector, ResultadoIncerto, SessaoExpirada
 
-NOME_FAMILIA_MAX = 35  # caracteres (nomeFamilia no POST /api/v1/Familia)
 PROCESSOS_FABRICACAO = {"S", "B", "F", "V", "I", "C", "M"}
 EXPANDIR_FAMILIA = "familiaEmbalagem,familiaDivisao,familiaCategoria,familiaFornecedor,listaVenda"
 
@@ -45,10 +44,7 @@ def validar(campos: dict, params: dict, payload: dict) -> dict[str, str]:
     """O que só este método exige, além do que montar_payload já confere."""
     erros = {}
     if "dadosFamilia" in payload:
-        nome = payload["dadosFamilia"]["familia"]
-        if len(nome) > NOME_FAMILIA_MAX:
-            erros["familia_nome"] = (f"O nome da família tem {len(nome)} caracteres. "
-                                     f"Encurte para no máximo {NOME_FAMILIA_MAX}.")
+        # O limite do nome da família (35) e do complemento (15) valem nos dois métodos: ficam em montar_payload.
         faltando = []
         if str(params.get("familia_checa_peso") or "").strip().upper() not in ("S", "N", "E"):
             faltando.append("familia_checa_peso (S, N ou E)")
@@ -134,6 +130,8 @@ def montar_passos(chave: str, payload: dict, campos: dict, params: dict, id_forn
         "descricaoReduzida": payload["descricaoReduzida"],
         "processoFabricacao": str(params.get("produto_processo_fabricacao") or "").strip().upper(),
     }
+    if payload.get("complemento"):
+        produto["complemento"] = payload["complemento"]
     if erp is not None:
         produto["idProdutoImportacaoERP"] = erp
     passos.append(_passo("produto", f"Produto {payload['descricaoCompleta']}", produto))

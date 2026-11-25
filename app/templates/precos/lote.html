@@ -6,34 +6,41 @@
 <p><a href="/precos">‹ Sincronização de preços</a></p>
 <h1>Comparação {{ lote.id }}</h1>
 {% if lote.situacao == 'preparando' %}
-  <div class="aviso">Comparando: {{ lote.processados }} de {{ lote.total or '?' }} produtos. A página atualiza sozinha.</div>
+  <div class="aviso">Comparando: {{ lote.processados }} de {{ lote.total or '?' }} códigos. A página atualiza sozinha.</div>
 {% elif lote.mensagem %}
   <div class="aviso {{ 'erro' if lote.situacao == 'erro' }}">{{ lote.mensagem }}</div>
+{% endif %}
+{% if sem_comparacao and lote.situacao != 'preparando' %}
+  <form method="post" action="/precos/lotes/{{ lote.id }}/continuar"><button type="submit" class="secundario">Comparar de novo os que faltam ({{ sem_comparacao }})</button></form>
 {% endif %}
 
 <form method="post" action="/precos/lotes/{{ lote.id }}/gravar">
   <p class="dica">Marque os itens que devem ficar com o preço da coluna “Gravar”. Você pode mudar o valor antes de gravar.
     Cada item marcado é conferido de novo no Consinco antes de gravar.</p>
+  <p class="dica">O C5Facil grava o <strong>preço base</strong>. Ele vira preço de venda no dia seguinte, pela rotina
+    diária do Consinco, ou na hora, pela tela do Consinco: Preço › Atacado/Varejo › Geração de Preço e depois
+    Validação de Preço. Até lá, a coluna “Consinco” continua mostrando o preço de venda antigo.</p>
   <table>
-    <thead><tr><th></th><th>Produto{{ info('preco:produto') }}</th><th>Código VF{{ info('preco:codigo_vf') }}</th><th>Consinco{{ info('preco:consinco') }}</th><th>Varejo Fácil{{ info('preco:vf') }}</th><th>Gravar{{ info('preco:gravar') }}</th><th>Situação</th></tr></thead>
+    <thead><tr><th></th><th>Código digitado</th><th>Produto{{ info('preco:produto') }}</th><th>Código VF{{ info('preco:codigo_vf') }}</th><th>Consinco{{ info('preco:consinco') }}</th><th>Varejo Fácil{{ info('preco:vf') }}</th><th>Gravar{{ info('preco:gravar') }}</th><th>Situação</th></tr></thead>
     <tbody>
     {% for p in propostas %}
       {% set c = p.comparacao or {} %}
       {% set editavel = p.situacao in ('pendente', 'falha', 'verificar') and c.preco_fonte is number %}
       <tr class="situacao-{{ p.situacao }}">
         <td>{% if editavel %}<input type="checkbox" name="marcado" value="{{ p.id }}" aria-label="Gravar {{ p.resumo }}">{% endif %}</td>
-        <td>{{ p.resumo }} <small>({{ c.id_produto }})</small></td>
-        <td>{{ c.chave_na_fonte or p.chave_fonte }}{% if c.achado_por == 'ean' %} <small>achado pelo EAN</small>{% endif %}</td>
+        <td>{{ p.chave_fonte }}</td>
+        <td>{{ p.resumo or '—' }}{% if c.id_produto %} <small>({{ c.id_produto }})</small>{% endif %}</td>
+        <td>{{ c.chave_na_fonte or '—' }}</td>
         <td>{{ c.preco_consinco | reais }}</td>
         <td>{{ c.preco_fonte | reais }}</td>
         <td>{% if editavel %}<input class="preco" name="preco_{{ p.id }}" value="{{ '%.2f' | format(c.preco_fonte) | replace('.', ',') }}" inputmode="decimal">{% endif %}</td>
         <td><span class="selo {{ p.situacao }}">{{ ROTULOS[p.situacao] }}</span> <small>{{ p.mensagem }}</small></td>
       </tr>
     {% else %}
-      {% if lote.situacao == 'pronto' %}<tr><td colspan="7">Nenhuma diferença encontrada.</td></tr>{% endif %}
+      {% if lote.situacao == 'pronto' %}<tr><td colspan="8">Nenhum código nesta lista.</td></tr>{% endif %}
     {% endfor %}
     </tbody>
   </table>
-  {% if propostas %}<div class="acoes"><button type="submit">Gravar os marcados</button></div>{% endif %}
+  {% if propostas | selectattr('situacao', 'in', ['pendente', 'falha', 'verificar']) | list %}<div class="acoes"><button type="submit">Gravar os marcados</button></div>{% endif %}
 </form>
 {% endblock %}

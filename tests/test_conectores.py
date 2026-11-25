@@ -151,8 +151,7 @@ async def test_preco_do_vf_no_formato_do_postman(vf, fake_vf):
     fake_vf.precos = [{"id": 75504, "lojaId": 1, "produtoId": 7681, "precoVenda1": 2.59, "precoOferta1": 0.00,
                        "precoVenda2": 0.00, "custoProduto": 1.58, "origem": "REAJUSTE_INDIVIDUAL"},
                       {"id": 75505, "lojaId": 2, "produtoId": 7681, "precoVenda1": 2.99}]
-    preco = await FonteVarejoFacil(vf, loja_preco=1).preco("7681", [])
-    assert preco.preco == 2.59 and preco.achado_por == "transicao"
+    assert await FonteVarejoFacil(vf, loja_preco=1).preco("7681") == 2.59
     assert dict(fake_vf.requisicoes[-1].url.params)["q"] == "produtoId==7681;lojaId==1"
 
 async def test_vf_espera_e_repete_quando_recebe_429(vf, fake_vf):

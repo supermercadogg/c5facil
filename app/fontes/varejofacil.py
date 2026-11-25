@@ -1,7 +1,7 @@
 import re
 
 from app.conectores.varejofacil import VarejoFacil
-from app.fontes.base import ItemFonte, PrecoFonte
+from app.fontes.base import ItemFonte
 
 def _digitos(texto) -> str:
     return re.sub(r"\D", "", str(texto or ""))
@@ -48,7 +48,7 @@ class FonteVarejoFacil:
     def __init__(self, vf: VarejoFacil, loja_preco: int = 1):
         self.vf = vf
         self.loja_preco = loja_preco
-        # Fornecedor, família e marca se repetem entre os produtos de uma lista: lê cada um uma vez só
+        # Fornecedor, marca e impostos se repetem entre os produtos de uma lista: lê cada um uma vez só
         # (a fonte é criada a cada lista, então nada fica velho).
         self._lidos: dict[tuple, dict] = {}
 
@@ -62,6 +62,9 @@ class FonteVarejoFacil:
         p = await self.vf.produto(chave)
         if not p:
             return None
+        # O VF acha o produto também pelo id com zeros na frente ("00000000029554", como sai no relatório), mas a
+        # chave entre os sistemas é o id sem zeros, como o VF devolve.
+        chave = str(p.get("id") or chave)
 
         eans, outros = [], []
         for c in await self.vf.codigos_auxiliares(chave):
@@ -79,7 +82,7 @@ class FonteVarejoFacil:
                 outros.append(f"{codigo} (tem letras)")
 
         item = ItemFonte(
-            chave=str(p.get("id") or chave),
+            chave=chave,
             descricao=(p.get("descricao") or "").strip(),
             descricao_reduzida=(p.get("descricaoReduzida") or "").strip(),
             eans=list(dict.fromkeys(eans)),
@@ -93,7 +96,6 @@ class FonteVarejoFacil:
             # A origem da mercadoria não vem do tabelaA: a loja não trabalha com importados, então vale sempre o
             # origem_padrao (0). Exceção se ajusta à mão na tela do Consinco.
             marca_fonte=str(p.get("marcaId") or ""),
-            familia_fonte=str(p.get("familiaId") or ""),
             detalhes={
                 k: p.get(k)
                 for k in ("codigoInterno", "tabelaA", "secaoId", "grupoId", "subgrupoId", "pesoBruto", "pesoLiquido", "foraDeLinha",
@@ -127,11 +129,16 @@ class FonteVarejoFacil:
                     "tabelas": {chave.removeprefix("impostoFederal"): valor for chave, valor in imposto.items()
                                 if chave.startswith("impostoFederal") and isinstance(valor, dict)},
                 }
-        if p.get("familiaId"):
-            familia = await self._uma_vez("familia", p["familiaId"], self.vf.familia)
-            item.familia_nome = (familia.get("descricao") or "").strip()
-            item.familia_irmaos = [str(i) for i in familia.get("produtosIds") or [] if str(i) != item.chave]
+        # A família do VF não é usada: ela só agrupa produtos parecidos e não é a família do Consinco.
+        item.preco = await self.preco(item.chave)
         return item
+
+    async def chave_do_produto(self, codigo: str) -> str | None:
+        """O id do produto no VF, se o código é o id (também com zeros na frente). None se não é."""
+        if not str(codigo).strip().isdigit():
+            return None
+        p = await self.vf.produto(codigo.strip())
+        return str(p["id"]) if p and p.get("id") is not None else None
 
     async def chaves_por_codigo(self, codigo: str) -> list[str]:
         codigo = codigo.strip()
@@ -144,16 +151,6 @@ class FonteVarejoFacil:
                       if c.get("produtoId") is not None]
         return list(dict.fromkeys(donos))
 
-    async def preco(self, chave: str, eans: list[str]) -> PrecoFonte | None:
+    async def preco(self, chave: str) -> float | None:
         p = await self.vf.preco(chave, self.loja_preco) if str(chave).isdigit() else None
-        if p and p.get("precoVenda1") is not None:
-            return PrecoFonte(chave=str(chave), preco=float(p["precoVenda1"]), achado_por="transicao")
-        # O VF guarda o EAN-13 com zero à esquerda; procura das duas formas.
-        variantes = [v for ean in eans for v in ([ean, "0" + ean] if len(ean) == 13 else [ean])]
-        for ean in variantes:
-            produto_id = await self.vf.produto_id_por_ean(ean)
-            if produto_id:
-                p = await self.vf.preco(produto_id, self.loja_preco)
-                if p and p.get("precoVenda1") is not None:
-                    return PrecoFonte(chave=str(produto_id), preco=float(p["precoVenda1"]), achado_por="ean")
-        return None
+        return float(p["precoVenda1"]) if p and p.get("precoVenda1") is not None else None

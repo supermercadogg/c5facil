@@ -36,10 +36,11 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
   funciona. A origem é sempre `0` (parâmetro `origem_padrao`):
   a loja não trabalha com importados, então o `tabelaA` do VF não é usado; exceção se ajusta à mão na tela do Consinco.
   Ela é gravada logo depois do produto, só em família nova. Se falhar, o item fica gravado com aviso e botão
-  "Completar a família", que consulta a família antes de reenviar.
+  "Completar o cadastro", que consulta a família antes de reenviar.
 
 - **Família no VF** (03/11/2026): `GET /v1/produto/familias/{id}` traz `descricao` e `produtosIds`. A família não é
   obrigatória no VF e só agrupa produtos parecidos (ex.: família 78 SAZON LEV 37,5G, com os produtos 298520 e 298537).
+  Desde 24/11/2026 o C5Facil nem lê a família do VF (veja Decisões da equipe).
 - **Leitura de preço** (03/11/2026): `GET /SMProdutosAPI/api/v4/produtos/precos-produtos?modelo.idProduto=N&modelo.nroEmpresa=1&modelo.numeroSegmento=1`
   devolve uma lista pura, uma linha por embalagem (`Embalagem`, `PrecoVenda`, `DescCompleta`), como o C5Facil lê.
   Produto sem preço vem com `PrecoVenda: 0.0`. Também existe `precos-embalagens`, com o preço por código de acesso.
@@ -58,7 +59,7 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
   - `POST /api/v1/Familia/lista-venda` com `{"idFamilia": 81, "idLista": 1, "status": "A"}` devolveu
     `{"idFamilia", "idLista", "status", "usuarioAlteracao"}`.
   - O C5Facil vincula a lista 1 com status `A` (parâmetros `familia_lista_venda` e `familia_lista_venda_status`) logo
-    depois do produto, como mais um passo de "Completar a família". Antes de reenviar, ele confere com o `Expand`.
+    depois do produto, como mais um passo de "Completar o cadastro". Antes de reenviar, ele confere com o `Expand`.
   - Repetir o POST com a lista já ligada devolve 400 "Existe família com lista venda relacionada." (não duplica).
     Não há rota para trocar o status: se a família já tiver a lista 1 com outro status, o C5Facil não reenvia e
     avisa para trocar o Mix na tela de família do Consinco.
@@ -207,51 +208,43 @@ O método usado fica na coluna `metodo_cadastro` da auditoria. A ordem e as regr
 3. Opcional: o valor atual das sequências, com o DBA
    (`select sequence_name, last_number, cache_size from user_sequences where sequence_name like 'S_SEQ%'`).
 
-## Gravação de preço no Consinco — funcionou no produto 14, não no 11
+## Gravação de preço no Consinco — resolvido (24/11/2026): o POST grava o preço base
 
 A rota é `POST /PrecificacaoAPI/api/v1/Preco/inclusao-preco-simples` (especificação em
-[apis/api_consinco_precificacaoapi.json](apis/api_consinco_precificacaoapi.json)). No teste de 03/11/2026
-([testes-postman/consinco_post_PrecificacaoAPI_inclusao-preco-simples.txt](testes-postman/consinco_post_PrecificacaoAPI_inclusao-preco-simples.txt))
-o corpo abaixo voltou `201 [{"seqLogPreco": 1, "expandables": []}]`:
+[apis/api_consinco_precificacaoapi.json](apis/api_consinco_precificacaoapi.json)). Corpo usado:
 
 ```json
-[{"nroLinha": 1, "nroEmpresa": 1, "nroSegmento": 1, "seqProduto": 11, "qtdEmbalagem": 1,
-  "preco": 5.49, "motivoAltManual": "SINCRONIZACAO C5FACIL"}]
+[{"nroLinha": 1, "nroEmpresa": 1, "nroSegmento": 1, "seqProduto": 14, "qtdEmbalagem": 1,
+  "preco": 7.00, "motivoAltManual": "SINCRONIZACAO C5FACIL"}]
 ```
 
-Mas logo depois o preço de venda continuava 0,00, tanto em `precos-produtos` quanto em `precos-embalagens`.
+O Consinco tem dois preços:
 
-Em 23/11/2026, o mesmo corpo com `"seqProduto": 14` e `"preco": 7.00` voltou 201 e o preço de R$ 7,00 apareceu na
-tela do Consinco
-([testes-postman/consinco_post_PrecificacaoAPI_inclusao-preco-simples_produto14.txt](testes-postman/consinco_post_PrecificacaoAPI_inclusao-preco-simples_produto14.txt)).
-Então a rota aplica o preço, ao menos em alguns produtos. Falta saber por que o 11 não mudou. Diferenças entre os dois:
+- **preço base**: é o que o POST da PrecificacaoAPI grava. Só vale a partir do dia seguinte;
+- **preço praticado**: é o de venda, que vale na hora e é o que o `GET precos-produtos` mostra.
 
-- o produto 11 (família 61) foi criado pelo Postman em 01/11, antes de o C5Facil gravar a lista de venda da família;
-- o produto 14 (família 81) foi criado pelo C5Facil em 12/11, e a família 81 foi aberta e classificada pela tela do
-  Consinco em 23/11, antes do teste. A tela pode ter completado algum dado que faltava.
+Uma rotina do servidor, uma vez por dia, transforma o preço base em preço praticado. Para fazer na hora, pela tela do
+Consinco: **Preço › Atacado/Varejo › Geração de Preço** e depois **Preço › Atacado/Varejo › Validação de Preço**.
 
-Para separar os casos, teste num produto que ninguém abriu na tela: o 18 (família 113, criado pelo
-CadastrosEstruturais em 20/11). Confira também se o `GET precos-produtos` mostra o preço novo, porque é por ele que o
-C5Facil confere a gravação.
+Por isso, logo depois do POST o `GET precos-produtos` ainda mostra o preço antigo (ou 0,00 em produto novo): o preço
+base não foi gerado e validado ainda. Foi o que aconteceu no produto 11 (teste de 03/11/2026,
+[testes-postman/consinco_post_PrecificacaoAPI_inclusao-preco-simples.txt](testes-postman/consinco_post_PrecificacaoAPI_inclusao-preco-simples.txt)).
+No produto 14 (23/11/2026,
+[testes-postman/consinco_post_PrecificacaoAPI_inclusao-preco-simples_produto14.txt](testes-postman/consinco_post_PrecificacaoAPI_inclusao-preco-simples_produto14.txt))
+o preço de R$ 7,00 apareceu na tela depois da geração e validação.
 
-O C5Facil já está preparado para isso:
+Como o C5Facil trata isso (`precos_gravacao = precificacao`):
 
-- depois de gravar, ele relê e avisa "o preço de venda ainda mostra …";
-- numa nova comparação, ele avisa que o preço já foi enviado (data, usuário, registro) e ainda não mudou.
+- a tela de comparação explica que o C5Facil grava o preço base e como ele vira preço de venda;
+- depois de gravar, se o preço de venda ainda é outro, avisa "Preço base R$ X gravado… O preço de venda ainda mostra…";
+- durante `precos_aguardar_horas` (48) depois do envio, o mesmo preço não é mandado de novo: na comparação o item
+  aparece como "Gravado", com o aviso de que espera a geração e validação, e uma gravação do mesmo valor não sai;
+- passado esse tempo, ou se o preço do VF mudou, o item volta para revisão com o aviso do envio anterior (data,
+  usuário, registro), e o operador decide.
 
-Assim o operador não manda de novo sem saber. Até o teste do produto 18, deixe `precos_gravacao = indisponivel`.
-
-Para descobrir:
-
-1. ~~Consulte o produto 11 de novo depois de algum tempo.~~ Em 19/11/2026, 16 dias depois, o preço continuava 0,00:
-   o registro não é aplicado sozinho. O `DataUltimaAtualizacao` do produto 11 é 12/11/2026 16:36:48, igual ao do
-   produto 1 (que tem preço, posto por outro caminho): alguma rotina passou pelos produtos e não aplicou o registro.
-2. Procure o registro 1 (`seqLogPreco`) na tela do Consinco: log ou importação de preços, alteração manual de preço,
-   aprovação ou liberação de preço. Ele está esperando aprovação ou processamento?
-3. Teste `inclusao-preco-completa` com o mesmo corpo e outro preço. Ela pode fazer o processo inteiro (registrar e aplicar).
-4. Teste com `dtaProgAlteracao` preenchida com a data e hora atuais.
-5. Pergunte à TOTVS qual rotina aplica os registros de `inclusao-preco-simples`.
-6. Ainda em aberto: basta `seqProduto`, ou é preciso `codAcesso` ou `cnpj`? Qual o tamanho máximo de `motivoAltManual`?
+Ainda em aberto: a rotina diária nunca aplicou o registro do produto 11 (em 19/11, 16 dias depois, continuava 0,00).
+Talvez o produto, criado pelo Postman antes da lista de venda da família, não entre na geração. Se acontecer com produto
+criado pelo C5Facil, procure o registro (`seqLogPreco`) na Geração de Preço.
 
 ## Fornecedor que já existe como pessoa
 
@@ -263,11 +256,34 @@ a tela de revisão avisa e o operador escolhe:
 
 O C5Facil nunca exclui nada. Se aparecer uma rota para isso, ela entra em `app/importacao/fornecedor.py`.
 
+## Produto 23 com o código de transição errado (24/11/2026) — corrigido
+
+O produto 23 (CHA CAVALINHA ESTAR BEM 15G, VF 245722) foi importado digitando `00000000245722`, como sai no relatório
+do VF. O VF acha o produto assim, e o C5Facil gravou o código de transição com os zeros: `I = 00000000245722`, quando
+deveria ser `245722`. Foi o único (auditoria 28). O C5Facil já foi corrigido: o código digitado vira o id que o VF
+devolve, e a consulta pelo `I` também tenta o id com zeros, para não duplicar este produto.
+
+Corrigido pela tela do Consinco em 24/11/2026: o código de transição do produto 23 agora é `245722`. A consulta
+pelo `I` com zeros ficou como proteção. O preço base que foi para ele (registro 52) está na auditoria como
+`preco:00000000245722`; uma nova comparação do 245722 não reconhece esse envio, então confira na Geração de Preço
+antes de gravar de novo.
+
 ## Decisões da equipe
 
-- **Família**: no VF ela só agrupa produtos parecidos e não é a família do Consinco. Por isso o padrão é uma família
-  por produto (`familia_agrupar_pela_origem = N`), com o nome do produto. A família do VF aparece na proposta só
-  como informação. Com `S`, o C5Facil volta a sugerir a família de um produto irmão que já está no Consinco.
+- **Família** (24/11/2026): as informações de família do VF são ignoradas por completo. No VF ela só agrupa produtos
+  parecidos e não é a família do Consinco. A família nova leva o nome igual à descrição completa do produto (o campo
+  acompanha a descrição na tela). Para usar uma família que já existe, o operador digita o número ou procura pelo nome.
+  O parâmetro `familia_agrupar_pela_origem` saiu; se ainda estiver no banco, não aparece em Configurações.
+- **Preço na importação** (24/11/2026): a proposta traz o preço de venda do VF (`precoVenda1` da loja
+  `precos_loja_vf`) num campo editável, obrigatório. Ele vai pelo `inclusao-preco-simples` logo depois do produto
+  (nos dois métodos de cadastro), como preço base. Se falhar, o produto fica gravado com aviso e o botão
+  "Completar o cadastro" tenta de novo, depois de consultar o preço de venda e os envios recentes. Com
+  `precos_gravacao = indisponivel`, a importação não leva preço.
+- **Sincronização de preços por lista** (24/11/2026): o operador cola os códigos (código do produto no VF ou código
+  auxiliar, como na importação), em vez de comparar tudo o que foi migrado. Cada código é procurado no Consinco pelo
+  código de transição; se não for, pelo código auxiliar no VF (e, para produto do Consinco sem código de transição,
+  pelo mesmo código de barras). A lista mostra todos os códigos: preço igual, diferente, sem preço no VF, não achado ou
+  repetido.
 - **Categoria (árvore mercadológica)**: fica fora da importação de propósito. A árvore atual é a padrão do Consinco; a
   equipe vai montar à mão até 3 níveis parecidos com seção › grupo › subgrupo do VF. Depois disso dá para criar uma
   equivalência de subgrupo do VF → categoria do Consinco.

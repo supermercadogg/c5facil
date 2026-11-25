@@ -16,10 +16,10 @@ rotas = APIRouter(prefix="/importacao")
 BUSCA_FAMILIA_MIN = 3  # letras mínimas para procurar família pelo nome
 BUSCA_FAMILIA_MAX = 30  # famílias mostradas de uma vez
 
-CAMPOS = ["descricao_completa", "descricao_reduzida", "eans", "familia_modo", "seq_familia", "familia_nome",
+CAMPOS = ["descricao_completa", "descricao_reduzida", "complemento", "eans", "familia_modo", "seq_familia", "familia_nome",
           "pesavel", "permite_decimal", "ncm", "cest", "origem", "id_marca", "embalagem_sigla", "embalagem_compra_sigla",
           "embalagem_compra_qtd", "fornecedor_cnpj", "cst_pis_entrada", "cst_pis_saida", "cst_cofins_entrada",
-          "cst_cofins_saida"]
+          "cst_cofins_saida", "preco"]
 
 
 async def _proposta(s: AsyncSession, proposta_id: int) -> m.Proposta:
@@ -103,11 +103,12 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
                       campos_forn=None, erros_forn=None):
     consinco = consinco_de(request, cred)
     params = await carregar(s)
-    sugestao = situacao_forn = aviso_ncm = None
+    situacao_forn = aviso_ncm = None
     if proposta.situacao in servico.PODE_GRAVAR and campos is None:
-        # O Consinco é a verdade: confere antes de mostrar a proposta.
-        if not await servico.conferir_no_consinco(s, proposta, consinco, cred.usuario):
-            campos, sugestao = await servico.montar_campos(s, proposta, fonte(request, proposta.lote.fonte, params), consinco)
+        # O Consinco é a verdade: confere antes de mostrar a proposta (pelo id da origem, não pelo código digitado).
+        await servico.corrigir_chave(s, proposta)
+        if proposta.situacao in servico.PODE_GRAVAR and not await servico.conferir_no_consinco(s, proposta, consinco, cred.usuario):
+            campos = await servico.montar_campos(s, proposta, fonte(request, proposta.lote.fonte, params), consinco)
     if campos and proposta.situacao in servico.PODE_GRAVAR:
         situacao_forn, campos_forn = await _situacao_fornecedor(
             s, proposta, consinco, campos.get("fornecedor_cnpj", ""), params, campos_forn)
@@ -117,9 +118,11 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
     proxima = await s.scalar(select(m.Proposta.id).where(
         m.Proposta.lote_id == proposta.lote_id, m.Proposta.id > proposta.id).order_by(m.Proposta.id))
     return tela(request, "importacao/proposta.html", status_code=status_code, proposta=proposta, campos=campos or {},
-                erros=erros or {}, sugestao=sugestao, aviso_ncm=aviso_ncm, params=params, anterior=anterior, proxima=proxima,
+                erros=erros or {}, aviso_ncm=aviso_ncm, params=params, anterior=anterior, proxima=proxima,
                 fornecedor=situacao_forn, campos_forn=campos_forn or {}, erros_forn=erros_forn or {},
                 origens=servico.ORIGENS, pendentes_familia=servico.ajustes_pendentes(proposta),
+                gravacao_preco=servico.precos.gravacao_ligada(params),
+                referencia_preco=servico.precos.referencia_preco(proposta.chave_fonte),
                 metodo_cadastro=("estruturais" if servico.estruturais.iniciado(proposta.aprovada)
                                  else str(params.get("cadastro_produto_api") or "").strip().lower()),
                 travada=servico.gravacao_travada(proposta, request.app.state.timeout * 2))
@@ -198,7 +201,7 @@ async def cadastrar_fornecedor(request: Request, proposta_id: int, cred: Credenc
 async def completar_familia(request: Request, proposta_id: int, cred: Credencial = Depends(operador),
                             s: AsyncSession = Depends(db.sessao)):
     proposta = await _proposta(s, proposta_id)
-    await servico.completar_familia(s, proposta, consinco_de(request, cred), proposta.lote.fonte)
+    await servico.completar(s, proposta, consinco_de(request, cred), proposta.lote.fonte)
     avisar(request, f"{proposta.chave_fonte}: {proposta.mensagem}", "erro" if servico.ajustes_pendentes(proposta) else "ok")
     return RedirectResponse(f"/importacao/propostas/{proposta.id}", status_code=303)
 

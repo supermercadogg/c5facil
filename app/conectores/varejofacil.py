@@ -139,13 +139,6 @@ class VarejoFacil:
         achados = itens(await self._get("/v1/produto/codigos-auxiliares", {"q": f"id=={codigo}"}))
         return [c for c in achados if str(c.get("id") or "").strip() == codigo]
 
-    async def produto_id_por_ean(self, ean: str) -> int | None:
-        achados = await self.codigos_auxiliares_por_codigo(ean)
-        return achados[0].get("produtoId") if achados else None
-
-    async def familia(self, familia_id: int) -> dict | None:
-        return await self._get(f"/v1/produto/familias/{familia_id}")
-
     async def fornecedor(self, fornecedor_id: int) -> dict | None:
         return await self._get(f"/v1/pessoa/fornecedores/{fornecedor_id}")
 
