@@ -80,7 +80,8 @@ class FakeVF:
 class FakeConsinco:
     def __init__(self):
         self.codigos: list[dict] = []  # {idProduto, idFamilia, codigoAcesso, tipoCodigo}
-        self.familias: dict[int, dict] = {}
+        # A família 55 já existe (os testes de "família existente" usam ela).
+        self.familias: dict[int, dict] = {55: {"idFamilia": 55, "nomeFamilia": "OLEO DE SOJA"}}
         self.precos: dict[int, list[dict]] = {}
         self.fornecedores: list[dict] = []  # formato do GET /api/v1/Fornecedor
         self.pessoas: list[dict] = []  # formato do GET /api/v1/Pessoa

@@ -25,6 +25,7 @@ PODE_GRAVAR = (m.PENDENTE, m.FALHA, m.VERIFICAR)
 DESCRICAO_REDUZIDA_MAX = 24  # caracteres; o que cabe no cupom e na etiqueta
 NOME_FAMILIA_MAX = 35  # caracteres (nome da família no Consinco)
 COMPLEMENTO_MAX = 15  # caracteres (complemento do produto no Consinco)
+DESCRICAO_COMPLETA_MAX = 50  # caracteres (descricaoCompleta no POST /api/v1/Produto)
 
 # Campos da família nova que o POST do produto não aceita: vão logo depois, num PATCH cada.
 # Chave em `aprovada`: (rótulo para o operador, onde fica no Consinco, campo).
@@ -244,6 +245,13 @@ async def aviso_ncm(consinco: SessaoConsinco, ncm: str, params: dict) -> str | N
             "o cadastro dele no Consinco antes de aprovar uma família nova.")
 
 
+def descricao_completa(nome_familia: str, complemento: str = "") -> str:
+    """A descrição completa do produto, como o Consinco monta: nome da família + complemento. O Consinco ignora a que
+    vem no POST e monta a dele, mas o CadastrosEstruturais exige o campo; vai a mesma, para a auditoria bater."""
+    partes = [str(p or "").strip() for p in (nome_familia, complemento)]
+    return " ".join(p for p in partes if p).upper()[:DESCRICAO_COMPLETA_MAX]
+
+
 def formatar_preco(valor) -> str:
     """7.5 -> "7,50" (como o operador digita); vazio se não há preço."""
     return f"{valor:.2f}".replace(".", ",") if isinstance(valor, (int, float)) else ""
@@ -266,13 +274,13 @@ async def montar_campos(s: AsyncSession, proposta: m.Proposta, fonte: FonteProdu
     unidade = await equivalente(s, "unidade", fonte.nome, item.unidade)
     marca = await equivalente(s, "marca", fonte.nome, item.marca_fonte)
     campos = {
-        "descricao_completa": item.descricao,
         "descricao_reduzida": (item.descricao_reduzida or item.descricao)[:DESCRICAO_REDUZIDA_MAX].strip(),
         "complemento": "",  # o VF não tem complemento do produto
         "eans": "\n".join(item.eans),
         "familia_modo": "nova",
         "seq_familia": "",
-        # A família do VF não é usada: a família nova leva o nome do produto (a descrição completa, cortada no limite).
+        # A família do VF não é usada: a família nova leva a descrição do produto no VF, cortada no limite. Com o
+        # complemento, ela forma a descrição completa do produto no Consinco.
         "familia_nome": item.descricao[:NOME_FAMILIA_MAX].strip(),
         "preco": formatar_preco(item.preco),
         "pesavel": "S" if item.pesavel else "N",
@@ -337,8 +345,6 @@ def montar_payload(chave: str, campos: dict, params: dict) -> dict:
     erros: dict[str, str] = {}
     texto = lambda k: (campos.get(k) or "").strip()  # noqa: E731
 
-    if not texto("descricao_completa"):
-        erros["descricao_completa"] = "Informe a descrição completa."
     if not texto("descricao_reduzida"):
         erros["descricao_reduzida"] = "Informe a descrição reduzida."
     elif len(texto("descricao_reduzida")) > DESCRICAO_REDUZIDA_MAX:
@@ -364,7 +370,8 @@ def montar_payload(chave: str, campos: dict, params: dict) -> dict:
         codigos.append({"TipoCodigo": tipo_interno, "CodigoAcesso": str(chave), "QtdEmbalagem": 1, "IndUtilVenda": "S"})
 
     payload = {
-        "descricaoCompleta": texto("descricao_completa").upper(),
+        # Família nova: nome + complemento. Família existente: o nome dela vem do Consinco (nome_da_familia_existente).
+        "descricaoCompleta": descricao_completa(texto("familia_nome"), texto("complemento")),
         "descricaoReduzida": texto("descricao_reduzida").upper(),
         "codigos": codigos,
     }
@@ -376,6 +383,7 @@ def montar_payload(chave: str, campos: dict, params: dict) -> dict:
             erros["seq_familia"] = "Informe o número da família do Consinco."
         else:
             payload["seqFamilia"] = int(texto("seq_familia"))
+            payload["descricaoCompleta"] = descricao_completa("", texto("complemento"))
     else:
         faltando = [rotulo for chave_p, rotulo in (
             ("divisao_padrao", "divisão"), ("comprador_padrao", "comprador"),
@@ -489,6 +497,13 @@ async def aprovar_e_gravar(
 
     if await conferir_no_consinco(s, proposta, consinco, consinco.usuario):
         return
+    if "seqFamilia" in payload:
+        familia = await consinco.familia(payload["seqFamilia"])
+        if not familia:
+            raise ErroValidacao({"seq_familia": (
+                f"A família {payload['seqFamilia']} não existe no Consinco. Confira o número ou procure pelo nome. "
+                "Nada foi gravado.")})
+        payload["descricaoCompleta"] = descricao_completa(familia.get("nomeFamilia") or "", campos.get("complemento"))
     fornecedor = None
     if "dadosFamilia" in payload and impede_ncm(params) and not estruturais.iniciado(proposta.aprovada):
         # Cadastro pelo CadastrosEstruturais já começado: a família já está no Consinco; o NCM não vai de novo.

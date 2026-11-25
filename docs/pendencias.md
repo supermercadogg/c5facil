@@ -274,6 +274,11 @@ antes de gravar de novo.
   parecidos e não é a família do Consinco. A família nova leva o nome igual à descrição completa do produto (o campo
   acompanha a descrição na tela). Para usar uma família que já existe, o operador digita o número ou procura pelo nome.
   O parâmetro `familia_agrupar_pela_origem` saiu; se ainda estiver no banco, não aparece em Configurações.
+- **Descrição completa** (25/11/2026): o Consinco monta a descrição completa do produto com o nome da família + o
+  complemento e ignora a que vem no POST. O campo saiu da tela: a família nova vem com a descrição do VF (até 35
+  caracteres) e a tela mostra como a descrição vai ficar. O C5Facil continua mandando `descricaoCompleta` montada do
+  mesmo jeito, porque o POST do CadastrosEstruturais exige o campo (até 50 caracteres); na família existente, lê o nome
+  dela no Consinco ao aprovar (e recusa se o número não existe). Ainda não conferido se o Consinco junta com espaço.
 - **Preço na importação** (24/11/2026): a proposta traz o preço de venda do VF (`precoVenda1` da loja
   `precos_loja_vf`) num campo editável, obrigatório. Ele vai pelo `inclusao-preco-simples` logo depois do produto
   (nos dois métodos de cadastro), como preço base. Se falhar, o produto fica gravado com aviso e o botão

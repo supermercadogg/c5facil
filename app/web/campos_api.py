@@ -60,7 +60,18 @@ CAMPOS: dict[str, dict] = {
                "transição; os que existem lá são separados.",
     },
     # ---- Produto ----
-    "descricao_completa": {"vf": [(VF_PRODUTO, "descricao")], "consinco": _c("descricaoCompleta")},
+    "descricao_completa": {
+        "vf": [(VF_PRODUTO, "descricao")],
+        "consinco": _c("dadosFamilia.familia"),
+        "obs": "Vira o nome da família nova (até 35 caracteres).",
+    },
+    "descricao_consinco": {
+        "vf": [],
+        "consinco": _c("descricaoCompleta"),
+        "obs": "O Consinco monta a descrição completa com o nome da família + o complemento e ignora a que vem no POST. "
+               "O C5Facil manda a mesma (o CadastrosEstruturais exige o campo); na família existente, lê o nome dela "
+               "no Consinco ao aprovar.",
+    },
     "descricao_reduzida": {
         "vf": [(VF_PRODUTO, "descricaoReduzida")],
         "consinco": _c("descricaoReduzida"),
@@ -69,7 +80,8 @@ CAMPOS: dict[str, dict] = {
     "complemento": {
         "vf": [],
         "consinco": _c("complemento"),
-        "obs": "O VF não tem complemento do produto: vem vazio. Até 15 caracteres; vazio não vai.",
+        "obs": "O VF não tem complemento do produto: vem vazio. Até 15 caracteres; vazio não vai. Vai também no fim "
+               "da descrição completa (nome da família + complemento).",
     },
     "eans": {
         "vf": [(VF_CODIGOS, "id (fator = 1)")],
@@ -179,8 +191,8 @@ CAMPOS: dict[str, dict] = {
     "familia_nome": {
         "vf": [(VF_PRODUTO, "descricao")],
         "consinco": _c("dadosFamilia.familia"),
-        "obs": "Igual à descrição completa, cortada em 35 caracteres (acompanha o que for digitado nela). "
-               "A família do VF não é usada.",
+        "obs": "A descrição do produto no VF, cortada em 35 caracteres. Com o complemento, vira a descrição completa "
+               "do produto no Consinco. A família do VF não é usada.",
     },
     "preco_vf": {"vf": [(VF_PRECO, "precoVenda1 (loja = precos_loja_vf)")], "consinco": []},
     "preco": {
@@ -350,7 +362,8 @@ CAMPOS: dict[str, dict] = {
 # Para onde vai cada campo no cadastro pelo CadastrosEstruturaisAPI (aparece junto com o SMProdutos).
 _ESTRUTURAIS = {
     "codigos_vf": [(E_PRODUTO_ERP, "idProdutoImportacaoERP")],
-    "descricao_completa": [(E_PRODUTO, "descricaoCompleta")],
+    "descricao_completa": [(E_FAMILIA, "nomeFamilia (até 35)")],
+    "descricao_consinco": [(E_PRODUTO, "descricaoCompleta")],
     "descricao_reduzida": [(E_PRODUTO, "descricaoReduzida")],
     "complemento": [(E_PRODUTO, "complemento")],
     "eans": [(E_CODIGO, "codigoAcesso"), (E_CODIGO, "tipoCodigo = E"), (E_CODIGO, "indUtilVenda = S")],

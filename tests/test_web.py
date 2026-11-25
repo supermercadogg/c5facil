@@ -56,7 +56,7 @@ def test_fluxo_completo_de_importacao(cliente, fake_vf, fake_consinco):
     assert "já é fornecedor no Consinco" in r.text
     assert fake_consinco.escritas == []  # abrir a proposta não grava nada
 
-    form = {"descricao_completa": "ARROZ T1 5KG", "descricao_reduzida": "ARROZ 5KG", "eans": "7896006716112",
+    form = {"descricao_reduzida": "ARROZ 5KG", "eans": "7896006716112",
             "familia_modo": "nova", "familia_nome": "ARROZ", "pesavel": "N", "permite_decimal": "N",
             "embalagem_sigla": "UN", "id_marca": "1", "origem": "0", "fornecedor_cnpj": "67074924000103", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)
@@ -73,8 +73,8 @@ def test_formulario_com_erro_mostra_o_que_corrigir(cliente, fake_vf, fake_consin
     entrar(cliente)
     cliente.post("/importacao/varejo-facil", data={"codigos": "1"})
     time.sleep(0.2)
-    r = cliente.post("/importacao/propostas/1/aprovar", data={"descricao_completa": "", "familia_modo": "nova"})
-    assert r.status_code == 422 and "Informe a descrição completa" in r.text and "Configurações" in r.text
+    r = cliente.post("/importacao/propostas/1/aprovar", data={"descricao_reduzida": "", "familia_modo": "nova"})
+    assert r.status_code == 422 and "Informe a descrição reduzida" in r.text and "Configurações" in r.text
     assert fake_consinco.escritas == []
 
 
@@ -132,7 +132,7 @@ def test_origem_que_nao_gravou_tem_botao_para_tentar_de_novo(cliente, fake_vf, f
     # O operador ainda pode escolher outra origem na proposta.
 
     fake_consinco.resposta_patch = httpx.Response(400, json={"message": "Origem inválida"})
-    form = {"descricao_completa": "AZEITE 500ML", "descricao_reduzida": "AZEITE", "familia_modo": "nova",
+    form = {"descricao_reduzida": "AZEITE", "familia_modo": "nova",
             "familia_nome": "AZEITE", "embalagem_sigla": "UN", "id_marca": "1", "origem": "1",
             "fornecedor_cnpj": "67074924000103", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)
@@ -201,7 +201,7 @@ def test_cadastro_pelo_cadastros_estruturais_mostra_o_metodo(cliente, fake_vf, f
     preparar_um(cliente, "1")
     assert "pelo CadastrosEstruturaisAPI" in cliente.get("/importacao/propostas/1").text
 
-    form = {"descricao_completa": "ARROZ T1 5KG", "descricao_reduzida": "ARROZ 5KG", "familia_modo": "nova",
+    form = {"descricao_reduzida": "ARROZ 5KG", "familia_modo": "nova",
             "familia_nome": "ARROZ", "pesavel": "N", "permite_decimal": "N", "embalagem_sigla": "UN", "id_marca": "1",
             "origem": "0", "fornecedor_cnpj": "67074924000103", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)
@@ -234,7 +234,7 @@ def test_ncm_corrigido_na_tela_e_conferido_de_novo(cliente, fake_vf, fake_consin
     fake_consinco.ncms = {"07133399": "A"}
     entrar(cliente)
     preparar_um(cliente, "2")
-    form = {"descricao_completa": "FEIJAO 1KG", "descricao_reduzida": "FEIJAO 1KG", "familia_modo": "nova",
+    form = {"descricao_reduzida": "FEIJAO 1KG", "familia_modo": "nova",
             "familia_nome": "", "pesavel": "N", "permite_decimal": "N", "embalagem_sigla": "UN", "id_marca": "1",
             "origem": "0", "fornecedor_cnpj": "", "ncm": "07133399", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)  # recusado por outro motivo (nome vazio)
@@ -249,7 +249,7 @@ def test_ncm_que_nao_existe_impede_aprovar_na_tela(cliente, fake_vf, fake_consin
     entrar(cliente)
     cliente.post("/configuracoes", data=PARAMS_FAMILIA)
     preparar_um(cliente, "2")
-    form = {"descricao_completa": "FEIJAO 1KG", "descricao_reduzida": "FEIJAO 1KG", "familia_modo": "nova",
+    form = {"descricao_reduzida": "FEIJAO 1KG", "familia_modo": "nova",
             "familia_nome": "FEIJAO", "pesavel": "N", "permite_decimal": "N", "embalagem_sigla": "UN", "id_marca": "1",
             "origem": "0", "fornecedor_cnpj": "67074924000103", "ncm": "07133319", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)
@@ -298,6 +298,8 @@ def test_proposta_tem_o_preco_e_o_nome_da_familia_igual_a_descricao(cliente, fak
     assert 'name="preco" value="21,90"' in html and "R$ 21,90" in html
     assert 'name="familia_nome" value="ARROZ T1 5KG" maxlength="35"' in html
     assert 'name="complemento" value="" maxlength="15"' in html
+    assert 'name="descricao_completa"' not in html
+    assert '<strong id="descricao-previa">ARROZ T1 5KG</strong>' in html
 
 
 def test_sincronizacao_de_precos_por_lista_de_codigos(cliente, fake_vf, fake_consinco):

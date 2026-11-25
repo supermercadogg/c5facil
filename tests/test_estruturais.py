@@ -60,7 +60,7 @@ async def test_familia_nova_vai_em_um_post_por_parte_com_tudo_no_primeiro_envio(
     assert corpo(fake_consinco, "Familia/vinculo-fornecedor") == {"idFamilia": id_familia, "idFornecedor": 1301,
                                                                  "principal": "S"}
     assert corpo(fake_consinco, "Produto") == {
-        "idFamilia": id_familia, "descricaoCompleta": "ARROZ TIPO 1 5KG", "descricaoReduzida": "ARROZ T1 5KG",
+        "idFamilia": id_familia, "descricaoCompleta": "ARROZ T1 GARRAFA", "descricaoReduzida": "ARROZ T1 5KG",
         "processoFabricacao": "S", "complemento": "GARRAFA", "idProdutoImportacaoERP": 1}
     codigos = [json.loads(r.content) for r in fake_consinco.escritas if r.url.path.endswith("produto-codigo")]
     assert [(c["tipoCodigo"], c["indUtilVenda"], c["idProduto"]) for c in codigos] == [

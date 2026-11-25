@@ -19,7 +19,7 @@ def produto_vf(fake_vf, id_, descricao, **extra):
 
 
 def campos_basicos(**extra):
-    return {"descricao_completa": "Arroz Tipo 1 5kg", "descricao_reduzida": "ARROZ T1 5KG", "eans": "7896006716112",
+    return {"descricao_reduzida": "ARROZ T1 5KG", "eans": "7896006716112",
             "familia_modo": "nova", "familia_nome": "ARROZ T1", "pesavel": "N", "permite_decimal": "N",
             "ncm": "10063021", "cest": "", "origem": "0", "id_marca": "1", "embalagem_sigla": "UN", "fornecedor_cnpj": "67074924000103",
             "preco": "5,49", **extra}
@@ -37,7 +37,7 @@ async def test_payload_familia_nova_usa_tributacao_999_e_codigo_de_transicao(s):
     divisao = payload["dadosFamilia"]["divisoes"][0]
     assert divisao["numeroTributacao"] == 999 and divisao["numeroDivisao"] == 1 and divisao["idComprador"] == 7
     assert payload["dadosFamilia"]["fornecedores"] == [{"cnpj": "67074924000103", "fornecedorPrincipal": "S"}]
-    assert payload["descricaoCompleta"] == "ARROZ TIPO 1 5KG"
+    assert payload["descricaoCompleta"] == "ARROZ T1"  # nome da família + complemento, como o Consinco monta
     assert "seqFamilia" not in payload
 
 
@@ -88,7 +88,7 @@ async def test_nome_da_familia_tem_no_maximo_35_caracteres(s, fabrica, vf, fake_
     proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
     campos = await servico.montar_campos(s, proposta, FonteVarejoFacil(vf), sessao_consinco)
     assert campos["familia_nome"] == "AZEITE EXTRA VIRGEM GALLO GARRAFA 5"
-    assert campos["descricao_completa"] == "AZEITE EXTRA VIRGEM GALLO GARRAFA 500ML" and campos["complemento"] == ""
+    assert "descricao_completa" not in campos and campos["complemento"] == ""
 
     with pytest.raises(servico.ErroValidacao) as e:
         await servico.aprovar_e_gravar(s, proposta, campos_basicos(familia_nome="AZEITE EXTRA VIRGEM GALLO GARRAFA 500ML"),
@@ -98,6 +98,32 @@ async def test_nome_da_familia_tem_no_maximo_35_caracteres(s, fabrica, vf, fake_
     # Família existente: o nome da família nova não importa.
     servico.montar_payload("1", campos_basicos(familia_modo="existente", seq_familia="55", familia_nome="X" * 40),
                            await carregar(s))
+
+
+def test_descricao_completa_e_o_nome_da_familia_mais_o_complemento():
+    assert servico.descricao_completa("Arroz T1", "pct 5kg") == "ARROZ T1 PCT 5KG"
+    assert servico.descricao_completa("ARROZ T1", "  ") == "ARROZ T1"
+    assert servico.descricao_completa("A" * 35, "B" * 15) == "A" * 35 + " " + "B" * 14  # até 50
+
+
+async def test_familia_existente_le_o_nome_no_consinco_para_a_descricao(
+        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    produto_vf(fake_vf, 1, "OLEO")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(familia_modo="existente", seq_familia="55",
+                                                               complemento="900ml"), sessao_consinco, "varejofacil")
+    enviado = json.loads(fake_consinco.escritas[0].content)
+    assert enviado["descricaoCompleta"] == "OLEO DE SOJA 900ML" and enviado["seqFamilia"] == 55
+
+
+async def test_familia_existente_que_nao_existe_no_consinco(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    produto_vf(fake_vf, 1, "OLEO")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    with pytest.raises(servico.ErroValidacao) as e:
+        await servico.aprovar_e_gravar(s, proposta, campos_basicos(familia_modo="existente", seq_familia="999"),
+                                       sessao_consinco, "varejofacil")
+    assert "A família 999 não existe no Consinco" in e.value.erros["seq_familia"]
+    assert fake_consinco.escritas == []
 
 
 def imposto_vf(id_, tipo, entrada, saida, **extra):
@@ -157,7 +183,7 @@ async def test_ja_cadastrado_mostra_a_familia(s, fabrica, vf, fake_vf, sessao_co
 async def test_payload_igual_ao_post_que_funcionou_no_postman(s):
     """Corpo do POST /api/v4/produtos/produto que o Consinco aceitou (201) no teste de 01/11/2026."""
     await configurar(s, categoria_padrao="1358")
-    campos = {"descricao_completa": "PRESTIGIO MORANGO/CHOCOLATE 33G", "descricao_reduzida": "PRESTIGIO MORANGO/CH",
+    campos = {"descricao_reduzida": "PRESTIGIO MORANGO/CH",
               "eans": "7891000364918", "familia_modo": "nova", "familia_nome": "PRESTIGIO MORANGO/CHOCOLATE 33G",
               "pesavel": "N", "permite_decimal": "N", "ncm": "18063110", "cest": "1700200", "origem": "0", "id_marca": "1",
               "embalagem_sigla": "UN", "embalagem_compra_sigla": "CX", "embalagem_compra_qtd": "30",
@@ -426,14 +452,15 @@ async def test_aprovar_grava_exatamente_a_versao_aprovada(s, fabrica, vf, fake_v
     produto_vf(fake_vf, 1, "ARROZ")
     proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
 
-    campos = campos_basicos(descricao_completa="Arroz editado pelo operador")
+    campos = campos_basicos(familia_nome="Arroz editado pelo operador", complemento="pct")
     await servico.aprovar_e_gravar(s, proposta, campos, sessao_consinco, "varejofacil")
 
     assert proposta.situacao == m.GRAVADO and proposta.id_consinco == 1001
     escrita, origem, ipi, lista, preco = fake_consinco.escritas
     enviado = json.loads(escrita.content)
     assert enviado == proposta.aprovada["payload"]
-    assert enviado["descricaoCompleta"] == "ARROZ EDITADO PELO OPERADOR"
+    assert enviado["descricaoCompleta"] == "ARROZ EDITADO PELO OPERADOR PCT"
+    assert enviado["dadosFamilia"]["familia"] == "ARROZ EDITADO PELO OPERADOR" and enviado["complemento"] == "PCT"
     assert origem.method == "PATCH" and json.loads(origem.content) == [
         {"op": "replace", "path": "/codOrigemTrib", "value": "0"}]
     assert ipi.method == "PATCH" and ipi.url.path.endswith("/api/v1/Familia") and json.loads(ipi.content) == [
@@ -494,7 +521,7 @@ async def test_recusa_vira_falha_e_permite_corrigir(s, fabrica, vf, fake_vf, ses
     assert proposta.situacao == m.FALHA and "NCM inexistente" in proposta.mensagem
 
     campos = await servico.montar_campos(s, proposta, FonteVarejoFacil(vf), sessao_consinco)
-    assert campos["descricao_completa"] == "Arroz Tipo 1 5kg"  # volta com o que o operador tinha aprovado
+    assert campos["descricao_reduzida"] == "ARROZ T1 5KG"  # volta com o que o operador tinha aprovado
 
     fake_consinco.resposta_post = None
     await servico.aprovar_e_gravar(s, proposta, campos_basicos(ncm="10063011"), sessao_consinco, "varejofacil")
@@ -519,7 +546,7 @@ async def test_familia_do_vf_e_ignorada_e_o_nome_e_a_descricao(s, fabrica, vf, f
     campos = await servico.montar_campos(s, proposta, FonteVarejoFacil(vf), sessao_consinco)
 
     assert campos["familia_modo"] == "nova" and campos["seq_familia"] == ""
-    assert campos["familia_nome"] == campos["descricao_completa"] == "SAZON CALDO LEV CARNE 37,5G"
+    assert campos["familia_nome"] == "SAZON CALDO LEV CARNE 37,5G"
     assert "familia_nome" not in proposta.dados_fonte
     assert not any("/familias/" in r.url.path for r in fake_vf.requisicoes)  # nem consulta a família do VF
 

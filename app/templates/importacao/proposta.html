@@ -114,12 +114,14 @@
     {% if proposta.situacao in ('pendente', 'falha', 'verificar') and campos %}
     <h2>Como vai ficar no Consinco</h2>
     <form method="post" action="/importacao/propostas/{{ proposta.id }}/aprovar">
-      {{ campo('descricao_completa', 'Descrição completa') }}
       {{ campo('descricao_reduzida', 'Descrição reduzida',
                'Aparece no cupom e na etiqueta. Até ' ~ DESCRICAO_REDUZIDA_MAX ~ ' caracteres.',
                maximo=DESCRICAO_REDUZIDA_MAX) }}
       {{ campo('complemento', 'Complemento',
                'Opcional. Até ' ~ COMPLEMENTO_MAX ~ ' caracteres.', maximo=COMPLEMENTO_MAX) }}
+      <p class="dica">{{ info('descricao_consinco') }} Descrição completa no Consinco:
+        <strong id="descricao-previa">{% if campos.get('familia_modo') == 'existente' %}nome da família {{ campos.get('seq_familia') }} {{ campos.get('complemento', '')|upper }}{% else %}{{ ((campos.get('familia_nome', '') ~ ' ' ~ campos.get('complemento', ''))|trim|upper)[:50] }}{% endif %}</strong>.
+        O Consinco monta com o nome da família e o complemento.</p>
       <label class="{{ 'com-erro' if erros.get('eans') }}">Códigos de barras (EAN), um por linha{{ info('eans') }}
         <textarea name="eans" rows="3">{{ campos.get('eans', '') }}</textarea>
         {% if erros.get('eans') %}<span class="erro-campo">{{ erros.eans }}</span>{% endif %}
@@ -147,7 +149,7 @@
         <label class="opcao"><input type="radio" name="familia_modo" value="nova" {{ 'checked' if campos.get('familia_modo') != 'existente' }}> Criar família nova{{ info('familia_nova') }}</label>
         {% if erros.get('familia_modo') %}<span class="erro-campo">{{ erros.familia_modo }}</span>{% endif %}
         <div class="grade">
-          {{ campo('familia_nome', 'Nome da família', 'Igual à descrição completa, até ' ~ NOME_FAMILIA_MAX ~ ' caracteres. Mude só se precisar.', maximo=NOME_FAMILIA_MAX) }}
+          {{ campo('familia_nome', 'Nome da família', 'Vem da descrição do Varejo Fácil, até ' ~ NOME_FAMILIA_MAX ~ ' caracteres. Com o complemento, vira a descrição completa do produto.', maximo=NOME_FAMILIA_MAX) }}
           {{ sim_nao('pesavel', 'Vendido por peso') }}
           {{ sim_nao('permite_decimal', 'Aceita quantidade fracionada') }}
           {{ campo('embalagem_sigla', 'Embalagem de venda', 'Ex.: UN, KG') }}
@@ -204,17 +206,28 @@
   </section>
 </div>
 <script>
-  // O nome da família nova acompanha a descrição completa (cortada no limite do Consinco), enquanto o operador não
-  // muda o nome à mão.
+  // Mostra a descrição completa que o Consinco vai montar: nome da família + complemento.
+  var familiaEscolhida = "";
+  function mostrarDescricao() {
+    var previa = document.getElementById("descricao-previa");
+    if (!previa) return;
+    var form = previa.closest("form") || document.querySelector('form[action$="/aprovar"]');
+    var existente = form.querySelector('input[name="familia_modo"][value="existente"]');
+    var complemento = form.elements["complemento"].value.trim();
+    var nome = form.elements["familia_nome"].value.trim();
+    if (existente && existente.checked) {
+      var numero = form.elements["seq_familia"].value.trim();
+      nome = familiaEscolhida || ("nome da família " + numero);
+    }
+    previa.textContent = [nome, complemento].filter(Boolean).join(" ").toUpperCase().slice(0, {{ DESCRICAO_COMPLETA_MAX }});
+  }
   (function () {
-    var descricao = document.querySelector('input[name="descricao_completa"]');
-    var nome = document.querySelector('input[name="familia_nome"]');
-    if (!descricao || !nome) return;
-    var maximo = {{ NOME_FAMILIA_MAX }};
-    function cortada() { return descricao.value.slice(0, maximo).trim(); }
-    var acompanha = nome.value === cortada();
-    nome.addEventListener("input", function () { acompanha = nome.value === cortada(); });
-    descricao.addEventListener("input", function () { if (acompanha) nome.value = cortada(); });
+    var previa = document.getElementById("descricao-previa");
+    if (!previa) return;
+    var form = document.querySelector('form[action$="/aprovar"]');
+    form.addEventListener("input", mostrarDescricao);
+    form.addEventListener("change", mostrarDescricao);
+    form.elements["seq_familia"].addEventListener("input", function () { familiaEscolhida = ""; });
   })();
 
   // Busca de família pelo nome: preenche o número da família e marca "família que já existe".
@@ -246,6 +259,8 @@
       escolhida.className = "dica";
       escolhida.textContent = "Escolhida: família " + botao.dataset.familia + " — " + botao.dataset.nome + ".";
       saida.appendChild(escolhida);
+      familiaEscolhida = botao.dataset.nome;
+      mostrarDescricao();
     });
   })();
 </script>

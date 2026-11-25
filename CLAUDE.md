@@ -40,10 +40,13 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   do VF não é usado). Vai num PATCH da divisão da família logo depois do POST do produto (o POST não aceita).
   Só para família nova.
 - A família do VF é ignorada por completo (nem é lida): ela só agrupa produtos parecidos e não é a família do Consinco.
-  Família nova = uma por produto, com o nome igual à descrição completa, cortada em 35 caracteres (limite do
-  Consinco, conferido nos dois métodos; o campo acompanha a descrição na tela).
+  Família nova = uma por produto, com o nome igual à descrição do produto no VF, cortada em 35 caracteres (limite do
+  Consinco, conferido nos dois métodos).
 - Complemento do produto (`complemento` no POST do SMProdutos e do CadastrosEstruturais): até 15 caracteres, em
   maiúsculas. O VF não tem esse campo, então a proposta vem vazia e o operador preenche se quiser; vazio não vai.
+- Descrição completa: o Consinco monta com nome da família + complemento e ignora a do POST, por isso não há campo na
+  tela. Vai `descricaoCompleta` montada igual (`descricao_completa` em `app/importacao/servico.py`; o
+  CadastrosEstruturais exige, até 50); na família existente, o nome é lido no Consinco ao aprovar.
 - Família nova vai com `IndicadorVasilhame = N` (parâmetro `familia_vasilhame`): sem o campo, a API grava `I`.
   O IPI conforme NCM (`atualizNcmIpi`) não cabe no POST: vai `N` (parâmetro `familia_ipi_conforme_ncm`) num
   `PATCH /api/v1/Familia` logo depois, junto com a origem (`AJUSTES_FAMILIA` em `app/importacao/servico.py`).

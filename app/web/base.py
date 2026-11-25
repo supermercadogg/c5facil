@@ -10,7 +10,7 @@ from app import models as m
 from app.auditoria import AuditorBanco
 from app.conectores.consinco import Credencial, SessaoConsinco
 from app.fontes.varejofacil import FonteVarejoFacil
-from app.importacao.servico import COMPLEMENTO_MAX, DESCRICAO_REDUZIDA_MAX, NOME_FAMILIA_MAX
+from app.importacao.servico import COMPLEMENTO_MAX, DESCRICAO_COMPLETA_MAX, DESCRICAO_REDUZIDA_MAX, NOME_FAMILIA_MAX
 from app.web.campos_api import CAMPOS_TELA
 
 templates = Jinja2Templates(directory=Path(__file__).parent.parent / "templates")
@@ -18,6 +18,7 @@ templates.env.globals["ROTULOS"] = m.ROTULOS
 templates.env.globals["DESCRICAO_REDUZIDA_MAX"] = DESCRICAO_REDUZIDA_MAX
 templates.env.globals["NOME_FAMILIA_MAX"] = NOME_FAMILIA_MAX
 templates.env.globals["COMPLEMENTO_MAX"] = COMPLEMENTO_MAX
+templates.env.globals["DESCRICAO_COMPLETA_MAX"] = DESCRICAO_COMPLETA_MAX
 templates.env.globals["CAMPOS_API"] = CAMPOS_TELA
 templates.env.globals["METODOS_CADASTRO"] = m.METODOS_CADASTRO
 

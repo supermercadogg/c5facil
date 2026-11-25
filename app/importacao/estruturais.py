@@ -56,7 +56,7 @@ def validar(campos: dict, params: dict, payload: dict) -> dict[str, str]:
             erros["familia_modo"] = (f"Para gravar pelo CadastrosEstruturais, corrija em Configurações: "
                                      f"{', '.join(faltando)}. Nada foi gravado.")
     if str(params.get("produto_processo_fabricacao") or "").strip().upper() not in PROCESSOS_FABRICACAO:
-        erros["descricao_completa"] = ("Para gravar pelo CadastrosEstruturais, preencha produto_processo_fabricacao em "
+        erros["familia_modo"] = ("Para gravar pelo CadastrosEstruturais, preencha produto_processo_fabricacao em "
                                        "Configurações (S = Nenhum processo de produção). Nada foi gravado.")
     return erros
 
