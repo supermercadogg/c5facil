@@ -151,14 +151,15 @@ CAMPOS: dict[str, dict] = {
     "origem": {
         "vf": [],
         "consinco": [(C_DIVISAO, "codOrigemTrib")],
-        "obs": "Não vem do VF (o tabelaA não é usado): vale origem_padrao. SMProdutos: vai num PATCH logo depois do produto; "
-               "CadastrosEstruturais: vai no POST da divisão.",
+        "obs": "Não aparece na tela: vale sempre origem_padrao (0 = Nacional; o tabelaA do VF não é usado). SMProdutos: "
+               "vai num PATCH logo depois do produto; CadastrosEstruturais: vai no POST da divisão.",
     },
-    "marca": {"vf": [(VF_PRODUTO, "marcaId"), (VF_MARCA, "descricao")], "consinco": []},
+    "marca": {"vf": [(VF_PRODUTO, "marcaId"), (VF_MARCA, "descricao")], "consinco": [],
+              "obs": "Só para conferência: a família nova vai sempre com marca_padrao (1 = SEM MARCA)."},
     "id_marca": {
-        "vf": [(VF_PRODUTO, "marcaId")],
+        "vf": [],
         "consinco": _c("dadosFamilia.idMarca"),
-        "obs": "Passa pela equivalência “marca”; sem ela, marca_padrao.",
+        "obs": "Não aparece na tela: vale sempre marca_padrao (1 = SEM MARCA). A marca do VF não é usada.",
     },
     "fornecedor": {
         "vf": [(VF_FORNECEDORES, "fornecedorId (nivel = PRINCIPAL primeiro)"), (VF_FORNECEDOR, "nome"),
@@ -351,7 +352,6 @@ CAMPOS: dict[str, dict] = {
         "vf": [(VF_PRODUTO, "unidadeDeVenda"), (VF_PRODUTO, "unidadeDeCompra")],
         "consinco": _c("dadosFamilia.embalagem[].SiglaEmbalagem"),
     },
-    "equiv:marca": {"vf": [(VF_PRODUTO, "marcaId")], "consinco": _c("dadosFamilia.idMarca")},
     "equiv:tipo_fornecedor": {"vf": [(VF_FORNECEDOR, "tipoDeFornecedor")], "consinco": _c("tipo", rota=C_FORNECEDOR)},
     "equiv:tipo_logradouro": {
         "vf": [(VF_FORNECEDOR, "endereco.logradouro (primeira palavra)")],
@@ -410,7 +410,6 @@ _ESTRUTURAIS = {
     "param:fornecedor_cnpj_padrao": [(E_FORNECEDOR, "idFornecedor (do CNPJ)")],
     "param:codigo_interno_tipo": [(E_CODIGO, "tipoCodigo")],
     "equiv:unidade": [(E_EMBALAGEM, "embalagem")],
-    "equiv:marca": [(E_FAMILIA, "idMarca")],
 }
 CAMPOS.update({
     "param:cadastro_produto_api": {"vf": [], "consinco": [(C_PRODUTO, "smprodutos"), (E_FAMILIA, "estruturais"),

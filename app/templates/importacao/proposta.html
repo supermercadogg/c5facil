@@ -21,6 +21,9 @@
     </select>
   </label>
 {% endmacro %}
+{% macro marcar(nome, rotulo) %}
+  <label class="opcao caixa"><input type="checkbox" name="{{ nome }}" value="S" {{ 'checked' if campos.get(nome) == 'S' }}> {{ rotulo }}{{ info(nome) }}</label>
+{% endmacro %}
 {% macro sim_nao(nome, rotulo) %}
   <label>{{ rotulo }}{{ info(nome) }}
     <select name="{{ nome }}">
@@ -113,65 +116,59 @@
 
     {% if proposta.situacao in ('pendente', 'falha', 'verificar') and campos %}
     <h2>Como vai ficar no Consinco</h2>
-    <form method="post" action="/importacao/propostas/{{ proposta.id }}/aprovar">
-      {{ campo('descricao_reduzida', 'Descrição reduzida',
-               'Aparece no cupom e na etiqueta. Até ' ~ DESCRICAO_REDUZIDA_MAX ~ ' caracteres.',
-               maximo=DESCRICAO_REDUZIDA_MAX) }}
-      {{ campo('complemento', 'Complemento',
-               'Opcional. Até ' ~ COMPLEMENTO_MAX ~ ' caracteres.', maximo=COMPLEMENTO_MAX) }}
-      <p class="dica">{{ info('descricao_consinco') }} Descrição completa no Consinco:
-        <strong id="descricao-previa">{% if campos.get('familia_modo') == 'existente' %}nome da família {{ campos.get('seq_familia') }} {{ campos.get('complemento', '')|upper }}{% else %}{{ ((campos.get('familia_nome', '') ~ ' ' ~ campos.get('complemento', ''))|trim|upper)[:50] }}{% endif %}</strong>.
-        O Consinco monta com o nome da família e o complemento.</p>
-      <label class="{{ 'com-erro' if erros.get('eans') }}">Códigos de barras (EAN), um por linha{{ info('eans') }}
-        <textarea name="eans" rows="3">{{ campos.get('eans', '') }}</textarea>
-        {% if erros.get('eans') %}<span class="erro-campo">{{ erros.eans }}</span>{% endif %}
-      </label>
-      <p class="dica">{{ info('codigo_transicao') }} O código {{ proposta.chave_fonte }} do Varejo Fácil é gravado como código de transição, para ligar os dois sistemas.
-        Se não houver código de barras, ele vai também como código interno (tipo {{ params.codigo_interno_tipo }}) para o produto
-        poder ser vendido no caixa.</p>
-      {% if gravacao_preco %}
-        <div class="grade">{{ campo('preco', 'Preço de venda (R$)', 'Vai ao Consinco como preço base logo depois do produto (loja ' ~ params.precos_empresa_consinco ~ ', segmento ' ~ params.precos_segmento_consinco ~ '). Vira preço de venda no dia seguinte ou pela Geração e Validação de Preço no Consinco.') }}</div>
-      {% else %}
-        <p class="dica">{{ info('preco') }} A gravação de preço está desligada (parâmetro precos_gravacao): o preço não vai com o produto.</p>
-      {% endif %}
+    <form method="post" action="/importacao/propostas/{{ proposta.id }}/aprovar" class="compacto">
+      <div class="grade duas">
+        {{ campo('descricao_reduzida', 'Descrição reduzida', 'No cupom e na etiqueta. Até ' ~ DESCRICAO_REDUZIDA_MAX ~ '.',
+                 maximo=DESCRICAO_REDUZIDA_MAX) }}
+        {{ campo('complemento', 'Complemento', 'Opcional. Até ' ~ COMPLEMENTO_MAX ~ '.', maximo=COMPLEMENTO_MAX) }}
+      </div>
+      <p class="dica previa">{{ info('descricao_consinco') }} Descrição completa no Consinco (nome da família + complemento):
+        <strong id="descricao-previa">{% if campos.get('familia_modo') == 'existente' %}nome da família {{ campos.get('seq_familia') }} {{ campos.get('complemento', '')|upper }}{% else %}{{ ((campos.get('familia_nome', '') ~ ' ' ~ campos.get('complemento', ''))|trim|upper)[:50] }}{% endif %}</strong></p>
+      <div class="grade duas">
+        <label class="{{ 'com-erro' if erros.get('eans') }}">Códigos de barras (EAN), um por linha{{ info('eans') }}
+          <textarea name="eans" rows="2">{{ campos.get('eans', '') }}</textarea>
+          {% if erros.get('eans') %}<span class="erro-campo">{{ erros.eans }}</span>{% else %}<span class="dica">{{ info('codigo_transicao') }} O {{ proposta.chave_fonte }} vai como código de transição{% if not campos.get('eans') %} e como interno (tipo {{ params.codigo_interno_tipo }}){% endif %}.</span>{% endif %}
+        </label>
+        {% if gravacao_preco %}
+          {{ campo('preco', 'Preço de venda (R$)', 'Vai como preço base logo depois do produto (loja ' ~ params.precos_empresa_consinco ~ ').') }}
+        {% else %}
+          <p class="dica">{{ info('preco') }} A gravação de preço está desligada (parâmetro precos_gravacao): o preço não vai com o produto.</p>
+        {% endif %}
+      </div>
 
-      <fieldset class="{{ 'com-erro' if erros.get('familia_modo') }}">
+      <fieldset class="familia {{ 'existente' if campos.get('familia_modo') == 'existente' }} {{ 'com-erro' if erros.get('familia_modo') }}">
         <legend>Família</legend>
-        <label class="opcao"><input type="radio" name="familia_modo" value="existente" {{ 'checked' if campos.get('familia_modo') == 'existente' }}> Colocar numa família que já existe no Consinco{{ info('familia_existente') }}</label>
-        {{ campo('seq_familia', 'Número da família no Consinco') }}
-        <div class="busca-familia">
-          <label>Ou procure pelo nome{{ info('busca_familia') }}
-            <input type="search" id="busca-familia" placeholder="Ex.: ARROZ 5KG" autocomplete="off">
-          </label>
-          <button type="button" class="secundario" id="procurar-familia">Procurar</button>
-          <div id="familias-achadas" aria-live="polite"></div>
+        <div class="linha-familia">
+          <label class="opcao"><input type="radio" name="familia_modo" value="existente" {{ 'checked' if campos.get('familia_modo') == 'existente' }}> Família existente{{ info('familia_existente') }}</label>
+          <input type="text" name="seq_familia" value="{{ campos.get('seq_familia', '') }}" class="numero-familia{{ ' com-erro' if erros.get('seq_familia') }}"
+                 placeholder="Número" inputmode="numeric" aria-label="Número da família no Consinco">
+          <button type="button" class="secundario" id="abrir-busca-familia">Procurar pelo nome…</button>
+          <span class="dica" id="familia-escolhida"></span>
         </div>
+        {% if erros.get('seq_familia') %}<span class="erro-campo">{{ erros.seq_familia }}</span>{% endif %}
         <label class="opcao"><input type="radio" name="familia_modo" value="nova" {{ 'checked' if campos.get('familia_modo') != 'existente' }}> Criar família nova{{ info('familia_nova') }}</label>
         {% if erros.get('familia_modo') %}<span class="erro-campo">{{ erros.familia_modo }}</span>{% endif %}
-        <div class="grade">
-          {{ campo('familia_nome', 'Nome da família', 'Vem da descrição do Varejo Fácil, até ' ~ NOME_FAMILIA_MAX ~ ' caracteres. Com o complemento, vira a descrição completa do produto.', maximo=NOME_FAMILIA_MAX) }}
-          {{ sim_nao('pesavel', 'Vendido por peso') }}
-          {{ sim_nao('permite_decimal', 'Aceita quantidade fracionada') }}
-          {{ campo('embalagem_sigla', 'Embalagem de venda', 'Ex.: UN, KG') }}
-          {{ campo('embalagem_compra_sigla', 'Embalagem de compra', 'Ex.: CX. Vazio = compra na mesma de venda.') }}
-          {{ campo('embalagem_compra_qtd', 'Unidades na embalagem de compra') }}
-          {{ campo('ncm', 'NCM', alerta=aviso_ncm or '') }}
+        <div class="grade quatro so-familia-nova">
+          <div class="dois">{{ campo('familia_nome', 'Nome da família', 'Vem da descrição do Varejo Fácil. Até ' ~ NOME_FAMILIA_MAX ~ '.', maximo=NOME_FAMILIA_MAX) }}</div>
+          <div class="dois caixas">
+            {{ marcar('pesavel', 'Pesável') }}
+            {{ marcar('permite_decimal', 'Fracionado') }}
+          </div>
+          {{ campo('embalagem_sigla', 'Emb. de venda', 'Ex.: UN, KG') }}
+          {{ campo('embalagem_compra_sigla', 'Emb. de compra', 'Ex.: CX. Vazio = a de venda.') }}
+          {{ campo('embalagem_compra_qtd', 'Unidades na compra') }}
           {{ campo('cest', 'CEST') }}
-          {{ campo('cst_pis_entrada', 'CST PIS entrada') }}
+          <div class="dois">{{ campo('ncm', 'NCM', alerta=aviso_ncm or '') }}</div>
+          <div class="dois">{{ campo('fornecedor_cnpj', 'CNPJ do fornecedor principal') }}</div>
+          {{ campo('cst_pis_entrada', 'CST PIS entr.') }}
           {{ campo('cst_pis_saida', 'CST PIS saída') }}
-          {{ campo('cst_cofins_entrada', 'CST COFINS entrada') }}
+          {{ campo('cst_cofins_entrada', 'CST COFINS entr.') }}
           {{ campo('cst_cofins_saida', 'CST COFINS saída') }}
-          <label class="{{ 'com-erro' if erros.get('origem') }}">Origem da mercadoria{{ info('origem') }}
-            <select name="origem">
-              {% for codigo, rotulo in origens.items() %}<option value="{{ codigo }}" {{ 'selected' if campos.get('origem') == codigo }}>{{ rotulo }}</option>{% endfor %}
-            </select>
-            {% if erros.get('origem') %}<span class="erro-campo">{{ erros.origem }}</span>{% else %}<span class="dica">Tabela A do CST. Padrão {{ params.origem_padrao }} (a loja não trabalha com importados).</span>{% endif %}
-          </label>
-          {{ campo('id_marca', 'Código da marca no Consinco', params.marca_padrao ~ ' = SEM MARCA') }}
-          {{ campo('fornecedor_cnpj', 'CNPJ do fornecedor principal') }}
         </div>
-        <p class="dica">{{ info('tributacao_categoria') }} Tributação: {{ params.tributacao_padrao }} (A DEFINIR). A Mix Fiscal faz a classificação depois.
-          Categoria: {{ params.categoria_padrao or 'nenhuma (classificar depois na tela do Consinco)' }}.</p>
+        <p class="dica so-familia-nova">{{ info('tributacao_categoria') }} Tributação: {{ params.tributacao_padrao }} (A DEFINIR; a Mix Fiscal classifica depois).
+          Categoria: {{ params.categoria_padrao or 'nenhuma (classificar depois na tela do Consinco)' }}.
+          {{ info('origem') }} Origem da mercadoria: {{ params.origem_padrao }}{{ ' (Nacional)' if params.origem_padrao == '0' }}.
+          {{ info('id_marca') }} Marca: {{ params.marca_padrao }}{{ ' (SEM MARCA)' if params.marca_padrao == '1' }}.</p>
       </fieldset>
 
       <div class="acoes">
@@ -180,6 +177,18 @@
         <button type="submit" formaction="/importacao/propostas/{{ proposta.id }}/rejeitar" formnovalidate class="secundario">Rejeitar</button>
       </div>
     </form>
+    <dialog id="modal-familia" class="modal" aria-labelledby="modal-familia-titulo">
+      <h2 id="modal-familia-titulo">Procurar família no Consinco{{ info('busca_familia') }}</h2>
+      <div class="busca-familia">
+        <label>Nome da família
+          <input type="search" id="busca-familia" placeholder="Ex.: ARROZ 5KG" autocomplete="off">
+        </label>
+        <button type="button" id="procurar-familia">Procurar</button>
+      </div>
+      <p class="dica">Digite pelo menos 3 letras e tecle Enter. Vale qualquer parte do nome, sem acento.</p>
+      <div id="familias-achadas" aria-live="polite"></div>
+      <div class="acoes"><button type="button" class="secundario" id="fechar-busca-familia">Cancelar</button></div>
+    </dialog>
     {% elif proposta.situacao == 'rejeitado' %}
       <form method="post" action="/importacao/propostas/{{ proposta.id }}/reabrir"><button type="submit" class="secundario">Reabrir para revisão</button></form>
     {% elif proposta.situacao == 'gravando' %}
@@ -211,29 +220,43 @@
   function mostrarDescricao() {
     var previa = document.getElementById("descricao-previa");
     if (!previa) return;
-    var form = previa.closest("form") || document.querySelector('form[action$="/aprovar"]');
+    var form = previa.closest("form");
     var existente = form.querySelector('input[name="familia_modo"][value="existente"]');
     var complemento = form.elements["complemento"].value.trim();
     var nome = form.elements["familia_nome"].value.trim();
-    if (existente && existente.checked) {
-      var numero = form.elements["seq_familia"].value.trim();
-      nome = familiaEscolhida || ("nome da família " + numero);
+    if (existente.checked) {
+      nome = familiaEscolhida || ("nome da família " + form.elements["seq_familia"].value.trim());
     }
     previa.textContent = [nome, complemento].filter(Boolean).join(" ").toUpperCase().slice(0, {{ DESCRICAO_COMPLETA_MAX }});
   }
   (function () {
-    var previa = document.getElementById("descricao-previa");
-    if (!previa) return;
     var form = document.querySelector('form[action$="/aprovar"]');
+    if (!form || !document.getElementById("descricao-previa")) return;
+    var radio = function (valor) { return form.querySelector('input[name="familia_modo"][value="' + valor + '"]'); };
+    // Na família existente, os campos da família nova não são usados: ficam escondidos.
+    function mostrarCamposDaFamilia() {
+      form.querySelector("fieldset.familia").classList.toggle("existente", radio("existente").checked);
+    }
     form.addEventListener("input", mostrarDescricao);
-    form.addEventListener("change", mostrarDescricao);
-    form.elements["seq_familia"].addEventListener("input", function () { familiaEscolhida = ""; });
+    form.addEventListener("change", function () { mostrarDescricao(); mostrarCamposDaFamilia(); });
+    // Mexer no número marca "família que já existe"; mexer no nome da família nova marca "criar família nova".
+    form.elements["seq_familia"].addEventListener("input", function () {
+      familiaEscolhida = "";
+      document.getElementById("familia-escolhida").textContent = "";
+      radio("existente").checked = true;
+      mostrarDescricao();
+      mostrarCamposDaFamilia();
+    });
+    form.elements["familia_nome"].addEventListener("input", function () { radio("nova").checked = true; mostrarDescricao(); });
   })();
 
-  // Busca de família pelo nome: preenche o número da família e marca "família que já existe".
+  // Busca de família pelo nome, num modal: a escolhida volta como número da família e marca "família que já existe".
   (function () {
+    var modal = document.getElementById("modal-familia");
+    var abrir = document.getElementById("abrir-busca-familia");
+    if (!modal || !abrir) return;
+    var form = document.querySelector('form[action$="/aprovar"]');
     var campo = document.getElementById("busca-familia");
-    if (!campo) return;
     var saida = document.getElementById("familias-achadas");
     function procurar() {
       saida.textContent = "Procurando no Consinco…";
@@ -245,22 +268,26 @@
         .then(function (html) { saida.innerHTML = html; })
         .catch(function (e) { saida.textContent = e.message || "Não foi possível procurar agora. Tente de novo."; });
     }
+    abrir.addEventListener("click", function () {
+      if (!campo.value) campo.value = form.elements["familia_nome"].value.split(" ").slice(0, 2).join(" ");
+      modal.showModal();
+      campo.select();
+    });
+    document.getElementById("fechar-busca-familia").addEventListener("click", function () { modal.close(); });
+    modal.addEventListener("click", function (e) { if (e.target === modal) modal.close(); });  // clique fora fecha
     document.getElementById("procurar-familia").addEventListener("click", procurar);
     campo.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") { e.preventDefault(); procurar(); }  // Enter procura; não aprova o item
+      if (e.key === "Enter") { e.preventDefault(); procurar(); }
     });
     saida.addEventListener("click", function (e) {
       var botao = e.target.closest("button[data-familia]");
       if (!botao) return;
-      campo.form.elements["seq_familia"].value = botao.dataset.familia;
-      campo.form.querySelector('input[name="familia_modo"][value="existente"]').checked = true;
-      saida.innerHTML = "";
-      var escolhida = document.createElement("p");
-      escolhida.className = "dica";
-      escolhida.textContent = "Escolhida: família " + botao.dataset.familia + " — " + botao.dataset.nome + ".";
-      saida.appendChild(escolhida);
+      form.elements["seq_familia"].value = botao.dataset.familia;
+      form.querySelector('input[name="familia_modo"][value="existente"]').checked = true;
       familiaEscolhida = botao.dataset.nome;
-      mostrarDescricao();
+      document.getElementById("familia-escolhida").textContent = botao.dataset.nome;
+      modal.close();
+      form.dispatchEvent(new Event("change"));
     });
   })();
 </script>

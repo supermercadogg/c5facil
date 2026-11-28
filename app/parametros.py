@@ -19,13 +19,13 @@ PADROES: dict[str, tuple[str, str]] = {
     "tributacao_padrao": ("999", "Tributação dos produtos novos. 999 = A DEFINIR; a Mix Fiscal classifica depois."),
     "origem_padrao": (
         "0",
-        "Origem da mercadoria (Tabela A do CST) quando a origem não informa. 0 = Nacional.",
+        "Origem da mercadoria (Tabela A do CST) de todos os produtos novos; não aparece na tela. 0 = Nacional.",
     ),
     "divisao_padrao": ("1", "Número da divisão do Consinco onde as famílias novas são criadas. 1 = VAREJO."),
     "comprador_padrao": ("1", "Código do comprador das famílias novas."),
     "finalidade_familia": ("R", "Finalidade das famílias novas. R = Mercadoria para revenda."),
     "forma_abastecimento": ("L", "Forma de abastecimento das famílias novas (código do cadastro do Consinco)."),
-    "marca_padrao": ("1", "Marca das famílias novas quando o produto não tem equivalência de marca. 1 = SEM MARCA."),
+    "marca_padrao": ("1", "Marca de todas as famílias novas; não aparece na tela. 1 = SEM MARCA."),
     "categoria_padrao": (
         "",
         "Categoria (árvore mercadológica) das famílias novas. Vazio = a família fica sem "
@@ -109,7 +109,6 @@ PADROES: dict[str, tuple[str, str]] = {
 # Tipos de equivalência: (tipo, descrição do valor da origem, descrição do valor no Consinco)
 TIPOS_EQUIVALENCIA = {
     "unidade": ("Unidade de venda na origem (ex.: UN, KG)", "Sigla da embalagem no Consinco"),
-    "marca": ("Código da marca na origem", "Código da marca no Consinco"),
     "tipo_fornecedor": ("Tipo de fornecedor na origem (ex.: DISTRIBUIDORA)", "Tipo de fornecedor no Consinco (ex.: D)"),
     "tipo_logradouro": ("Primeira palavra do endereço na origem (ex.: RUA, AV)", "Tipo de logradouro no Consinco"),
 }

@@ -90,9 +90,35 @@ dd { margin: 0; }
 .info-dica code { display: block; padding-left: 10px; color: #ffd27a; font-size: .78rem; word-break: break-word; }
 .info-nada, .info-obs { display: block; color: #aeb6c4; font-style: italic; }
 .info-obs { margin-top: 6px; }
-.busca-familia { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 4px 0 12px; }
-.busca-familia label { flex: 1 1 260px; }
-.busca-familia #familias-achadas { flex-basis: 100%; }
-.familias-achadas { list-style: none; padding: 0; margin: 4px 0; max-height: 280px; overflow-y: auto; }
+/* Busca de família pelo nome (modal da proposta) */
+.modal { width: min(560px, calc(100vw - 32px)); border: 1px solid var(--borda); border-radius: 8px; padding: 20px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .3); }
+.modal::backdrop { background: rgba(29, 35, 48, .45); }
+.busca-familia { display: flex; align-items: flex-end; gap: 8px; }
+.busca-familia label { flex: 1; margin-bottom: 0; }
+.familias-achadas { list-style: none; padding: 0; margin: 4px 0; max-height: 50vh; overflow-y: auto; }
 .familias-achadas li { padding: 3px 0; }
 .familias-achadas button { padding: 2px 10px; margin-right: 8px; }
+
+/* Formulário compacto da proposta: menos espaço vertical, campos lado a lado */
+form.compacto label { margin-bottom: 8px; font-size: .9rem; }
+form.compacto input, form.compacto textarea, form.compacto select { font-size: .95rem; }
+form.compacto input, form.compacto textarea, form.compacto select { padding: 5px 8px; margin-top: 2px; }
+form.compacto .dica, form.compacto .erro-campo { font-size: .82rem; line-height: 1.35; }
+form.compacto fieldset { padding: 8px 12px; margin-bottom: 12px; }
+form.compacto label.opcao { margin: 4px 0 6px; }
+form.compacto .previa { margin: 0 0 10px; }
+.grade.duas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.grade.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 12px; }
+.grade.quatro > .dois { grid-column: span 2; }
+@media (max-width: 1000px) { .grade.quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .grade.duas, .grade.quatro { grid-template-columns: 1fr; } .grade.quatro > .dois { grid-column: auto; } }
+.linha-familia { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 4px; }
+.linha-familia label.opcao { margin: 0; }
+.linha-familia input.numero-familia { width: 100px; margin: 0; }
+.linha-familia input.numero-familia.com-erro { border-color: var(--erro); }
+.linha-familia button { padding: 5px 12px; }
+#familia-escolhida { font-weight: 600; }
+.grade.quatro > .caixas { display: flex; flex-wrap: nowrap; align-items: center; gap: 24px; padding-top: 14px; }
+form.compacto label.caixa { margin: 0; font-weight: 600; }
+fieldset.familia.existente .so-familia-nova { display: none; }

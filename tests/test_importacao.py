@@ -52,7 +52,7 @@ async def test_payload_explica_o_que_falta(s):
         servico.montar_payload("123", campos_basicos(fornecedor_cnpj="123", eans="78A", id_marca=""), await carregar(s))
     assert "divisão" in e.value.erros["familia_modo"] and "Configurações" in e.value.erros["familia_modo"]
     assert "fornecedor_cnpj" in e.value.erros and "eans" in e.value.erros
-    assert "SEM MARCA" in e.value.erros["id_marca"]
+    assert "marca_padrao" in e.value.erros["familia_modo"] and "SEM MARCA" in e.value.erros["familia_modo"]
 
 
 async def test_descricao_reduzida_tem_no_maximo_24_caracteres(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
@@ -262,38 +262,41 @@ async def test_todos_os_codigos_auxiliares_da_unidade_viram_codigo_de_venda(vf, 
     assert item.eans == ["7891000364918", "78912345", "2001"]
     assert item.outros_codigos == ["AB12 (tem letras)", "17891000364915 (embalagem com 30)"]
 
-async def test_campos_trazem_marca_padrao_e_embalagem_de_compra(s, fabrica, vf, fake_vf, sessao_consinco):
-    produto_vf(fake_vf, 1, "CHOCOLATE", unidadeDeCompra="CX", itensEmbalagem=30.0)
+async def test_campos_trazem_a_embalagem_de_compra_sem_origem_nem_marca(s, fabrica, vf, fake_vf, sessao_consinco):
+    produto_vf(fake_vf, 1, "CHOCOLATE", unidadeDeCompra="CX", itensEmbalagem=30.0, marcaId=7)
     proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
     campos = await servico.montar_campos(s, proposta, FonteVarejoFacil(vf), sessao_consinco)
-    assert campos["id_marca"] == "1"
+    assert "id_marca" not in campos and "origem" not in campos  # não estão na tela: valem os parâmetros
     assert (campos["embalagem_compra_sigla"], campos["embalagem_compra_qtd"]) == ("CX", "30")
 
 
-async def test_origem_e_sempre_o_padrao(s, fabrica, vf, fake_vf, sessao_consinco):
-    produto_vf(fake_vf, 1, "AZEITE", tabelaA="IMPORTACAO_DIRETA")  # o tabelaA do VF não é usado
-    produto_vf(fake_vf, 2, "ARROZ", tabelaA="NACIONAL")
-    propostas = await preparar(s, fabrica, vf, sessao_consinco, ["1", "2"])
-    campos1 = await servico.montar_campos(s, propostas["1"], FonteVarejoFacil(vf), sessao_consinco)
-    campos2 = await servico.montar_campos(s, propostas["2"], FonteVarejoFacil(vf), sessao_consinco)
-    assert (campos1["origem"], campos2["origem"]) == ("0", "0")
+async def test_origem_e_marca_sao_sempre_os_parametros(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "AZEITE", tabelaA="IMPORTACAO_DIRETA", marcaId=7)  # o tabelaA e a marca do VF não são usados
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    # Mesmo que o formulário mande outra coisa, valem origem_padrao (0) e marca_padrao (1).
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(origem="5", id_marca="7"), sessao_consinco, "varejofacil")
+    produto, origem = (json.loads(r.content) for r in fake_consinco.escritas[:2])
+    assert produto["dadosFamilia"]["idMarca"] == 1
+    assert origem == [{"op": "replace", "path": "/codOrigemTrib", "value": "0"}]
+    assert proposta.aprovada["campos"]["origem"] == "0" and proposta.aprovada["campos"]["id_marca"] == "1"
 
 
 async def test_payload_exige_origem_valida(s):
     with pytest.raises(servico.ErroValidacao) as e:
         servico.montar_payload("123", campos_basicos(origem="9"), await carregar(s))
-    assert set(e.value.erros) == {"origem"}
+    assert set(e.value.erros) == {"familia_modo"} and "origem_padrao" in e.value.erros["familia_modo"]
     assert "origem" not in json.dumps(servico.montar_payload("123", campos_basicos(), await carregar(s))).lower()
 
 
 async def test_origem_que_falha_fica_pendente_e_e_conferida_antes_de_repetir(
         s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
-    await configurar(s, **PARAMS_FAMILIA)
+    await configurar(s, **{**PARAMS_FAMILIA, "origem_padrao": "1"})
     produto_vf(fake_vf, 1, "AZEITE")
     proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
 
     fake_consinco.resposta_patch = httpx.ReadTimeout("lento")
-    await servico.aprovar_e_gravar(s, proposta, campos_basicos(origem="1"), sessao_consinco, "varejofacil")
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
     assert proposta.situacao == m.GRAVADO and servico.ajustes_pendentes(proposta) == {"Origem da mercadoria": "1"}
     assert "não foi gravado na família: Origem da mercadoria" in proposta.mensagem
     assert "IPI conforme NCM: N." in proposta.mensagem and len(fake_consinco.escritas) == 5  # produto, origem, IPI, lista, preço

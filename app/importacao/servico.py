@@ -272,7 +272,6 @@ async def montar_campos(s: AsyncSession, proposta: m.Proposta, fonte: FonteProdu
         return {"preco": "", **proposta.aprovada["campos"]}
 
     unidade = await equivalente(s, "unidade", fonte.nome, item.unidade)
-    marca = await equivalente(s, "marca", fonte.nome, item.marca_fonte)
     campos = {
         "descricao_reduzida": (item.descricao_reduzida or item.descricao)[:DESCRICAO_REDUZIDA_MAX].strip(),
         "complemento": "",  # o VF não tem complemento do produto
@@ -287,8 +286,6 @@ async def montar_campos(s: AsyncSession, proposta: m.Proposta, fonte: FonteProdu
         "permite_decimal": "S" if item.pesavel else "N",
         "ncm": item.ncm,
         "cest": item.cest,
-        "origem": item.origem if item.origem in ORIGENS else params["origem_padrao"],
-        "id_marca": marca or params["marca_padrao"],
         "embalagem_sigla": unidade or params["embalagem_sigla_padrao"],
         "embalagem_compra_sigla": "",
         "embalagem_compra_qtd": "",
@@ -300,6 +297,13 @@ async def montar_campos(s: AsyncSession, proposta: m.Proposta, fonte: FonteProdu
         campos["embalagem_compra_sigla"] = unidade_compra or item.unidade_compra
         campos["embalagem_compra_qtd"] = f"{item.qtd_compra:g}"
     return campos
+
+
+def campos_fixos(params: dict) -> dict:
+    """Campos que não aparecem na tela: valem sempre os parâmetros origem_padrao (0 = Nacional; a loja não trabalha
+    com importados) e marca_padrao (1 = SEM MARCA)."""
+    return {"origem": str(params.get("origem_padrao") or "").strip(),
+            "id_marca": str(params.get("marca_padrao") or "").strip()}
 
 
 def _quantidade(texto: str) -> float | None:
@@ -401,12 +405,14 @@ def montar_payload(chave: str, campos: dict, params: dict) -> dict:
         cnpj = documento_valido(campos.get("fornecedor_cnpj"))
         if not cnpj:
             erros["fornecedor_cnpj"] = "Informe o CNPJ (14 números) ou CPF (11 números) do fornecedor."
-        if not texto("id_marca").isdigit():
-            erros["id_marca"] = f"Informe o código da marca no Consinco ({params.get('marca_padrao') or 1} = SEM MARCA)."
         if texto("cest") and not texto("cest").isdigit():
             erros["cest"] = "O CEST deve ter só números."
-        if texto("origem") not in ORIGENS:
-            erros["origem"] = "Escolha a origem da mercadoria."
+        invalidos = [p for p, ok in (("marca_padrao (código da marca; 1 = SEM MARCA)", texto("id_marca").isdigit()),
+                                     ("origem_padrao (origem da mercadoria, de 0 a 8)", texto("origem") in ORIGENS))
+                     if not ok]
+        if invalidos:
+            erros["familia_modo"] = (f"{erros.get('familia_modo', '')} Corrija em Configurações: "
+                                     f"{', '.join(invalidos)}.").strip()
         for campo in CSTS_PIS_COFINS:
             if texto(campo) and not (texto(campo).isdigit() and len(texto(campo)) == 2):
                 erros[campo] = "O CST tem 2 números (ex.: 01, 50). Corrija ou deixe vazio."
@@ -489,6 +495,7 @@ async def aprovar_e_gravar(
         raise ErroConector(f"Este item está como “{m.ROTULOS[proposta.situacao]}” e não pode ser gravado agora.")
 
     params = await carregar(s)
+    campos = {**campos, **campos_fixos(params)}  # origem e marca não estão na tela
     metodo = metodo_de_cadastro(proposta, params)
     payload = montar_payload(proposta.chave_fonte, campos, params)
     if metodo == m.ESTRUTURAIS and (erros := estruturais.validar(campos, params, payload)):

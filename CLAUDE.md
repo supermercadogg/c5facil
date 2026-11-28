@@ -37,7 +37,7 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   interno com `S`, do tipo do parâmetro `codigo_interno_tipo` (B = Interno). O `I` vai sempre com `N`.
 - Tributação dos produtos novos vem do parâmetro `tributacao_padrao` (999, "A DEFINIR"); a Mix Fiscal classifica depois.
 - Origem da mercadoria (Tabela A do CST) é sempre `origem_padrao` = 0 (a loja não trabalha com importados; o `tabelaA`
-  do VF não é usado). Vai num PATCH da divisão da família logo depois do POST do produto (o POST não aceita).
+  do VF não é usado; o campo não aparece na tela). Vai num PATCH da divisão da família logo depois do POST do produto (o POST não aceita).
   Só para família nova.
 - A família do VF é ignorada por completo (nem é lida): ela só agrupa produtos parecidos e não é a família do Consinco.
   Família nova = uma por produto, com o nome igual à descrição do produto no VF, cortada em 35 caracteres (limite do
@@ -77,7 +77,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   diferença de maiúscula ou acento). Só leitura.
 - Categoria (árvore mercadológica) não é importada: sem `categoria_padrao`, a família fica sem categoria nenhuma (nos
   dois métodos; não vai para A CLASSIFICAR) e a equipe classifica depois na tela do Consinco.
-  Marca sempre vai (é obrigatória): `marca_padrao` = 1, SEM MARCA.
+  Marca sempre vai (é obrigatória): `marca_padrao` = 1, SEM MARCA. Não aparece na tela; a marca do VF não é usada.
+  Origem e marca entram em `campos_fixos` (`app/importacao/servico.py`) ao aprovar.
 - Fornecedor: o Consinco só cria pessoa + fornecedor juntos e recusa se a pessoa já existir. Nesse caso a tela
   avisa e o operador decide (tela do Consinco ou excluir a pessoa lá); o C5Facil nunca exclui.
 - Preço: o `POST PrecificacaoAPI/api/v1/Preco/inclusao-preco-simples` grava o preço base, que só vira preço praticado

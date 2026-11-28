@@ -58,7 +58,7 @@ def test_fluxo_completo_de_importacao(cliente, fake_vf, fake_consinco):
 
     form = {"descricao_reduzida": "ARROZ 5KG", "eans": "7896006716112",
             "familia_modo": "nova", "familia_nome": "ARROZ", "pesavel": "N", "permite_decimal": "N",
-            "embalagem_sigla": "UN", "id_marca": "1", "origem": "0", "fornecedor_cnpj": "67074924000103", "preco": "5,49"}
+            "embalagem_sigla": "UN", "fornecedor_cnpj": "67074924000103", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)
     assert "Gravado no Consinco como produto 1001" in r.text and "Origem da mercadoria: 0" in r.text
     escrita, _origem, _ipi, _lista, _preco = fake_consinco.escritas
@@ -128,19 +128,20 @@ def test_origem_que_nao_gravou_tem_botao_para_tentar_de_novo(cliente, fake_vf, f
     fake_vf.fornecedores["3"] = {"numeroDoDocumento": "67074924000103", "nome": "CAMIL"}
     entrar(cliente)
     preparar_um(cliente, "1")
-    assert '<option value="0" selected>' in cliente.get("/importacao/propostas/1").text  # sempre o padrão
-    # O operador ainda pode escolher outra origem na proposta.
+    html = cliente.get("/importacao/propostas/1").text
+    assert 'name="origem"' not in html and 'name="id_marca"' not in html  # sempre os parâmetros
+    assert "Origem da mercadoria: 0 (Nacional)" in html and "Marca: 1 (SEM MARCA)" in html
 
     fake_consinco.resposta_patch = httpx.Response(400, json={"message": "Origem inválida"})
     form = {"descricao_reduzida": "AZEITE", "familia_modo": "nova",
-            "familia_nome": "AZEITE", "embalagem_sigla": "UN", "id_marca": "1", "origem": "1",
+            "familia_nome": "AZEITE", "embalagem_sigla": "UN",
             "fornecedor_cnpj": "67074924000103", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)
     assert "Origem inválida" in r.text and "Completar o cadastro" in r.text
 
     fake_consinco.resposta_patch = None
     r = cliente.post("/importacao/propostas/1/familia")
-    assert "Origem da mercadoria: 1" in r.text and "Completar o cadastro" not in r.text
+    assert "Origem da mercadoria: 0" in r.text and "Completar o cadastro" not in r.text
     # IPI, lista e preço na 1ª vez; só a origem de novo
     assert [e.method for e in fake_consinco.escritas] == ["POST", "PATCH", "PATCH", "POST", "POST", "PATCH"]
 
@@ -202,8 +203,8 @@ def test_cadastro_pelo_cadastros_estruturais_mostra_o_metodo(cliente, fake_vf, f
     assert "pelo CadastrosEstruturaisAPI" in cliente.get("/importacao/propostas/1").text
 
     form = {"descricao_reduzida": "ARROZ 5KG", "familia_modo": "nova",
-            "familia_nome": "ARROZ", "pesavel": "N", "permite_decimal": "N", "embalagem_sigla": "UN", "id_marca": "1",
-            "origem": "0", "fornecedor_cnpj": "67074924000103", "preco": "5,49"}
+            "familia_nome": "ARROZ", "pesavel": "N", "permite_decimal": "N", "embalagem_sigla": "UN", 
+            "fornecedor_cnpj": "67074924000103", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)
     assert "Gravado no Consinco como produto 1001" in r.text and "(CadastrosEstruturaisAPI)" in r.text
     assert len(fake_consinco.escritas) == 9  # família, embalagem, divisão, fornecedor, lista, produto, códigos I e B, preço
@@ -235,8 +236,8 @@ def test_ncm_corrigido_na_tela_e_conferido_de_novo(cliente, fake_vf, fake_consin
     entrar(cliente)
     preparar_um(cliente, "2")
     form = {"descricao_reduzida": "FEIJAO 1KG", "familia_modo": "nova",
-            "familia_nome": "", "pesavel": "N", "permite_decimal": "N", "embalagem_sigla": "UN", "id_marca": "1",
-            "origem": "0", "fornecedor_cnpj": "", "ncm": "07133399", "preco": "5,49"}
+            "familia_nome": "", "pesavel": "N", "permite_decimal": "N", "embalagem_sigla": "UN", 
+            "fornecedor_cnpj": "", "ncm": "07133399", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)  # recusado por outro motivo (nome vazio)
     assert r.status_code == 422 and "O NCM 07133399" not in r.text and 'value="07133399"' in r.text
 
@@ -250,8 +251,8 @@ def test_ncm_que_nao_existe_impede_aprovar_na_tela(cliente, fake_vf, fake_consin
     cliente.post("/configuracoes", data=PARAMS_FAMILIA)
     preparar_um(cliente, "2")
     form = {"descricao_reduzida": "FEIJAO 1KG", "familia_modo": "nova",
-            "familia_nome": "FEIJAO", "pesavel": "N", "permite_decimal": "N", "embalagem_sigla": "UN", "id_marca": "1",
-            "origem": "0", "fornecedor_cnpj": "67074924000103", "ncm": "07133319", "preco": "5,49"}
+            "familia_nome": "FEIJAO", "pesavel": "N", "permite_decimal": "N", "embalagem_sigla": "UN", 
+            "fornecedor_cnpj": "67074924000103", "ncm": "07133319", "preco": "5,49"}
     r = cliente.post("/importacao/propostas/1/aprovar", data=form)
     assert r.status_code == 422 and "Nada foi gravado" in r.text and fake_consinco.escritas == []
 
@@ -287,6 +288,8 @@ def test_proposta_tem_a_busca_de_familia(cliente, fake_vf, fake_consinco):
     preparar_um(cliente, "1")
     html = cliente.get("/importacao/propostas/1").text
     assert 'id="busca-familia"' in html and "/importacao/familias?q=" in html
+    assert '<dialog id="modal-familia"' in html and 'id="abrir-busca-familia"' in html
+    assert html.index('<dialog id="modal-familia"') > html.index("</form>", html.index('action="/importacao/propostas/1/aprovar"'))
 
 
 def test_proposta_tem_o_preco_e_o_nome_da_familia_igual_a_descricao(cliente, fake_vf, fake_consinco):
@@ -298,6 +301,7 @@ def test_proposta_tem_o_preco_e_o_nome_da_familia_igual_a_descricao(cliente, fak
     assert 'name="preco" value="21,90"' in html and "R$ 21,90" in html
     assert 'name="familia_nome" value="ARROZ T1 5KG" maxlength="35"' in html
     assert 'name="complemento" value="" maxlength="15"' in html
+    assert 'type="checkbox" name="pesavel" value="S"' in html and 'type="checkbox" name="permite_decimal" value="S"' in html
     assert 'name="descricao_completa"' not in html
     assert '<strong id="descricao-previa">ARROZ T1 5KG</strong>' in html
 
