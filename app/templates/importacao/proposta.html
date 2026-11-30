@@ -59,12 +59,42 @@
         {% for tabela, v in f.tabelas.items() if v.cstEntrada or v.cstSaida or v.cstEntradaPresumido or v.cstSaidaPresumido or v.cstEntradaSimples or v.cstSaidaSimples %}<br><small>{{ tabela }}: entrada {{ v.cstEntrada or '—' }}, saída {{ v.cstSaida or '—' }}{% if v.cstEntradaPresumido or v.cstSaidaPresumido %}; presumido {{ v.cstEntradaPresumido or '—' }}/{{ v.cstSaidaPresumido or '—' }}{% endif %}{% if v.cstEntradaSimples or v.cstSaidaSimples %}; simples {{ v.cstEntradaSimples or '—' }}/{{ v.cstSaidaSimples or '—' }}{% endif %}</small>{% endfor %}
         {% else %}—{% endif %}</dd>
       {% endfor %}
-      <dt>Marca{{ info('marca') }}</dt><dd>{{ item.marca_nome or '—' }} {% if item.marca_fonte %}(código {{ item.marca_fonte }}){% endif %}</dd>
       <dt>Fornecedor{{ info('fornecedor') }}</dt><dd>{{ item.fornecedor_nome or '—' }} {{ item.fornecedor_cnpj }}</dd>
       <dt>Preço de venda{{ info('preco_vf') }}</dt><dd>{{ item.preco | reais if item.preco is number else 'sem preço na loja ' ~ params.precos_loja_vf }}</dd>
-      {% for k, v in (item.detalhes or {}).items() %}<dt>{{ k }}{{ info('vf:' ~ k) }}</dt><dd>{{ v }}</dd>{% endfor %}
+      {# As propostas preparadas antes de 30/11/2026 ainda guardam campos que não aparecem mais. #}
+      {% for k, v in (item.detalhes or {}).items() if k not in ('tabelaA', 'secaoId', 'grupoId', 'subgrupoId', 'pesoBruto', 'pesoLiquido') %}<dt>{{ k }}{{ info('vf:' ~ k) }}</dt><dd>{{ v }}</dd>{% endfor %}
     </dl>
     {% else %}<p>Sem dados da origem.</p>{% endif %}
+
+    {% if notas_fornecedores %}{% set nf = notas_fornecedores %}
+    <h2 class="nota-fornecedor">Nas notas dos fornecedores{{ info('nfe:nota') }}</h2>
+    {% if nf.mensagem %}<p class="dica">{{ nf.mensagem }}</p>{% endif %}
+    {% for b in nf.fornecedores %}
+    <div class="nota-de-fornecedor">
+      <h3>{{ b.nome or 'Fornecedor' }} <small>{{ b.documento }}</small></h3>
+      <p class="dica">{% if b.na_lista %}Fornecedor {{ 'principal' if b.principal else 'secundário' }} do produto no Varejo Fácil{% if b.referencias %}, referência {{ b.referencias | map(attribute='codigo') | join(', ') }}{% endif %}.{% else %}Não está na lista de fornecedores do produto no Varejo Fácil.{% endif %}
+        {% if b.nota %}{% set n = b.nota %}<br>{{ 'Nota mais recente com o produto' if b.estado == 'achado' else 'Última entrada no Varejo Fácil' }}:
+          NF-e {{ n.numero }}{% if n.serie %}, série {{ n.serie }}{% endif %}, emitida em {{ n.data_emissao | data_br }}{% if n.no_vf %}{% if n.data_entrada %}, entrada no Varejo Fácil em {{ n.data_entrada | data_br }}{% else %} (ainda sem entrada no estoque){% endif %}{% elif n.fora_do_vf %} (não está nas entradas do produto no Varejo Fácil){% endif %}.{% endif %}
+        {% if b.arquivo %}<br>Arquivo: <span class="quebra">{{ b.arquivo }}</span>{% endif %}</p>
+      {% if b.estado == 'achado' %}{% set x = b.item %}
+      <dl>
+        <dt>Descrição no fornecedor{{ info('nfe:descricao') }}</dt><dd>{{ x.descricao or '—' }}</dd>
+        <dt>Código no fornecedor{{ info('nfe:codigo') }}</dt><dd>{{ x.codigo or '—' }}</dd>
+        <dt>EAN comercial (compra){{ info('nfe:ean') }}</dt><dd>{{ x.ean or 'sem GTIN' }}
+          {% if x.unidade %}<small>— {{ x.unidade }}{% if x.por_unidade %} com {{ x.por_unidade | quantidade }} {{ x.unidade_tributada }}{% endif %}</small>{% endif %}</dd>
+        <dt>EAN tributado (venda){{ info('nfe:ean_tributado') }}</dt><dd>{{ x.ean_tributado or 'sem GTIN' }}
+          {% if x.unidade_tributada %}<small>— {{ x.unidade_tributada }}</small>{% endif %}</dd>
+        <dt>NCM / CEST no fornecedor{{ info('nfe:ncm') }}</dt><dd>{{ x.ncm or '—' }} / {{ x.cest or '—' }}</dd>
+      </dl>
+      <p class="dica">Item {{ x.n_item }} da nota, achado {{ b.como }}.</p>
+      {% for aviso in b.avisos %}<div class="aviso">{{ aviso }}</div>{% endfor %}
+      {% else %}
+      <p class="dica">{{ b.mensagem }}</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% if nf.fornecedores %}<p class="dica">Só para conferência: nada daqui vai para o Consinco sozinho.</p>{% endif %}
+    {% endif %}
   </section>
 
   <section class="cartao">

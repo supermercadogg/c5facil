@@ -9,10 +9,12 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   campos editáveis; o operador ajusta, aprova ou rejeita. Grava-se exatamente a versão aprovada.
   Não existe gravação em lote sem aprovação item a item.
 - **O Consinco é a verdade.** Consulte o Consinco antes de decidir. O banco local guarda só fluxo de trabalho
-  (lotes, propostas, auditoria, configuração) e nunca é fonte de cadastro. A exceção são as tabelas `catalogo_*`,
-  cópia do Consinco só para a tela de listagem: nenhuma decisão de gravação lê delas.
+  (lotes, propostas, auditoria, configuração) e nunca é fonte de cadastro. As exceções são as tabelas `catalogo_*`,
+  cópia do Consinco só para a tela de listagem, e `nfe_*`, índice dos XMLs das notas de entrada só para a proposta
+  mostrar os dados do fornecedor: nenhuma decisão de gravação lê delas.
 - **Fontes externas são somente leitura.** O conector do VF bloqueia tudo que não for GET (exceto o login).
-  Nunca adicione rota de escrita no VF.
+  Nunca adicione rota de escrita no VF. A pasta de XMLs das NF-e é montada só para leitura: nunca altere, mova ou
+  apague um XML.
 - **Nada é apagado automaticamente**, nem no Consinco nem no VF. Não use rotas DELETE.
 - **Escrita nunca é repetida às cegas.** Depois de qualquer falha, consulte o Consinco pelo código tipo `I`
   antes de tentar de novo. O conector repete só leituras, nunca escritas.
@@ -78,7 +80,7 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   diferença de maiúscula ou acento). Só leitura.
 - Categoria (árvore mercadológica) não é importada: sem `categoria_padrao`, a família fica sem categoria nenhuma (nos
   dois métodos; não vai para A CLASSIFICAR) e a equipe classifica depois na tela do Consinco.
-  Marca sempre vai (é obrigatória): `marca_padrao` = 1, SEM MARCA. Não aparece na tela; a marca do VF não é usada.
+  Marca sempre vai (é obrigatória): `marca_padrao` = 1, SEM MARCA. Não aparece na tela; a marca do VF nem é lida.
   Origem e marca entram em `campos_fixos` (`app/importacao/servico.py`) ao aprovar.
 - Fornecedor: o Consinco só cria pessoa + fornecedor juntos e recusa se a pessoa já existir. Nesse caso a tela
   avisa e o operador decide (tela do Consinco ou excluir a pessoa lá); o C5Facil nunca exclui.
@@ -89,16 +91,33 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   - Na importação, o preço de venda do VF vem num campo da proposta (obrigatório) e vai logo depois do produto
     (`completar_preco` em `app/importacao/servico.py`); se falhar, o botão "Completar o cadastro" tenta de novo.
     Com `precos_gravacao` = indisponivel, não vai.
+  - Produto que não está ativo para venda na empresa/segmento do preço é recusado (400 "não tem vínculo com a
+    empresa/segmento"). Desde 26/11/2026, quando a divisão passou a ter o segmento ECOMMERCE, isso acontece com o
+    produto de família nova. A API não ativa o produto no segmento: a recusa vira `ForaDoSegmento`
+    (`app/precos/servico.py`), com aviso para ativar na tela do Consinco e tentar de novo.
   - A sincronização de preços recebe uma lista de códigos (id do VF ou código auxiliar), como a importação. A auditoria
     de cada preço usa a referência `preco:{id do VF}` nos dois lugares.
 - Listagem de produtos e famílias (`/listagem`): o botão "Sincronizar com o Consinco" lê tudo, página por página
-  (`todas_familias`, `todos_produtos`, `todos_codigos`, `todos_fornecedores`, `todas_tributacoes`, `todos_precos` em `consinco.py`), e troca
+  (`todas_familias`, `todos_produtos`, `todos_codigos`, `todos_fornecedores`, `todas_tributacoes`, `todas_marcas`, `todos_precos` em `consinco.py`), e troca
   a cópia local (`catalogo_familia`, `catalogo_produto`) numa transação só, quando a leitura inteira deu certo; se
   parar no meio, fica a cópia anterior. Uma linha por produto com os dados da família; família sem produto aparece
   sozinha. Os dados vão para a tela em JSON (`/listagem/dados`), e busca, filtros, ordenação e páginas são no
   navegador. O preço é o de venda na empresa, segmento e embalagem dos parâmetros `precos_*_consinco`. A tributação é a da divisão da
   família (`familiaDivisao[].idTributacao`, com o nome do `GET /api/v1/Tributacao`); com mais de uma divisão, uma por
-  divisão.
+  divisão. A marca é o `idMarca` da família, com o nome do `GET /api/v1/Marca`.
+- Dados do fornecedor na proposta (`app/nfe/`): um bloco por fornecedor, com a nota mais recente dele em que o
+  produto aparece, procurada em todos os XMLs da pasta `NFE_XML_DIR` do servidor (`/srv/nfe-xml`,
+  montada em `/dados/nfe-xml:ro`). A fonte do VF guarda em `ItemFonte.entradas` a lista de fornecedores do produto
+  (`GET /v1/produto/produtos/{id}/fornecedores`, com a referência = código do produto no fornecedor) e as 10 notas de
+  entrada mais recentes de cada fornecedor com chave de NF-e (`GET /v1/compra/notas-fiscais?q=itens.produtoId=={id};
+  tipoDeOperacao==ENTRADA`, ordenadas no C5Facil porque o `sort` do VF não foi testado). O produto é achado no XML pela
+  chave da nota do VF (item de mesmo número, `nItem` = `sequencial`, conferido pelo código de barras), pelo `cProd`
+  igual à referência do fornecedor (também sem os zeros da frente) ou pelo código de barras do produto (só códigos de
+  8 dígitos ou mais). Primeiro o principal, depois os outros da lista e os de fora dela, da nota mais nova para a mais
+  antiga. O botão "Ler a pasta de XMLs" (e cada lista preparada, depois da preparação) lê só os arquivos novos ou
+  alterados para `nfe_arquivo` e `nfe_item`, e tira do índice os que saíram da pasta. A proposta mostra `xProd`,
+  `cProd`, `cEAN`, `cEANTrib`, `NCM` e `CEST`, com avisos de diferença para o VF (também referência ≠ `cProd`). Só para
+  conferência: nada é gravado a partir deles.
 - Novas fontes (CSV, XLS, SysPDV, outro Consinco) implementam o protocolo em `app/fontes/base.py`
   e reaproveitam o mesmo pipeline de propostas.
 
@@ -110,6 +129,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   `estruturais.py`: cadastro do produto pelo CadastrosEstruturais).
 - `app/precos/` — compara preços Consinco × fonte e grava os aprovados.
 - `app/listagem/` — sincroniza a cópia de famílias e produtos do Consinco e monta as linhas da listagem.
+- `app/nfe/` — lê os XMLs das NF-e de entrada (`xml.py`), mantém o índice e cruza com a última entrada do VF
+  (`repositorio.py`).
 - `app/web/` + `app/templates/` — telas (FastAPI + Jinja2). `app/web/campos_api.py` diz de que campo JSON do VF vem e
   para que campo do Consinco vai cada campo da tela (ícone "i", macro `templates/_info.html`). Ao mudar um mapeamento,
   um parâmetro ou um campo de tela, atualize esse mapa (`tests/test_campos_api.py` cobra as chaves).

@@ -3,19 +3,27 @@
 Aparece no ícone “i” ao lado de cada campo, para ajudar no debug. Cada entrada tem:
   vf:       lista de (rota, campo) lidos no VF; vazia = não vem do VF.
   consinco: lista de (rota, campo) gravados ou lidos no Consinco; vazia = não vai para o Consinco.
+  xml:      lista de (onde, campo) lidos do XML da NF-e de entrada (opcional).
   obs:      observação curta (opcional).
 Mantenha em dia quando mudar um mapeamento em app/fontes/, app/importacao/ ou app/precos/.
 """
+
+from app.fontes.varejofacil import DETALHES
 
 # Varejo Fácil
 VF_PRODUTO = "GET /v1/produto/produtos/{id}"
 VF_CODIGOS = "GET /v1/produto/produtos/{id}/codigos-auxiliares"
 VF_FORNECEDORES = "GET /v1/produto/produtos/{id}/fornecedores"
 VF_FORNECEDOR = "GET /v1/pessoa/fornecedores/{id}"
-VF_MARCA = "GET /v1/produto/marcas/{id}"
 VF_PRECO = "GET /v1/produto/precos?q=produtoId=={id};lojaId=={loja}"
 VF_EAN = "GET /v1/produto/codigos-auxiliares?q=id=={ean}"
 VF_IMPOSTO = "GET /v1/fiscal/impostos-federais/{id}"
+VF_NOTAS = "GET /v1/compra/notas-fiscais?q=itens.produtoId=={id};tipoDeOperacao==ENTRADA"
+
+# XML da NF-e de entrada (pasta NFE_XML_DIR), achado pela chave da última entrada no VF
+X_ITEM = "NF-e › infNFe › det (o item do produto) › prod"
+X_NOTA = "NF-e › infNFe"
+X_EMITENTE = "NF-e › infNFe › emit"
 
 # Consinco
 C_PRODUTO = "POST SMProdutosAPI/api/v4/produtos/produto"
@@ -154,8 +162,6 @@ CAMPOS: dict[str, dict] = {
         "obs": "Não aparece na tela: vale sempre origem_padrao (0 = Nacional; o tabelaA do VF não é usado). SMProdutos: "
                "vai num PATCH logo depois do produto; CadastrosEstruturais: vai no POST da divisão.",
     },
-    "marca": {"vf": [(VF_PRODUTO, "marcaId"), (VF_MARCA, "descricao")], "consinco": [],
-              "obs": "Só para conferência: a família nova vai sempre com marca_padrao (1 = SEM MARCA)."},
     "id_marca": {
         "vf": [],
         "consinco": _c("dadosFamilia.idMarca"),
@@ -196,6 +202,31 @@ CAMPOS: dict[str, dict] = {
                "do produto no Consinco. A família do VF não é usada.",
     },
     "preco_vf": {"vf": [(VF_PRECO, "precoVenda1 (loja = precos_loja_vf)")], "consinco": []},
+    # Dados do fornecedor, do XML da nota mais recente de cada fornecedor (só para conferência; nada vai para o Consinco).
+    "nfe:pasta": {"vf": [], "consinco": [], "xml": [(X_NOTA, "Id (chave)"), (X_EMITENTE, "CNPJ ou CPF, xNome"),
+                                                    (X_ITEM, "cProd, xProd, cEAN, cEANTrib, NCM, CEST")],
+                  "obs": "Lê os .xml da pasta NFE_XML_DIR (também as subpastas) e guarda no C5Facil só esses campos, "
+                         "para achar o item de cada proposta. Os arquivos não são alterados."},
+    "nfe:nota": {"vf": [(VF_FORNECEDORES, "fornecedorId, referencia, nivel"), (VF_FORNECEDOR, "nome, numeroDoDocumento"),
+                        (VF_NOTAS, "fornecedorId, chaveDaNfe, numeroNota, serie, dataEmissao, dataOperacao, "
+                                   "itens[].sequencial")],
+                 "consinco": [], "xml": [(X_NOTA, "Id (chave)"), (X_EMITENTE, "CNPJ ou CPF"),
+                                         ("NF-e › infNFe › det", "nItem, prod › cProd, cEAN, cEANTrib")],
+                 "obs": "Um bloco por fornecedor da lista do produto no VF (o principal primeiro) e por outro que "
+                        "aparecer nas notas. De cada um, a nota mais recente com o produto entre todos os XMLs da "
+                        "pasta, achado pela nota de entrada do VF (item de mesmo número, nItem = sequencial, conferido "
+                        "pelo código de barras), pelo cProd igual à referência do fornecedor no VF ou pelo código de "
+                        "barras do produto."},
+    "nfe:descricao": {"vf": [], "consinco": [], "xml": [(X_ITEM, "xProd")]},
+    "nfe:codigo": {"vf": [(VF_FORNECEDORES, "referencia")], "consinco": [], "xml": [(X_ITEM, "cProd")],
+                   "obs": "Aviso quando for diferente da referência do fornecedor no VF."},
+    "nfe:ean": {"vf": [], "consinco": [], "xml": [(X_ITEM, "cEAN, uCom, qCom")],
+                "obs": "EAN da embalagem comercial (a de compra). Entre parênteses, quantas unidades tributáveis "
+                       "vêm nela (qTrib ÷ qCom)."},
+    "nfe:ean_tributado": {"vf": [], "consinco": [], "xml": [(X_ITEM, "cEANTrib, uTrib")],
+                          "obs": "EAN da unidade tributável (a de venda)."},
+    "nfe:ncm": {"vf": [], "consinco": [], "xml": [(X_ITEM, "NCM, CEST")],
+                "obs": "Aviso quando for diferente do NCM ou do CEST do Varejo Fácil."},
     "preco": {
         "vf": [(VF_PRECO, "precoVenda1 (loja = precos_loja_vf)")],
         "consinco": _c("preco", "seqProduto", "qtdEmbalagem", "nroEmpresa", "nroSegmento", "motivoAltManual",
@@ -424,8 +455,7 @@ for _chave, _pares in _ESTRUTURAIS.items():
     CAMPOS[_chave]["consinco"] = CAMPOS[_chave]["consinco"] + _pares
 
 # Detalhes do produto no VF que aparecem como estão no JSON (ItemFonte.detalhes).
-for _k in ("codigoInterno", "tabelaA", "secaoId", "grupoId", "subgrupoId", "pesoBruto", "pesoLiquido", "foraDeLinha",
-           "dataInclusao", "dataAlteracao"):
+for _k in DETALHES:
     CAMPOS[f"vf:{_k}"] = {"vf": [(VF_PRODUTO, _k)], "consinco": [], "obs": "Só informação: não é enviado."}
 CAMPOS["vf:referencia no fornecedor"] = {
     "vf": [(VF_FORNECEDORES, "referencia")], "consinco": [], "obs": "Ainda fora da importação (seria TipoCodigo F).",
@@ -435,6 +465,7 @@ CAMPOS["vf:referencia no fornecedor"] = {
 L_FAMILIA = "GET CadastrosEstruturaisAPI/api/v1/Familia?Expand=familiaEmbalagem,familiaFornecedor,familiaDivisao&Page={n}&PageSize=500"
 L_PRODUTO = "GET CadastrosEstruturaisAPI/api/v1/Produto?Page={n}&PageSize=500"
 L_CODIGO = "GET CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo?Page={n}&PageSize=500"
+L_MARCA = "GET CadastrosEstruturaisAPI/api/v1/Marca?Page={n}&PageSize=500"
 L_TRIBUTACAO = "GET CadastrosEstruturaisAPI/api/v1/Tributacao?Page={n}&PageSize=500"
 L_FORNECEDOR = "GET CadastrosEstruturaisAPI/api/v1/Fornecedor?Page={n}&PageSize=500"
 L_PRECO = ("GET SMProdutosAPI/api/v4/produtos/precos-produtos?modelo.nroEmpresa={emp}&modelo.numeroSegmento={seg}"
@@ -454,6 +485,7 @@ _LISTA = {
     "embalagens": ([(L_FAMILIA, "familiaEmbalagem[].embalagem, qtdPorEmbalagem, status")], ""),
     "fornecedores": ([(L_FAMILIA, "familiaFornecedor[].idFornecedor, principal"),
                       (L_FORNECEDOR, "fornecedor, pessoa.nomeRazaoSocial")], ""),
+    "marca": ([(L_FAMILIA, "idMarca"), (L_MARCA, "nomeMarca")], "Número e nome da marca da família."),
     "ncm": ([(L_FAMILIA, "codNbmsh")], ""),
     "cest": ([(L_FAMILIA, "codCest")], ""),
     "tributacao": ([(L_FAMILIA, "familiaDivisao[].idTributacao, idDivisao"), (L_TRIBUTACAO, "descricao")],
@@ -478,5 +510,6 @@ def _agrupar(pares: list[tuple[str, str]]) -> list[tuple[str, list[str]]]:
 
 
 # Forma usada pelas telas (macro info em templates/_info.html).
-CAMPOS_TELA = {chave: {"vf": _agrupar(c["vf"]), "consinco": _agrupar(c["consinco"]), "obs": c.get("obs", "")}
+CAMPOS_TELA = {chave: {"vf": _agrupar(c["vf"]), "consinco": _agrupar(c["consinco"]),
+                        "xml": _agrupar(c.get("xml", [])), "obs": c.get("obs", "")}
                for chave, c in CAMPOS.items()}

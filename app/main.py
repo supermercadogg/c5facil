@@ -17,6 +17,7 @@ from app.conectores.consinco import Consinco, Credencial
 from app.conectores.erros import ErroConector, SessaoExpirada
 from app.conectores.varejofacil import VarejoFacil
 from app.listagem.servico import marcar_interrompidas
+from app.nfe import repositorio as nfe
 from app.parametros import semear
 from app.web import config as rotas_config
 from app.web import importacao as rotas_importacao
@@ -27,7 +28,8 @@ from app.web.base import PrecisaEntrar, avisar, operador, tela
 logging.basicConfig(level=logging.INFO)
 
 
-def criar_app(*, vf: VarejoFacil | None = None, consinco: Consinco | None = None, database_url: str | None = None) -> FastAPI:
+def criar_app(*, vf: VarejoFacil | None = None, consinco: Consinco | None = None, database_url: str | None = None,
+              pasta_nfe: str | None = None) -> FastAPI:
     cfg = configuracao()
 
     @asynccontextmanager
@@ -37,6 +39,7 @@ def criar_app(*, vf: VarejoFacil | None = None, consinco: Consinco | None = None
         async with app.state.fabrica() as s:
             await semear(s)
             await marcar_interrompidas(s)
+            await nfe.marcar_interrompidas(s)
         app.state.vf = vf or VarejoFacil(
             cfg.vf_url, api_key=cfg.vf_api_key, usuario=cfg.vf_usuario, senha=cfg.vf_senha,
             timeout=cfg.timeout_segundos, tentativas=cfg.tentativas_leitura,
@@ -49,6 +52,7 @@ def criar_app(*, vf: VarejoFacil | None = None, consinco: Consinco | None = None
             timeout=cfg.timeout_segundos, tentativas=cfg.tentativas_leitura,
         )
         app.state.timeout = cfg.timeout_segundos
+        app.state.pasta_nfe = pasta_nfe or cfg.nfe_xml_pasta
         app.state.sessoes: dict[str, Credencial] = {}
         app.state.tarefas = set()
         yield

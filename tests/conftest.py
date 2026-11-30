@@ -26,9 +26,9 @@ class FakeVF:
         self.vinculos: dict[str, list[dict]] = {}  # fornecedores de cada produto
         self.familias: dict[str, dict] = {}
         self.fornecedores: dict[str, dict] = {}
-        self.marcas: dict[str, dict] = {}
         self.impostos: dict[str, dict] = {}  # /v1/fiscal/impostos-federais/{id}
         self.precos: list[dict] = []
+        self.notas: list[dict] = []  # /v1/compra/notas-fiscais (notas de compra, com os itens)
         self.requisicoes: list[httpx.Request] = []
         self.falhas_antes: int = 0  # quantas leituras respondem 503 antes de funcionar
         self.limite_antes: int = 0  # quantas leituras respondem 429 (consultas demais) antes de funcionar
@@ -64,12 +64,16 @@ class FakeVF:
         if caminho.startswith("/v1/pessoa/fornecedores/"):
             f = self.fornecedores.get(partes[3])
             return httpx.Response(200, json=f) if f else httpx.Response(404)
-        if caminho.startswith("/v1/produto/marcas/"):
-            f = self.marcas.get(partes[3])
-            return httpx.Response(200, json=f) if f else httpx.Response(404)
         if caminho.startswith("/v1/fiscal/impostos-federais/"):
             f = self.impostos.get(partes[3])
             return httpx.Response(200, json=f) if f else httpx.Response(404)
+        if caminho == "/v1/compra/notas-fiscais":
+            # Como no VF (30/11/2026): q=itens.produtoId=={id};tipoDeOperacao==ENTRADA
+            filtros = dict(t.split("==") for t in q.split(";") if "==" in t)
+            achadas = [n for n in self.notas
+                       if n.get("tipoDeOperacao") == filtros.get("tipoDeOperacao", n.get("tipoDeOperacao"))
+                       and any(str(i.get("produtoId")) == filtros.get("itens.produtoId") for i in n.get("itens", []))]
+            return httpx.Response(200, json={"start": 0, "count": len(achadas), "total": len(achadas), "items": achadas})
         if caminho == "/v1/produto/precos":
             filtros = dict(t.split("==") for t in q.split(";") if "==" in t)
             achados = [p for p in self.precos if all(str(p.get(k)) == v for k, v in filtros.items())]
@@ -82,6 +86,8 @@ class FakeConsinco:
         self.codigos: list[dict] = []  # {idProduto, idFamilia, codigoAcesso, tipoCodigo}
         # A família 55 já existe (os testes de "família existente" usam ela).
         self.familias: dict[int, dict] = {55: {"idFamilia": 55, "nomeFamilia": "OLEO DE SOJA"}}
+        self.marcas: list[dict] = [{"idMarca": 1, "nomeMarca": "SEM MARCA", "status": "A", "tipoMarca": "N"},
+                                   {"idMarca": 2, "nomeMarca": "NESTLE", "status": "A", "tipoMarca": "N"}]
         self.tributacoes: list[dict] = [{"idTributacao": 999, "descricao": "A DEFINIR", "status": "A"},
                                         {"idTributacao": 1, "descricao": "TRIBUTADO 18%", "status": "A"}]
         self.precos: dict[int, list[dict]] = {}
@@ -181,6 +187,8 @@ class FakeConsinco:
             # Como no Consinco (docs/testes-postman/consinco_get_CadastrosEstruturaisAPI_ncm.txt): só dígitos, filtro exato.
             achados = [{"codNcm": n, "status": st} for n, st in self.ncms.items() if n == cod]
             return httpx.Response(200, json={"hasNext": False, "items": achados})
+        if url == f"{CAD}/api/v1/Marca" and "IdMarca" not in p and "NomeMarca" not in p:
+            return self._pagina(self.marcas, p)
         if url == f"{CAD}/api/v1/Tributacao":
             return self._pagina(self.tributacoes, p)
         if url == f"{CAD}/api/v1/Familia" and "IdFamiliaImportacaoErp" in p:
@@ -322,6 +330,17 @@ LISTAS_DA_FAMILIA = {
     "Familia/categoria": "familiaCategoria",
     "Familia/vinculo-fornecedor": "familiaFornecedor",
 }
+
+
+@pytest.fixture(autouse=True)
+def pasta_nfe_vazia(tmp_path, monkeypatch):
+    """Os testes nunca leem a pasta de XMLs de verdade (o docker compose run monta a do servidor)."""
+    from app.config import configuracao
+
+    pasta = tmp_path / "nfe-xml-teste"
+    pasta.mkdir()
+    monkeypatch.setattr(configuracao(), "nfe_xml_pasta", str(pasta))
+    return pasta
 
 
 @pytest.fixture

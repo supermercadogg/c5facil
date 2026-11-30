@@ -286,6 +286,10 @@ class SessaoConsinco:
         return await self._todas_paginas(f"{self._c.cadastros_url}/api/v1/Fornecedor", {},
                                          chave=lambda f: f.get("idFornecedor"), ao_ler=ao_ler)
 
+    async def todas_marcas(self, ao_ler=None) -> list[dict]:
+        return await self._todas_paginas(f"{self._c.cadastros_url}/api/v1/Marca", {},
+                                         chave=lambda t: t.get("idMarca"), ao_ler=ao_ler)
+
     async def todas_tributacoes(self, ao_ler=None) -> list[dict]:
         return await self._todas_paginas(f"{self._c.cadastros_url}/api/v1/Tributacao", {},
                                          chave=lambda t: t.get("idTributacao"), ao_ler=ao_ler)

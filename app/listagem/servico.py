@@ -1,6 +1,7 @@
 """Listagem de produtos e famílias do Consinco.
 
-A sincronização só lê do Consinco (famílias, produtos, códigos, fornecedores, tributações e preços, página por página) e troca a
+A sincronização só lê do Consinco (famílias, produtos, códigos, fornecedores, marcas, tributações e
+preços, página por página) e troca a
 cópia local (tabelas catalogo_*) de uma vez, só quando a leitura inteira deu certo. Se parar no meio, a listagem
 continua com a cópia anterior. A cópia serve só para a tela: importação e preços continuam consultando o Consinco."""
 
@@ -33,6 +34,7 @@ COLUNAS = [
     ("codigos", "Códigos de acesso", "texto"),
     ("embalagens", "Embalagens", "texto"),
     ("fornecedores", "Fornecedores", "texto"),
+    ("marca", "Marca", "texto"),
     ("ncm", "NCM", "texto"),
     ("cest", "CEST", "texto"),
     ("tributacao", "Tributação", "texto"),
@@ -62,7 +64,18 @@ def _quantidade(valor) -> str:
     return str(int(numero)) if numero.is_integer() else f"{numero:g}".replace(".", ",")
 
 
-def dados_da_familia(familia: dict, fornecedores: dict[int, dict], tributacoes: dict | None = None) -> dict:
+def _marca(familia: dict, marcas: dict) -> str:
+    """"1 SEM MARCA": o idMarca da família com o nome do GET /api/v1/Marca."""
+    id_marca = familia.get("idMarca")
+    if id_marca is None:
+        return ""
+    marca = marcas.get(id_marca) or familia.get("marca")
+    nome = marca.get("nomeMarca") if isinstance(marca, dict) else None
+    return f"{_texto(id_marca)} {_texto(nome)}".strip()
+
+
+def dados_da_familia(familia: dict, fornecedores: dict[int, dict], tributacoes: dict | None = None,
+                     marcas: dict | None = None) -> dict:
     """Linha de catalogo_familia a partir do GET /api/v1/Familia com Expand=familiaEmbalagem,familiaFornecedor,
     familiaDivisao. A tributação fica na divisão da família; o nome dela vem do GET /api/v1/Tributacao."""
     tributacoes = tributacoes or {}
@@ -92,6 +105,7 @@ def dados_da_familia(familia: dict, fornecedores: dict[int, dict], tributacoes: 
         "cst_cofins_saida": _texto(familia.get("situacaoNfCofinsSai"), 2),
         "natureza_receita": _texto(familia.get("codNatRec")),
         "tributacoes": por_divisao,
+        "marca": _marca(familia, marcas or {}),
         "embalagens": embalagens,
         "fornecedores": vinculos,
     }
@@ -137,17 +151,19 @@ async def sincronizar(sinc_id: int, consinco: SessaoConsinco, fabrica: async_ses
         codigos = await consinco.todos_codigos(andamento("Códigos de acesso"))
         fornecedores = await consinco.todos_fornecedores(andamento("Fornecedores"))
         tributacoes = await consinco.todas_tributacoes(andamento("Tributações"))
+        marcas = await consinco.todas_marcas(andamento("Marcas"))
         precos = await consinco.todos_precos(cfg["empresa"], cfg["segmento"], andamento("Preços"))
         await _atualizar(fabrica, sinc_id, etapa="Gravando a listagem no C5Facil")
 
         por_fornecedor = {f.get("idFornecedor"): f for f in fornecedores}
         por_tributacao = {t.get("idTributacao"): t for t in tributacoes}
+        por_marca = {mc.get("idMarca"): mc for mc in marcas}
         codigos_do_produto, precos_do_produto = defaultdict(list), defaultdict(list)
         for c in codigos:
             codigos_do_produto[c.get("idProduto")].append(c)
         for p in precos:
             precos_do_produto[p.get("IdProduto")].append(p)
-        linhas_familia = [dados_da_familia(f, por_fornecedor, por_tributacao) for f in familias if f.get("idFamilia") is not None]
+        linhas_familia = [dados_da_familia(f, por_fornecedor, por_tributacao, por_marca) for f in familias if f.get("idFamilia") is not None]
         linhas_produto = [dados_do_produto(p, codigos_do_produto[p["idProduto"]], precos_do_produto[p["idProduto"]],
                                            cfg["embalagem"])
                           for p in produtos if p.get("idProduto") is not None]
@@ -228,7 +244,7 @@ async def linhas(s: AsyncSession) -> list[dict]:
     produtos = (await s.scalars(select(m.CatalogoProduto).order_by(m.CatalogoProduto.id_familia,
                                                                    m.CatalogoProduto.id_produto))).all()
     vazia = m.CatalogoFamilia(nome="", ncm="", cest="", cst_pis_entrada="", cst_cofins_entrada="", cst_pis_saida="",
-                              cst_cofins_saida="", natureza_receita="", tributacoes=[], embalagens=[], fornecedores=[])
+                              cst_cofins_saida="", natureza_receita="", tributacoes=[], marca="", embalagens=[], fornecedores=[])
 
     def linha(familia: m.CatalogoFamilia, id_familia, produto: m.CatalogoProduto | None) -> dict:
         return {
@@ -241,7 +257,7 @@ async def linhas(s: AsyncSession) -> list[dict]:
             "codigos": _codigos_texto(produto.codigos) if produto else "",
             "embalagens": _embalagens_texto(familia.embalagens),
             "fornecedores": _fornecedores_texto(familia.fornecedores),
-            "ncm": familia.ncm, "cest": familia.cest, "tributacao": _tributacoes_texto(familia.tributacoes),
+            "marca": familia.marca or "", "ncm": familia.ncm, "cest": familia.cest, "tributacao": _tributacoes_texto(familia.tributacoes),
             "cst_pis_entrada": familia.cst_pis_entrada, "cst_cofins_entrada": familia.cst_cofins_entrada,
             "cst_pis_saida": familia.cst_pis_saida, "cst_cofins_saida": familia.cst_cofins_saida,
             "natureza_receita": familia.natureza_receita,

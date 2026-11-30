@@ -54,11 +54,38 @@ def payload_preco(*, id_produto: int, empresa: int, segmento: int, embalagem: fl
              "qtdEmbalagem": embalagem, "preco": round(preco, 2), "motivoAltManual": motivo}]
 
 
+class ForaDoSegmento(ErroConector):
+    """O Consinco recusou o preço porque o produto não está ativo para venda na empresa/segmento do preço.
+    Acontece com produto de família nova desde que a divisão passou a ter dois segmentos (docs/pendencias.md);
+    a API não tem como ativar, só a tela do Consinco. `motivo` é o texto sem o "o que fazer", para quem monta
+    outra mensagem (completar_preco)."""
+
+    def __init__(self, *, id_produto: int, empresa: int, segmento: int, status_http: int | None, resposta=None):
+        self.motivo = (f"o produto {id_produto} não está ativo para venda na empresa {empresa}, segmento {segmento} "
+                       "do Consinco")
+        super().__init__(f"O Consinco recusou o preço: {self.motivo}. Ative o produto nesse segmento na tela do "
+                         "Consinco e aprove o preço de novo. Nada foi gravado.",
+                         status_http=status_http, resposta=resposta)
+
+
+# Trecho da recusa do POST de preço (400) quando o produto não está ativo no segmento. Texto completo, de 26/11/2026:
+# "Produto escolhido não tem vínculo com a empresa/segmento escolhida ou está inativa para venda".
+RECUSA_SEGMENTO = "vínculo com a empresa/segmento"
+
+
 class EscritorPrecificacao:
     """API de Precificação do Consinco (preço normal de venda)."""
 
     async def gravar(self, consinco, *, referencia: str, **dados) -> dict:
-        resposta = await consinco.incluir_preco(payload_preco(**dados), referencia=referencia)
+        try:
+            resposta = await consinco.incluir_preco(payload_preco(**dados), referencia=referencia)
+        except (SessaoExpirada, ResultadoIncerto):
+            raise
+        except ErroConector as e:
+            if e.status_http == 400 and RECUSA_SEGMENTO in e.mensagem.lower():
+                raise ForaDoSegmento(id_produto=dados["id_produto"], empresa=dados["empresa"],
+                                     segmento=dados["segmento"], status_http=e.status_http, resposta=e.resposta) from e
+            raise
         primeiro = resposta[0] if isinstance(resposta, list) and resposta else {}
         return {"seq_log_preco": primeiro.get("seqLogPreco") if isinstance(primeiro, dict) else None}
 

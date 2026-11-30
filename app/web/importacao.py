@@ -7,7 +7,9 @@ from app import db
 from app import models as m
 from app.conectores.consinco import Credencial
 from app.conectores.erros import ErroConector, SessaoExpirada
+from app.fontes.base import item_de
 from app.importacao import fornecedor, servico
+from app.nfe import repositorio as nfe
 from app.parametros import carregar
 from app.web.base import avisar, consinco_de, em_segundo_plano, fonte, operador, tela, templates
 
@@ -36,7 +38,32 @@ async def inicio(request: Request, _=Depends(operador), s: AsyncSession = Depend
         select(m.Lote).where(m.Lote.tipo == "importacao", m.Lote.fonte == "varejofacil")
         .order_by(m.Lote.id.desc()).limit(20)
     )).all()
-    return tela(request, "importacao/inicio.html", lotes=lotes)
+    return tela(request, "importacao/inicio.html", lotes=lotes, leitura_nfe=await nfe.ultima(s),
+                indice_nfe=await nfe.resumo(s), pasta_nfe=request.app.state.pasta_nfe)
+
+
+async def _ler_pasta_nfe(request: Request, s: AsyncSession, usuario: str) -> bool:
+    """Começa a ler a pasta de XMLs em segundo plano. False se já há uma leitura em andamento."""
+    leitura = await nfe.iniciar_leitura(s, usuario)
+    if leitura is None:
+        return False
+    em_segundo_plano(request, nfe.ler_pasta(leitura.id, request.app.state.pasta_nfe, request.app.state.fabrica))
+    return True
+
+
+@rotas.post("/nfe/ler")
+async def ler_pasta_nfe(request: Request, cred: Credencial = Depends(operador), s: AsyncSession = Depends(db.sessao)):
+    if not await _ler_pasta_nfe(request, s, cred.usuario):
+        avisar(request, "A pasta de XMLs já está sendo lida. Espere terminar.", "erro")
+    return RedirectResponse("/importacao/varejo-facil", status_code=303)
+
+
+@rotas.get("/nfe/situacao")
+async def situacao_nfe(_=Depends(operador), s: AsyncSession = Depends(db.sessao)):
+    leitura = await nfe.ultima(s)
+    if leitura is None:
+        return {"situacao": "", "etapa": "", "mensagem": ""}
+    return {"situacao": leitura.situacao, "etapa": leitura.etapa, "mensagem": leitura.mensagem}
 
 
 @rotas.post("/varejo-facil")
@@ -48,10 +75,20 @@ async def criar(request: Request, codigos: str = Form(""), cred: Credencial = De
         return RedirectResponse("/importacao/varejo-facil", status_code=303)
     lote = await servico.criar_lote(s, fonte="varejofacil", chaves=chaves, usuario=cred.usuario)
     params = await carregar(s)
-    em_segundo_plano(request, servico.preparar_lote(
-        lote.id, fonte(request, lote.fonte, params), consinco_de(request, cred), request.app.state.fabrica
-    ))
+    preparar = servico.preparar_lote(
+        lote.id, fonte(request, lote.fonte, params), consinco_de(request, cred), request.app.state.fabrica)
+    leitura = await nfe.iniciar_leitura(s, cred.usuario)
+    if leitura is None:
+        em_segundo_plano(request, preparar)
+    else:
+        em_segundo_plano(request, _preparar_e_ler(preparar, leitura.id, request))
     return RedirectResponse(f"/importacao/lotes/{lote.id}", status_code=303)
+
+
+async def _preparar_e_ler(preparar, leitura_id: int, request: Request) -> None:
+    """Prepara a lista e depois lê os XMLs novos da pasta (um de cada vez; as propostas consultam o índice ao abrir)."""
+    await preparar
+    await nfe.ler_pasta(leitura_id, request.app.state.pasta_nfe, request.app.state.fabrica)
 
 
 @rotas.get("/lotes/{lote_id}")
@@ -103,7 +140,7 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
                       campos_forn=None, erros_forn=None):
     consinco = consinco_de(request, cred)
     params = await carregar(s)
-    situacao_forn = aviso_ncm = None
+    situacao_forn = aviso_ncm = notas_fornecedores = None
     if proposta.situacao in servico.PODE_GRAVAR and campos is None:
         # O Consinco é a verdade: confere antes de mostrar a proposta (pelo id da origem, não pelo código digitado).
         await servico.corrigir_chave(s, proposta)
@@ -113,13 +150,15 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
         situacao_forn, campos_forn = await _situacao_fornecedor(
             s, proposta, consinco, campos.get("fornecedor_cnpj", ""), params, campos_forn)
         aviso_ncm = await servico.aviso_ncm(consinco, campos.get("ncm", ""), params)
+    if proposta.dados_fonte:
+        notas_fornecedores = await nfe.dos_fornecedores(s, item_de(proposta.dados_fonte))
     anterior = await s.scalar(select(m.Proposta.id).where(
         m.Proposta.lote_id == proposta.lote_id, m.Proposta.id < proposta.id).order_by(m.Proposta.id.desc()))
     proxima = await s.scalar(select(m.Proposta.id).where(
         m.Proposta.lote_id == proposta.lote_id, m.Proposta.id > proposta.id).order_by(m.Proposta.id))
     return tela(request, "importacao/proposta.html", status_code=status_code, proposta=proposta, campos=campos or {},
                 erros=erros or {}, aviso_ncm=aviso_ncm, params=params, anterior=anterior, proxima=proxima,
-                fornecedor=situacao_forn, campos_forn=campos_forn or {}, erros_forn=erros_forn or {},
+                fornecedor=situacao_forn, notas_fornecedores=notas_fornecedores, campos_forn=campos_forn or {}, erros_forn=erros_forn or {},
                 origens=servico.ORIGENS, pendentes_familia=servico.ajustes_pendentes(proposta),
                 gravacao_preco=servico.precos.gravacao_ligada(params),
                 referencia_preco=servico.precos.referencia_preco(proposta.chave_fonte),

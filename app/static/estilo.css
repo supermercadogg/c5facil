@@ -148,3 +148,12 @@ table.listagem tbody tr:hover { background: #f6f8fb; }
 .paginacao { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .paginacao button { padding: 5px 12px; }
 .paginacao button:disabled, button:disabled { opacity: .5; cursor: default; }
+
+/* Proposta: dados do fornecedor, da nota de entrada (XML) */
+h2.nota-fornecedor { margin-top: 1.4em; padding-top: 0.8em; border-top: 1px solid var(--borda); }
+.nota-de-fornecedor + .nota-de-fornecedor { margin-top: 1em; padding-top: 0.6em; border-top: 1px dashed var(--borda); }
+.nota-de-fornecedor h3 { font-size: 1em; margin: 0.6em 0 0.2em; }
+.nota-de-fornecedor h3 small { font-weight: normal; color: var(--suave); }
+#nfe form { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#nfe details { margin-top: 10px; }
+.quebra { overflow-wrap: anywhere; }

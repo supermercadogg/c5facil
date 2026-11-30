@@ -4,5 +4,7 @@
 {% for rota, campos in c.vf %}<span class="info-rota">{{ rota }}</span>{% for campo in campos %}<code>{{ campo }}</code>{% endfor %}{% else %}<span class="info-nada">não vem do Varejo Fácil</span>{% endfor %}
 <span class="info-sistema">Consinco</span>
 {% for rota, campos in c.consinco %}<span class="info-rota">{{ rota }}</span>{% for campo in campos %}<code>{{ campo }}</code>{% endfor %}{% else %}<span class="info-nada">não vai para o Consinco</span>{% endfor %}
+{% if c.xml %}<span class="info-sistema">XML da NF-e de entrada</span>
+{% for onde, campos in c.xml %}<span class="info-rota">{{ onde }}</span>{% for campo in campos %}<code>{{ campo }}</code>{% endfor %}{% endfor %}{% endif %}
 {% if c.obs %}<span class="info-obs">{{ c.obs }}</span>{% endif %}
 </span></span>{% endif %}{% endmacro %}

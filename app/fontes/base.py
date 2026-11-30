@@ -19,8 +19,6 @@ class ItemFonte:
     ncm: str = ""
     cest: str = ""
     origem: str = ""  # origem da mercadoria, código da Tabela A do CST ("0" a "8"); vazio se a origem não informa
-    marca_fonte: str = ""
-    marca_nome: str = ""
     fornecedor_cnpj: str = ""
     fornecedor_nome: str = ""
     fornecedor_dados: dict = field(default_factory=dict)  # cadastro do fornecedor na origem (ver DadosFornecedor)
@@ -28,6 +26,14 @@ class ItemFonte:
     # PIS e COFINS: {"PIS": {"id", "descricao", "tabelas": {"Geral": {"cstEntrada", "cstSaida", ...}, ...}}, "COFINS": ...}
     impostos_federais: dict = field(default_factory=dict)
     detalhes: dict = field(default_factory=dict)  # campos originais, só para exibir
+    # Fornecedores e notas de entrada do produto na origem, para achar os XMLs (app/nfe). {} = não consultados; senão
+    # {"fornecedores": [...], "notas": [...]}, mais "erro": "..." se a consulta das notas falhou.
+    # fornecedores: a lista de fornecedores do produto, o principal primeiro: {"id", "documento", "nome", "principal",
+    #   "referencias": [{"codigo" (código do produto no fornecedor), "unidade", "quantidade"}]}.
+    # notas: as mais recentes de cada fornecedor com chave de NF-e, a mais recente primeiro (efetivadas antes):
+    #   {"chave", "numero", "serie", "data_emissao", "data_entrada", "situacao", "fornecedor_id", "fornecedor",
+    #    "documento", "item": {"sequencial", "descricao", "quantidade", "unidade", "por_unidade"}}.
+    entradas: dict = field(default_factory=dict)
 
 
 def item_de(dados: dict) -> ItemFonte:

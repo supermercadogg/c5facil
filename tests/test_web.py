@@ -180,7 +180,8 @@ def test_item_com_erro_na_comparacao_abre_sem_preco():
 
 
 def test_tela_da_proposta_mostra_os_campos_das_apis(cliente, fake_vf, fake_consinco):
-    fake_vf.produtos["7681"] = {"id": 7681, "descricao": "PRESTIGIO 33G", "unidadeDeVenda": "UN", "tabelaA": "NACIONAL"}
+    fake_vf.produtos["7681"] = {"id": 7681, "descricao": "PRESTIGIO 33G", "unidadeDeVenda": "UN", "tabelaA": "NACIONAL",
+                                "codigoInterno": "7681", "secaoId": 19, "pesoBruto": 0.033, "marcaId": 7}
     fake_vf.vinculos["7681"] = [{"fornecedorId": 246, "nivel": "PRINCIPAL"}]
     fake_vf.fornecedores["246"] = FORNECEDOR_NESTLE_VF
     entrar(cliente)
@@ -189,7 +190,23 @@ def test_tela_da_proposta_mostra_os_campos_das_apis(cliente, fake_vf, fake_consi
     assert html.count('class="info"') > 30
     assert "<code>descricaoReduzida</code>" in html and "GET /v1/produto/produtos/{id}" in html
     assert "<code>pessoa.nomeRazaoSocial</code>" in html  # quadro do fornecedor
-    assert "<code>tabelaA</code>" in html  # detalhes do VF
+    assert "<code>codigoInterno</code>" in html  # detalhes do VF
+    # Fora do cartão do VF: marca, tabelaA, seção/grupo/subgrupo e pesos.
+    assert "<dt>Marca" not in html and "<dt>tabelaA" not in html and "<dt>secaoId" not in html
+    assert "<dt>pesoBruto" not in html
+    assert not any("/marcas/" in r.url.path for r in fake_vf.requisicoes)  # a marca do VF não é lida
+
+    async def como_proposta_antiga():  # preparada antes de 30/11/2026, com a marca e os detalhes que saíram
+        async with cliente.app.state.fabrica() as s:
+            p = await s.get(m.Proposta, 1)
+            p.dados_fonte = {**p.dados_fonte, "marca_nome": "NESTLE", "marca_fonte": "7",
+                             "detalhes": {**p.dados_fonte["detalhes"], "tabelaA": "NACIONAL", "pesoLiquido": 0.033}}
+            await s.commit()
+
+    cliente.portal.call(como_proposta_antiga)
+    html = cliente.get("/importacao/propostas/1").text
+    assert "<dt>codigoInterno" in html and "<dt>tabelaA" not in html and "<dt>pesoLiquido" not in html
+    assert "<dt>Marca" not in html and "(código 7)" not in html
     assert "não vem do Varejo Fácil" in html  # origem da mercadoria
 
 

@@ -142,9 +142,6 @@ class VarejoFacil:
     async def fornecedor(self, fornecedor_id: int) -> dict | None:
         return await self._get(f"/v1/pessoa/fornecedores/{fornecedor_id}")
 
-    async def marca(self, marca_id: int) -> dict | None:
-        return await self._get(f"/v1/produto/marcas/{marca_id}")
-
     async def imposto_federal(self, imposto_id: str) -> dict | None:
         """PIS, COFINS etc. com os CSTs de entrada e saída por tabela (geral, varejo, atacado, simples)."""
         return await self._get(f"/v1/fiscal/impostos-federais/{imposto_id}")
@@ -152,6 +149,14 @@ class VarejoFacil:
     async def preco(self, produto_id: int, loja_id: int) -> dict | None:
         achados = itens(await self._get("/v1/produto/precos", {"q": f"produtoId=={produto_id};lojaId=={loja_id}"}))
         return achados[0] if achados else None
+
+    async def notas_de_entrada(self, produto_id: str | int) -> list[dict]:
+        """Notas fiscais de entrada que têm o produto (com todos os itens de cada nota). Filtro confirmado em
+        30/11/2026; a ordenação do VF (sort) não foi testada, então quem chama escolhe a mais recente."""
+        if not str(produto_id).isdigit():
+            return []
+        return [n async for n in self.paginar("/v1/compra/notas-fiscais",
+                                              q=f"itens.produtoId=={produto_id};tipoDeOperacao==ENTRADA")]
 
     def precos_da_loja(self, loja_id: int) -> AsyncIterator[dict]:
         return self.paginar("/v1/produto/precos", q=f"lojaId=={loja_id}")

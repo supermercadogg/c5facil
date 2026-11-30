@@ -197,6 +197,19 @@ async def test_recusa_do_consinco_fica_como_falha(s, fabrica, vf, fake_vf, sessa
     assert proposta.situacao == m.FALHA and fake_consinco.precos[11][0]["PrecoVenda"] == 5.00
 
 
+async def test_recusa_por_segmento_explica_o_que_fazer(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    proposta = await divergente(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco)
+    fake_consinco.resposta_preco = httpx.Response(400, json={
+        "code": "x", "message": "Erro ao salvar '/api/v1/Preco/inclusao-preco-simples'", "details": [{"code": "400",
+        "message": "Produto escolhido não tem vínculo com a empresa/segmento escolhida ou está inativa para venda"}]})
+    with pytest.raises(servico.ForaDoSegmento) as erro:
+        await servico.gravar_preco(s, proposta, 5.49, sessao_consinco)
+    assert erro.value.mensagem == (
+        "O Consinco recusou o preço: o produto 11 não está ativo para venda na empresa 1, segmento 1 do Consinco. "
+        "Ative o produto nesse segmento na tela do Consinco e aprove o preço de novo. Nada foi gravado.")
+    assert proposta.situacao == m.FALHA and proposta.mensagem == erro.value.mensagem
+
+
 async def test_gravacao_desligada_nao_grava_nada(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
     await configurar(s, precos_gravacao="indisponivel")
     proposta = await divergente(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco)

@@ -782,6 +782,9 @@ async def completar_preco(s: AsyncSession, proposta: m.Proposta, consinco: Sessa
     except ResultadoIncerto as e:
         preco["situacao"], texto = "incerto", (f"sem resposta ({e.mensagem}). Confira na tela do Consinco antes de "
                                                "clicar em Completar o cadastro")
+    except precos.ForaDoSegmento as e:
+        preco["situacao"], texto = "falha", (f"não foi gravado, porque {e.motivo}. Ative o produto nesse segmento na "
+                                             "tela do Consinco; depois abra o item e clique em Completar o cadastro")
     except ErroConector as e:
         preco["situacao"], texto = "falha", f"não foi gravado ({e.mensagem}). Abra o item e clique em Completar o cadastro"
     else:

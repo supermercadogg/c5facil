@@ -1,6 +1,7 @@
 """Tabelas locais. Guardam fluxo de trabalho e configuração; nunca são fonte de cadastro.
 
-As tabelas catalogo_* são uma cópia do Consinco só para a tela de listagem: nenhuma decisão de gravação lê delas."""
+As tabelas catalogo_* são uma cópia do Consinco só para a tela de listagem, e as nfe_* um índice dos XMLs das notas de
+entrada só para a proposta mostrar os dados do fornecedor: nenhuma decisão de gravação lê delas."""
 
 from datetime import datetime, timezone
 
@@ -128,6 +129,7 @@ class CatalogoFamilia(Base):
     cst_cofins_saida: Mapped[str] = mapped_column(String(5), default="")
     natureza_receita: Mapped[str] = mapped_column(String(20), default="")
     tributacoes: Mapped[list | None] = mapped_column(JSON, default=list)
+    marca: Mapped[str | None] = mapped_column(String(120), default="")
     embalagens: Mapped[list | None] = mapped_column(JSON(none_as_null=True))  # [{embalagem, qtd, ativa}]
     fornecedores: Mapped[list | None] = mapped_column(JSON(none_as_null=True))  # [{id, nome, documento, principal}]
 
@@ -143,6 +145,63 @@ class CatalogoProduto(Base):
     descricao_reduzida: Mapped[str] = mapped_column(String(100), default="")
     preco: Mapped[float | None] = mapped_column(Float)
     codigos: Mapped[list | None] = mapped_column(JSON(none_as_null=True))  # [{codigo, tipo, embalagem, venda}]
+
+
+class LeituraNfe(Base):
+    """Uma leitura da pasta de XMLs das NF-e de entrada (só os arquivos novos ou alterados)."""
+
+    __tablename__ = "leitura_nfe"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    iniciado_por: Mapped[str] = mapped_column(String(100))
+    iniciado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    concluido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    situacao: Mapped[str] = mapped_column(String(20), default="andamento")  # andamento | pronto | erro
+    etapa: Mapped[str] = mapped_column(String(200), default="")
+    mensagem: Mapped[str] = mapped_column(Text, default="")
+
+
+class NfeArquivo(Base):
+    """Um arquivo da pasta de XMLs. O XML fica na pasta, intacto; aqui ficam só o índice e o que se achou nele.
+    Índice de uma fonte externa (somente leitura), só para mostrar na proposta: nenhuma gravação decide por ele."""
+
+    __tablename__ = "nfe_arquivo"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    caminho: Mapped[str] = mapped_column(String(500), unique=True)  # relativo à pasta
+    tamanho: Mapped[int] = mapped_column(Integer)
+    modificado: Mapped[float] = mapped_column(Float)  # data de modificação do arquivo (para ler só o que mudou)
+    # nota | resumo (só o resumo da SEFAZ, sem itens) | repetida (outra cópia da mesma nota) | ignorado | invalido
+    situacao: Mapped[str] = mapped_column(String(20))
+    mensagem: Mapped[str] = mapped_column(Text, default="")
+    chave: Mapped[str | None] = mapped_column(String(44), index=True)
+    numero: Mapped[str] = mapped_column(String(20), default="")
+    serie: Mapped[str] = mapped_column(String(10), default="")
+    data_emissao: Mapped[str] = mapped_column(String(10), default="")  # AAAA-MM-DD
+    emitente_documento: Mapped[str] = mapped_column(String(20), default="")
+    emitente_nome: Mapped[str] = mapped_column(String(200), default="")
+    lido_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class NfeItem(Base):
+    """Um item (det) de uma NF-e da pasta, com os campos que a proposta mostra."""
+
+    __tablename__ = "nfe_item"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    arquivo_id: Mapped[int] = mapped_column(ForeignKey("nfe_arquivo.id"), index=True)
+    chave: Mapped[str] = mapped_column(String(44), index=True)
+    n_item: Mapped[int] = mapped_column(Integer)
+    codigo: Mapped[str] = mapped_column(String(60), default="")  # cProd
+    descricao: Mapped[str] = mapped_column(String(200), default="")  # xProd
+    ean: Mapped[str] = mapped_column(String(14), default="")  # cEAN (embalagem comercial, a de compra)
+    unidade: Mapped[str] = mapped_column(String(10), default="")  # uCom
+    quantidade: Mapped[float | None] = mapped_column(Float)  # qCom
+    ean_tributado: Mapped[str] = mapped_column(String(14), default="")  # cEANTrib (embalagem tributável)
+    unidade_tributada: Mapped[str] = mapped_column(String(10), default="")  # uTrib
+    quantidade_tributada: Mapped[float | None] = mapped_column(Float)  # qTrib
+    ncm: Mapped[str] = mapped_column(String(10), default="")
+    cest: Mapped[str] = mapped_column(String(10), default="")
 
 
 # Situações de uma proposta

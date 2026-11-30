@@ -781,6 +781,22 @@ async def test_preco_recusado_fica_pendente_e_o_botao_completa(s, fabrica, vf, f
     assert precos == [7.49, 7.49]  # o recusado e o que valeu
 
 
+async def test_preco_recusado_por_segmento_explica_o_que_fazer(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    produto_vf(fake_vf, 1, "ARROZ")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    fake_consinco.resposta_preco = httpx.Response(400, json={
+        "code": "x", "message": "Erro ao salvar '/api/v1/Preco/inclusao-preco-simples'", "details": [{"code": "400",
+        "message": "Produto escolhido não tem vínculo com a empresa/segmento escolhida ou está inativa para venda"}]})
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(familia_modo="existente", seq_familia="55",
+                                                               preco="7,49"), sessao_consinco, "varejofacil")
+    assert proposta.situacao == m.GRAVADO and servico.ajustes_pendentes(proposta) == {"Preço de venda": "R$ 7,49"}
+    assert proposta.mensagem.endswith(
+        "Preço de venda: não foi gravado, porque o produto 1001 não está ativo para venda na empresa 1, segmento 1 do "
+        "Consinco. Ative o produto nesse segmento na tela do Consinco; depois abra o item e clique em Completar o "
+        "cadastro.")
+    assert "Corrija os campos" not in proposta.mensagem
+
+
 async def test_preco_que_ja_esta_no_consinco_nao_vai(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
     produto_vf(fake_vf, 1, "ARROZ")
     proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]

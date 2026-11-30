@@ -1,0 +1,81 @@
+Produto 16 (familia 102), gravado pelo SMProdutos em 20/11/2026 (produto 122 do VF). Teste de 30/11/2026:
+o segmento e gravado junto com a familia? Nenhuma rota de gravacao de familia ou produto tem campo de segmento.
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/SMProdutosAPI/api/v4/produtos/produtos-empresa?modelo.idProduto=16`:
+```json
+[
+    {
+        "NumeroEmpresa": 1,
+        "UFEmpresa": "CE",
+        "NumeroDivisao": 1,
+        "EmbalagemVenda": "UN",
+        "QtdeEmbVenda": 1.0,
+        "EmbalagemCompra": "UN",
+        "QtdeEmbCompra": 1.0,
+        "StatusCompra": "A",
+        "StatusVenda": "A",
+        "Comprador": "MODELO",
+        "CodigoAcessoPrincipal": "122",
+        "IdProduto": 16,
+        "IdFamilia": 102,
+        "IdProdutoBase": null,
+        "DataUltimaAtualizacao": "2026-11-26T07:01:44"
+    }
+]
+```
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/SMProdutosAPI/api/v4/produtos/embalagens-venda-produtos?modelo.idProduto=16&modelo.segmento=1`:
+```json
+[
+    {
+        "NumeroEmpresa": 1,
+        "Embalagens": [
+            {
+                "NumeroSegmento": 1,
+                "Embalagem": "UN",
+                "QtdEmbalagem": 1.0,
+                "Status": "A",
+                "CodigoAcesso": "122",
+                "PrecoVendaNormal": 0.0,
+                "PrecoVendaPromocao": 0.0,
+                "QtdMaxVenda": null,
+                "DataInicioPromocao": null,
+                "DataFimPromocao": null
+            }
+        ],
+        "CodigoAcessoPrincipal": "122",
+        "IdProduto": 16,
+        "IdFamilia": 102,
+        "IdProdutoBase": null,
+        "DataUltimaAtualizacao": "2026-11-26T07:01:44"
+    }
+]
+```
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Segmento`:
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "nroSegmento": 1,
+            "descricao": "SUPERMERCADO",
+            "status": "A",
+            "nroDivisao": 1
+        },
+        {
+            "nroSegmento": 2,
+            "descricao": "ECOMMERCE",
+            "status": "A",
+            "nroDivisao": 1
+        }
+    ]
+}
+```
+
+Atencao: o 16 e o 17 foram alterados depois pela tela do Consinco, entao este teste nao prova o que a API faz.
+Refazer com o produto 113, feito todo pelo C5Facil.
+
+Leitura: o produto 16 ja esta na empresa 1, divisao 1, segmento 1 (SUPERMERCADO), embalagem UN ativa. O Consinco
+liga o produto ao segmento sozinho, pela divisao da familia. Falta ver o segmento 2 (ECOMMERCE) e o produto 17
+(CadastrosEstruturais).

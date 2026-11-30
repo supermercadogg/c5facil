@@ -18,7 +18,7 @@ def preencher(fake):
     """Família 46 com um produto (como no Postman) e a família 55 sem produto."""
     id_camil = fake.fornecedores[0]["idFornecedor"]
     fake.familias[46] = {
-        "idFamilia": 46, "nomeFamilia": "CHOCOLATE NESTLE PRESTIGIO 33 G", "codNbmsh": "18063110", "codCest": 1700200,
+        "idFamilia": 46, "nomeFamilia": "CHOCOLATE NESTLE PRESTIGIO 33 G", "idMarca": 2, "codNbmsh": "18063110", "codCest": 1700200,
         "situacaoNfPis": "50", "situacaoNfCofins": "50", "situacaoNfPisSai": "01", "situacaoNfCofinsSai": "01",
         "codNatRec": 101,
         "familiaDivisao": [{"idFamilia": 46, "idDivisao": 1, "idTributacao": 999}],
@@ -73,11 +73,17 @@ async def test_sincroniza_tudo_do_consinco_sem_gravar_nada(fake_consinco, sessao
         "codigos": "7891000460207 (E)\n17891000460204 (D, emb. 30)\n89838 (I)",
         "embalagens": "UN 1\nCX 30 (inativa)",
         "fornecedores": f"{id_camil} CAMIL ALIMENTOS (principal)",
-        "ncm": "18063110", "cest": "1700200", "tributacao": "999 A DEFINIR", "cst_pis_entrada": "50", "cst_cofins_entrada": "50",
+        "marca": "2 NESTLE", "ncm": "18063110", "cest": "1700200", "tributacao": "999 A DEFINIR", "cst_pis_entrada": "50", "cst_cofins_entrada": "50",
         "cst_pis_saida": "01", "cst_cofins_saida": "01", "natureza_receita": "101",
     }
     assert so_familia["familia"] == 55 and so_familia["familia_nome"] == "OLEO DE SOJA"
     assert so_familia["produto"] is None and so_familia["codigos"] == "" and so_familia["tributacao"] == ""
+    assert so_familia["marca"] == ""
+
+
+def test_marca_sem_nome_na_lista_de_marcas():
+    assert servico._marca({"idMarca": 9}, {}) == "9"
+    assert servico._marca({"idMarca": 9, "marca": {"nomeMarca": "OUTRA"}}, {}) == "9 OUTRA"
 
 
 def test_tributacao_por_divisao():

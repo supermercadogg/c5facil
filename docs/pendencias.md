@@ -145,6 +145,8 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
    (`PageSize=500`), por consultas que ainda não foram testadas sem filtro. Confira no Postman:
    - `GET .../CadastrosEstruturaisAPI/api/v1/Familia?Expand=familiaEmbalagem,familiaFornecedor,familiaDivisao&Page=1&PageSize=500`:
      o `Expand` funciona na lista, e não só com `IdFamilia`? (A tributação vem de `familiaDivisao[].idTributacao`.)
+   - `GET .../CadastrosEstruturaisAPI/api/v1/Marca?Page=1&PageSize=500`: lê todas as marcas, com `hasNext`? (A marca
+     da família vem do `idMarca`, que veio `null` na família 46 em 23/10/2026.)
    - `GET .../CadastrosEstruturaisAPI/api/v1/Tributacao?Page=1&PageSize=500`: o nome da tributação vem em `descricao`?
    - `GET .../CadastrosEstruturaisAPI/api/v1/Produto?Page=1&PageSize=500`: devolve todos os produtos, com `hasNext`?
    - `GET .../CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo?Page=1&PageSize=500`: aceita sem nenhum filtro?
@@ -154,6 +156,22 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
      ou sem nada novo, então um limite menor que 500 não perde itens.)
    - Natureza da receita: o C5Facil mostra o `codNatRec` da família. Confira se é esse o campo da tela do Consinco
      (há também `seqNatRec`).
+
+## Dados do fornecedor pelo XML da NF-e (implementado em 30/11/2026)
+
+Conferir com notas de verdade na pasta `/srv/nfe-xml`:
+
+1. Resolvido (30/11/2026, amostra de 12 notas da pasta e 61 itens, só leitura no VF): o `sequencial` do item na nota do
+   VF é o `nItem` do XML. 25 itens bateram também pelo código de barras, 27 não têm EAN no XML e 9 têm um EAN que não
+   está no VF (pão, salgados congelados, carne: produtos com código próprio); em nenhum o número apontou outro item.
+2. `sort` em `GET /v1/compra/notas-fiscais`: se funcionar (ex.: `sort=-dataOperacao`), dá para ler só as notas mais
+   recentes em vez de todas as notas do produto (um produto da amostra tem 159). Hoje o C5Facil lê todas e guarda as 10
+   mais recentes de cada fornecedor; as mais antigas ainda são achadas nos XMLs pela referência e pelo código de barras.
+3. De onde vêm os XMLs para a pasta (sistema fiscal, e-mail das notas, contador). A API do VF não entrega o XML.
+4. Resolvido (30/11/2026, só leitura no VF): a referência do fornecedor no VF (`GET /v1/produto/produtos/{id}/
+   fornecedores`) é o `cProd` do XML. Em 55 itens da pasta, 36 iguais, 14 iguais sem os zeros da frente e 5
+   diferentes; todo emitente estava na lista de fornecedores do produto. A nota do VF traz o `fornecedorId`. Em 25
+   produtos, 21 têm um fornecedor, 3 têm dois e 1 tem cinco; o cruzamento leva até 0,12 s por proposta.
 
 ## Numeração de família e produto (cadastro só pelo CadastrosEstruturais)
 
@@ -217,6 +235,24 @@ O método usado fica na coluna `metodo_cadastro` da auditoria. A ordem e as regr
 1. Na tela do Consinco, comparar o produto 17 (família 112, só CadastrosEstruturais) com o 16 (SMProdutos):
    o SMProdutos pode gravar mais coisas (produto por empresa, situação de compra e venda, segmento). Ver também se o
    PDV acha o produto 17 pelo código 900000017.
+   - Segmento (30/11/2026,
+     [testes-postman/consinco_get_SMProdutosAPI_produto16_empresa_segmento.txt](testes-postman/consinco_get_SMProdutosAPI_produto16_empresa_segmento.txt)):
+     nenhuma rota de gravação de família ou produto tem campo de segmento (só o POST de preço tem `nroSegmento`).
+     O produto 16 aparece no segmento 1 (SUPERMERCADO), mas não vale como prova: o 16 e o 17 foram alterados
+     depois pela tela do Consinco. A divisão 1 tem os segmentos 1 (SUPERMERCADO) e 2 (ECOMMERCE).
+   - Produto 113 (feito todo pelo C5Facil em 26/11/2026, família nova 177): `produtos-empresa` e
+     `embalagens-venda-produtos` com segmento 1 e 2 voltam 200 com lista vazia, e na tela os dois segmentos estão
+     desativados. O preço dele deu 400 "Produto escolhido não tem vínculo com a empresa/segmento escolhida ou está
+     inativa para venda" (auditoria 369).
+   - Pela auditoria, até 26/11 13:16 o preço entrava logo depois do produto, mesmo em família nova (produtos 100 e
+     106). Desde 26/11 17:32 (produto 108), o produto de família nova fica sem segmento e o preço só entra depois que
+     alguém ativa o segmento na tela (a nova tentativa dá certo segundos ou dias depois). Produto em família
+     existente continua entrando com o segmento. O POST do produto do 106 e o do 113 são iguais, fora descrição,
+     códigos e embalagens; então algo mudou do lado do Consinco nessa tarde. O segmento 2 (ECOMMERCE) foi criado
+     em 26/11/2026: desde então, o produto de família nova não fica ativo em nenhum dos dois segmentos. Perguntar à
+     TOTVS ou ao consultor como o Consinco escolhe os segmentos em que o produto novo nasce ativo, agora que a divisão
+     1 tem dois, e se dá para voltar a ativar sozinho (pelo menos no SUPERMERCADO). Para comparar os dois segmentos,
+     ler `GET .../CadastrosEstruturaisAPI/api/v1/Empresa/empresa-segmento`.
 2. `POST /Familia/categoria` (hoje a categoria fica fora da importação; só se a equipe quiser).
 3. Opcional: o valor atual das sequências, com o DBA
    (`select sequence_name, last_number, cache_size from user_sequences where sequence_name like 'S_SEQ%'`).

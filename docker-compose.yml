@@ -20,6 +20,9 @@ services:
       DATABASE_URL: postgresql+asyncpg://c5facil:${DB_SENHA:-c5facil}@db:5432/c5facil
     ports:
       - "8000:8000"
+    volumes:
+      # XMLs das NF-e de entrada: o C5Facil so le (ro)
+      - ${NFE_XML_DIR:-/srv/nfe-xml}:/dados/nfe-xml:ro
     depends_on:
       db:
         condition: service_healthy

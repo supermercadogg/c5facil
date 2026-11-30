@@ -29,7 +29,23 @@ def _reais(valor) -> str:
     return f"R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def _data_br(valor) -> str:
+    """"2026-11-11" -> "11/11/2026"; o que não for data volta como veio."""
+    texto = str(valor or "")[:10]
+    partes = texto.split("-")
+    return "/".join(reversed(partes)) if len(partes) == 3 and all(p.isdigit() for p in partes) else texto
+
+
+def _quantidade(valor) -> str:
+    """12.0 -> "12"; 0.5 -> "0,5"."""
+    if not isinstance(valor, (int, float)):
+        return str(valor or "")
+    return f"{valor:g}".replace(".", ",")
+
+
 templates.env.filters["reais"] = _reais
+templates.env.filters["data_br"] = _data_br
+templates.env.filters["quantidade"] = _quantidade
 
 
 class PrecisaEntrar(Exception):
