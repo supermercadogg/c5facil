@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% from "_info.html" import info %}
+{% block titulo %}Listagem de produtos e famílias · C5Facil{% endblock %}
+{% block largura %}largo{% endblock %}
+{% block conteudo %}
+{% set andamento = ultima and ultima.situacao == 'andamento' %}
+<div class="cabecalho-listagem">
+  <div>
+    <h1>Listagem de produtos e famílias</h1>
+    <p class="dica">
+      {% if concluida %}
+        Cópia do Consinco feita em {{ concluida.concluido_em.strftime('%d/%m/%Y %H:%M') }} por {{ concluida.iniciado_por }}:
+        {{ concluida.familias }} família(s) e {{ concluida.produtos }} produto(s). O que mudar no Consinco depois disso só
+        aparece aqui na próxima sincronização.
+      {% else %}
+        A listagem ainda está vazia. Clique em “Sincronizar com o Consinco” para trazer as famílias e os produtos.
+      {% endif %}
+    </p>
+  </div>
+  <form method="post" action="/listagem/sincronizar">
+    <button type="submit" {{ 'disabled' if andamento }}>Sincronizar com o Consinco</button>
+  </form>
+</div>
+
+{% if andamento %}
+  <div class="aviso" id="situacao-sinc" data-andamento="1">Sincronizando: <span id="etapa-sinc">{{ ultima.etapa }}</span>.
+    A tabela abaixo ainda é a da sincronização anterior; a página atualiza sozinha quando terminar.</div>
+{% elif ultima and ultima.situacao == 'erro' %}
+  <div class="aviso erro">{{ ultima.mensagem }}</div>
+{% endif %}
+
+<div class="barra-listagem">
+  <label class="busca-rapida">Busca rápida
+    <input type="search" id="busca-rapida" placeholder="Digite parte de qualquer coluna: nome, código, NCM, fornecedor…" autocomplete="off">
+  </label>
+  <button type="button" class="secundario" id="limpar-filtros">Limpar filtros</button>
+  <span id="contagem" class="dica" aria-live="polite"></span>
+</div>
+<p class="dica">Clique no título de uma coluna para ordenar (de novo, inverte). Nos filtros das colunas, comece com
+  <strong>=</strong> para o valor exato (ex.: =46).</p>
+
+<div class="tabela-rolagem">
+  <table class="listagem" id="listagem">
+    <thead>
+      <tr>
+        {% for chave, titulo, tipo in colunas %}
+        <th data-coluna="{{ chave }}" data-tipo="{{ tipo }}" aria-sort="none"><button type="button" class="ordenar">{{ titulo }}<span class="seta" aria-hidden="true"></span></button>{{ info('lista:' ~ chave) }}</th>
+        {% endfor %}
+      </tr>
+      <tr class="filtros-coluna">
+        {% for chave, titulo, tipo in colunas %}
+        <th><input type="search" data-filtro="{{ chave }}" placeholder="Filtrar" aria-label="Filtrar {{ titulo }}" autocomplete="off"></th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody id="linhas"><tr><td colspan="{{ colunas|length }}">Carregando…</td></tr></tbody>
+  </table>
+</div>
+<div class="paginacao">
+  <button type="button" class="secundario" id="pagina-anterior">‹ Anterior</button>
+  <span id="pagina-atual"></span>
+  <button type="button" class="secundario" id="pagina-seguinte">Próxima ›</button>
+</div>
+
+<script>
+(function () {
+  var POR_PAGINA = 100;
+  var cabecalhos = Array.prototype.slice.call(document.querySelectorAll("#listagem th[data-coluna]"));
+  var colunas = cabecalhos.map(function (th) { return { chave: th.dataset.coluna, tipo: th.dataset.tipo }; });
+  var filtros = Array.prototype.slice.call(document.querySelectorAll("[data-filtro]"));
+  var busca = document.getElementById("busca-rapida");
+  var corpo = document.getElementById("linhas");
+  var ordenador = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
+  var reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  var linhas = [], visiveis = [], pagina = 0, ordem = { chave: null, direcao: 1 };
+
+  function normal(texto) {
+    return String(texto).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  }
+  function exibir(coluna, valor) {
+    if (valor === null || valor === undefined) return "";
+    if (coluna.chave === "preco") return reais.format(valor);
+    return String(valor);
+  }
+
+  function preparar(dados) {
+    linhas = dados.map(function (bruta) {
+      var l = { bruta: bruta, texto: {}, normal: {} };
+      colunas.forEach(function (c) {
+        l.texto[c.chave] = exibir(c, bruta[c.chave]);
+        l.normal[c.chave] = normal(l.texto[c.chave]);
+      });
+      l.tudo = colunas.map(function (c) { return l.normal[c.chave]; }).join("\n");
+      return l;
+    });
+  }
+
+  function comparar(coluna) {
+    return function (a, b) {
+      var x = a.bruta[coluna.chave], y = b.bruta[coluna.chave];
+      var vazioX = x === null || x === undefined || x === "", vazioY = y === null || y === undefined || y === "";
+      if (vazioX || vazioY) return vazioX === vazioY ? 0 : (vazioX ? 1 : -1);  // vazios sempre no fim
+      var r = coluna.tipo === "numero" ? Number(x) - Number(y) : ordenador.compare(a.texto[coluna.chave], b.texto[coluna.chave]);
+      return r * ordem.direcao;
+    };
+  }
+
+  function aplicar() {
+    var palavras = normal(busca.value).split(/\s+/).filter(Boolean);
+    var ativos = filtros.map(function (f) { return { chave: f.dataset.filtro, valor: normal(f.value) }; })
+      .filter(function (f) { return f.valor; });
+    visiveis = linhas.filter(function (l) {
+      return palavras.every(function (p) { return l.tudo.indexOf(p) >= 0; }) && ativos.every(function (f) {
+        var celula = l.normal[f.chave];
+        return f.valor.charAt(0) === "=" ? celula === f.valor.slice(1).trim() : celula.indexOf(f.valor) >= 0;
+      });
+    });
+    var coluna = colunas.filter(function (c) { return c.chave === ordem.chave; })[0];
+    if (coluna) visiveis.sort(comparar(coluna));
+    pagina = 0;
+    mostrar();
+  }
+
+  function mostrar() {
+    var paginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
+    pagina = Math.min(pagina, paginas - 1);
+    var fragmento = document.createDocumentFragment();
+    visiveis.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA).forEach(function (l) {
+      var tr = document.createElement("tr");
+      colunas.forEach(function (c) {
+        var td = document.createElement("td");
+        td.textContent = l.texto[c.chave];
+        if (c.tipo === "numero") td.className = "numero";
+        tr.appendChild(td);
+      });
+      fragmento.appendChild(tr);
+    });
+    if (!visiveis.length) {
+      var tr = document.createElement("tr"), td = document.createElement("td");
+      td.colSpan = colunas.length;
+      td.textContent = linhas.length ? "Nenhuma linha com esses filtros." : "Nada sincronizado ainda.";
+      tr.appendChild(td);
+      fragmento.appendChild(tr);
+    }
+    corpo.replaceChildren(fragmento);
+    var total = linhas.length.toLocaleString("pt-BR"), achadas = visiveis.length.toLocaleString("pt-BR");
+    document.getElementById("contagem").textContent =
+      visiveis.length === linhas.length ? total + " linha(s)" : achadas + " de " + total + " linha(s)";
+    document.getElementById("pagina-atual").textContent = "Página " + (pagina + 1) + " de " + paginas;
+    document.getElementById("pagina-anterior").disabled = pagina === 0;
+    document.getElementById("pagina-seguinte").disabled = pagina >= paginas - 1;
+  }
+
+  var espera;
+  function aoDigitar() { clearTimeout(espera); espera = setTimeout(aplicar, 150); }
+  busca.addEventListener("input", aoDigitar);
+  filtros.forEach(function (f) { f.addEventListener("input", aoDigitar); });
+  document.getElementById("limpar-filtros").addEventListener("click", function () {
+    busca.value = "";
+    filtros.forEach(function (f) { f.value = ""; });
+    aplicar();
+  });
+  cabecalhos.forEach(function (th) {
+    th.querySelector(".ordenar").addEventListener("click", function () {
+      ordem.direcao = ordem.chave === th.dataset.coluna ? -ordem.direcao : 1;
+      ordem.chave = th.dataset.coluna;
+      cabecalhos.forEach(function (outro) {
+        outro.setAttribute("aria-sort", outro === th ? (ordem.direcao === 1 ? "ascending" : "descending") : "none");
+      });
+      aplicar();
+    });
+  });
+  document.getElementById("pagina-anterior").addEventListener("click", function () { pagina--; mostrar(); });
+  document.getElementById("pagina-seguinte").addEventListener("click", function () { pagina++; mostrar(); });
+
+  fetch("/listagem/dados", { headers: { Accept: "application/json" } })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (dados) { preparar(dados.linhas); aplicar(); })
+    .catch(function () {
+      corpo.innerHTML = "";
+      var tr = document.createElement("tr"), td = document.createElement("td");
+      td.colSpan = colunas.length;
+      td.textContent = "Não foi possível carregar a listagem. Recarregue a página; se repetir, entre de novo no C5Facil.";
+      tr.appendChild(td);
+      corpo.appendChild(tr);
+    });
+
+  var situacao = document.getElementById("situacao-sinc");
+  if (situacao) {
+    setInterval(function () {
+      fetch("/listagem/situacao").then(function (r) { return r.json(); }).then(function (s) {
+        if (s.situacao !== "andamento") { window.location.reload(); return; }
+        document.getElementById("etapa-sinc").textContent = s.etapa;
+      }).catch(function () {});
+    }, 3000);
+  }
+})();
+</script>
+{% endblock %}

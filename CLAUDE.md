@@ -9,7 +9,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   campos editáveis; o operador ajusta, aprova ou rejeita. Grava-se exatamente a versão aprovada.
   Não existe gravação em lote sem aprovação item a item.
 - **O Consinco é a verdade.** Consulte o Consinco antes de decidir. O banco local guarda só fluxo de trabalho
-  (lotes, propostas, auditoria, configuração) e nunca é fonte de cadastro.
+  (lotes, propostas, auditoria, configuração) e nunca é fonte de cadastro. A exceção são as tabelas `catalogo_*`,
+  cópia do Consinco só para a tela de listagem: nenhuma decisão de gravação lê delas.
 - **Fontes externas são somente leitura.** O conector do VF bloqueia tudo que não for GET (exceto o login).
   Nunca adicione rota de escrita no VF.
 - **Nada é apagado automaticamente**, nem no Consinco nem no VF. Não use rotas DELETE.
@@ -90,6 +91,14 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
     Com `precos_gravacao` = indisponivel, não vai.
   - A sincronização de preços recebe uma lista de códigos (id do VF ou código auxiliar), como a importação. A auditoria
     de cada preço usa a referência `preco:{id do VF}` nos dois lugares.
+- Listagem de produtos e famílias (`/listagem`): o botão "Sincronizar com o Consinco" lê tudo, página por página
+  (`todas_familias`, `todos_produtos`, `todos_codigos`, `todos_fornecedores`, `todas_tributacoes`, `todos_precos` em `consinco.py`), e troca
+  a cópia local (`catalogo_familia`, `catalogo_produto`) numa transação só, quando a leitura inteira deu certo; se
+  parar no meio, fica a cópia anterior. Uma linha por produto com os dados da família; família sem produto aparece
+  sozinha. Os dados vão para a tela em JSON (`/listagem/dados`), e busca, filtros, ordenação e páginas são no
+  navegador. O preço é o de venda na empresa, segmento e embalagem dos parâmetros `precos_*_consinco`. A tributação é a da divisão da
+  família (`familiaDivisao[].idTributacao`, com o nome do `GET /api/v1/Tributacao`); com mais de uma divisão, uma por
+  divisão.
 - Novas fontes (CSV, XLS, SysPDV, outro Consinco) implementam o protocolo em `app/fontes/base.py`
   e reaproveitam o mesmo pipeline de propostas.
 
@@ -100,6 +109,7 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - `app/importacao/` — prepara propostas de cadastro e grava a versão aprovada (`fornecedor.py`: cadastro do fornecedor;
   `estruturais.py`: cadastro do produto pelo CadastrosEstruturais).
 - `app/precos/` — compara preços Consinco × fonte e grava os aprovados.
+- `app/listagem/` — sincroniza a cópia de famílias e produtos do Consinco e monta as linhas da listagem.
 - `app/web/` + `app/templates/` — telas (FastAPI + Jinja2). `app/web/campos_api.py` diz de que campo JSON do VF vem e
   para que campo do Consinco vai cada campo da tela (ícone "i", macro `templates/_info.html`). Ao mudar um mapeamento,
   um parâmetro ou um campo de tela, atualize esse mapa (`tests/test_campos_api.py` cobra as chaves).

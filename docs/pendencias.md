@@ -141,6 +141,19 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
 4. **Código auxiliar LITERAL do VF** (código curto, que não é EAN) gravado como `E`: o Consinco aceita, ou confere o
    dígito do EAN? E com que zeros: o VF guarda `00000000043569`, e hoje o C5Facil tira só o primeiro zero (regra do
    EAN-13) e mandaria `0000000043569`. O PDV acha o produto pelo `43569`?
+5. **Listagem de produtos e famílias** (implementada em 28/11/2026): a sincronização lê tudo, página por página
+   (`PageSize=500`), por consultas que ainda não foram testadas sem filtro. Confira no Postman:
+   - `GET .../CadastrosEstruturaisAPI/api/v1/Familia?Expand=familiaEmbalagem,familiaFornecedor,familiaDivisao&Page=1&PageSize=500`:
+     o `Expand` funciona na lista, e não só com `IdFamilia`? (A tributação vem de `familiaDivisao[].idTributacao`.)
+   - `GET .../CadastrosEstruturaisAPI/api/v1/Tributacao?Page=1&PageSize=500`: o nome da tributação vem em `descricao`?
+   - `GET .../CadastrosEstruturaisAPI/api/v1/Produto?Page=1&PageSize=500`: devolve todos os produtos, com `hasNext`?
+   - `GET .../CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo?Page=1&PageSize=500`: aceita sem nenhum filtro?
+   - `GET .../CadastrosEstruturaisAPI/api/v1/Fornecedor?Page=1&PageSize=500`.
+   - `GET .../SMProdutosAPI/api/v4/produtos/precos-produtos?modelo.nroEmpresa=1&modelo.numeroSegmento=1&modelo._pageNo=1&modelo._pageSize=500`:
+     a primeira página é a 1 (e não a 0)? Qual o tamanho máximo da página? (O C5Facil lê até vir uma página vazia
+     ou sem nada novo, então um limite menor que 500 não perde itens.)
+   - Natureza da receita: o C5Facil mostra o `codNatRec` da família. Confira se é esse o campo da tela do Consinco
+     (há também `seqNatRec`).
 
 ## Numeração de família e produto (cadastro só pelo CadastrosEstruturais)
 

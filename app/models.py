@@ -1,8 +1,10 @@
-"""Tabelas locais. Guardam fluxo de trabalho e configuração; nunca são fonte de cadastro."""
+"""Tabelas locais. Guardam fluxo de trabalho e configuração; nunca são fonte de cadastro.
+
+As tabelas catalogo_* são uma cópia do Consinco só para a tela de listagem: nenhuma decisão de gravação lê delas."""
 
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -93,6 +95,54 @@ class Proposta(Base):
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
 
     lote: Mapped[Lote] = relationship(back_populates="propostas")
+
+
+class Sincronizacao(Base):
+    """Uma leitura completa de famílias e produtos do Consinco para a listagem."""
+
+    __tablename__ = "sincronizacao"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    iniciado_por: Mapped[str] = mapped_column(String(100))
+    iniciado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    concluido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    situacao: Mapped[str] = mapped_column(String(20), default="andamento")  # andamento | pronto | erro
+    etapa: Mapped[str] = mapped_column(String(200), default="")
+    mensagem: Mapped[str] = mapped_column(Text, default="")
+    familias: Mapped[int] = mapped_column(Integer, default=0)
+    produtos: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class CatalogoFamilia(Base):
+    """Cópia de uma família do Consinco, gravada na última sincronização que terminou. Só para a listagem."""
+
+    __tablename__ = "catalogo_familia"
+
+    id_familia: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    nome: Mapped[str] = mapped_column(String(200), default="")
+    ncm: Mapped[str] = mapped_column(String(20), default="")
+    cest: Mapped[str] = mapped_column(String(20), default="")
+    cst_pis_entrada: Mapped[str] = mapped_column(String(5), default="")
+    cst_cofins_entrada: Mapped[str] = mapped_column(String(5), default="")
+    cst_pis_saida: Mapped[str] = mapped_column(String(5), default="")
+    cst_cofins_saida: Mapped[str] = mapped_column(String(5), default="")
+    natureza_receita: Mapped[str] = mapped_column(String(20), default="")
+    tributacoes: Mapped[list | None] = mapped_column(JSON, default=list)
+    embalagens: Mapped[list | None] = mapped_column(JSON(none_as_null=True))  # [{embalagem, qtd, ativa}]
+    fornecedores: Mapped[list | None] = mapped_column(JSON(none_as_null=True))  # [{id, nome, documento, principal}]
+
+
+class CatalogoProduto(Base):
+    """Cópia de um produto do Consinco, gravada na última sincronização que terminou. Só para a listagem."""
+
+    __tablename__ = "catalogo_produto"
+
+    id_produto: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    id_familia: Mapped[int | None] = mapped_column(Integer, index=True)
+    descricao_completa: Mapped[str] = mapped_column(String(200), default="")
+    descricao_reduzida: Mapped[str] = mapped_column(String(100), default="")
+    preco: Mapped[float | None] = mapped_column(Float)
+    codigos: Mapped[list | None] = mapped_column(JSON(none_as_null=True))  # [{codigo, tipo, embalagem, venda}]
 
 
 # Situações de uma proposta

@@ -17,6 +17,7 @@ from app.conectores.http import itens, ler, texto_resposta
 
 SISTEMA = "Consinco"
 TAMANHO_PAGINA = 500
+LIMITE_PAGINAS = 2000  # 1 milhão de itens; mais que isso é a API ignorando o número da página
 
 # Cadastro pelo CadastrosEstruturaisAPI: parte -> rota do POST (só inclusão; nada de PATCH ou DELETE aqui).
 ROTAS_CADASTRO = {
@@ -238,6 +239,63 @@ class SessaoConsinco:
                 break
             pagina += 1
         return sorted(achadas, key=lambda f: (sem_acento(f["nomeFamilia"]), f["idFamilia"]))
+
+    # --- leitura de tudo, página por página (listagem de produtos e famílias) ---
+
+    async def _todas_paginas(self, url: str, params: dict, *, chave, pagina: str = "Page", tamanho: str = "PageSize",
+                             ao_ler=None) -> list[dict]:
+        """Lê todas as páginas de uma consulta. Para quando a página vem vazia, quando hasNext é falso ou quando uma
+        página não traz nada novo (proteção contra API que ignora o número da página). `chave` diz o que identifica
+        um item; `ao_ler(total)` é chamado depois de cada página, para mostrar o andamento."""
+        vistos: dict = {}
+        numero = 1
+        while True:
+            dados = await self._get(url, {**params, pagina: numero, tamanho: TAMANHO_PAGINA})
+            lote = itens(dados) if dados is not None else []
+            novos = 0
+            for item in lote:
+                if isinstance(item, dict) and chave(item) not in vistos:
+                    vistos[chave(item)] = item
+                    novos += 1
+            if ao_ler:
+                await ao_ler(len(vistos))
+            if not lote or not novos or (isinstance(dados, dict) and dados.get("hasNext") is False):
+                return list(vistos.values())
+            if numero >= LIMITE_PAGINAS:
+                raise ErroConector(f"O Consinco devolveu mais de {LIMITE_PAGINAS} páginas em {url}; a leitura parou. "
+                                   "Avise o suporte.")
+            numero += 1
+
+    async def todas_familias(self, ao_ler=None) -> list[dict]:
+        return await self._todas_paginas(
+            f"{self._c.cadastros_url}/api/v1/Familia", {"Expand": "familiaEmbalagem,familiaFornecedor,familiaDivisao"},
+            chave=lambda f: f.get("idFamilia"), ao_ler=ao_ler)
+
+    async def todos_produtos(self, ao_ler=None) -> list[dict]:
+        return await self._todas_paginas(f"{self._c.cadastros_url}/api/v1/Produto", {},
+                                         chave=lambda p: p.get("idProduto"), ao_ler=ao_ler)
+
+    async def todos_codigos(self, ao_ler=None) -> list[dict]:
+        return await self._todas_paginas(
+            f"{self._c.cadastros_url}/api/v1/Produto/produto-codigo", {},
+            chave=lambda c: (c.get("idProduto"), c.get("codigoAcesso"), c.get("tipoCodigo"), c.get("qtdPorEmbalagem"),
+                             c.get("cgcFornecedor")),
+            ao_ler=ao_ler)
+
+    async def todos_fornecedores(self, ao_ler=None) -> list[dict]:
+        return await self._todas_paginas(f"{self._c.cadastros_url}/api/v1/Fornecedor", {},
+                                         chave=lambda f: f.get("idFornecedor"), ao_ler=ao_ler)
+
+    async def todas_tributacoes(self, ao_ler=None) -> list[dict]:
+        return await self._todas_paginas(f"{self._c.cadastros_url}/api/v1/Tributacao", {},
+                                         chave=lambda t: t.get("idTributacao"), ao_ler=ao_ler)
+
+    async def todos_precos(self, nro_empresa: int, nro_segmento: int, ao_ler=None) -> list[dict]:
+        return await self._todas_paginas(
+            f"{self._c.produtos_url}/api/v4/produtos/precos-produtos",
+            {"modelo.nroEmpresa": nro_empresa, "modelo.numeroSegmento": nro_segmento},
+            chave=lambda p: (p.get("IdProduto"), p.get("Embalagem"), p.get("NumeroEmpresa"), p.get("NumeroSegmento")),
+            pagina="modelo._pageNo", tamanho="modelo._pageSize", ao_ler=ao_ler)
 
     async def divisao_da_familia(self, id_familia: int, id_divisao: int) -> dict | None:
         familia = await self.familia(id_familia, expandir="familiaDivisao") or {}

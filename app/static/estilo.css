@@ -122,3 +122,29 @@ form.compacto .previa { margin: 0 0 10px; }
 .grade.quatro > .caixas { display: flex; flex-wrap: nowrap; align-items: center; gap: 24px; padding-top: 14px; }
 form.compacto label.caixa { margin: 0; font-weight: 600; }
 fieldset.familia.existente .so-familia-nova { display: none; }
+
+/* Listagem de produtos e famílias */
+main.largo { max-width: none; }
+.cabecalho-listagem { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.cabecalho-listagem h1 { margin-bottom: 4px; }
+.cabecalho-listagem .dica { margin: 0 0 12px; max-width: 900px; }
+.barra-listagem { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.barra-listagem .busca-rapida { flex: 1 1 360px; max-width: 640px; margin: 0; }
+.barra-listagem button { padding: 7px 14px; }
+.tabela-rolagem { overflow: auto; max-height: calc(100vh - 290px); min-height: 320px; border: 1px solid var(--borda);
+  border-radius: 8px; background: var(--cartao); }
+table.listagem { font-size: .82rem; background: none; }
+table.listagem thead { position: sticky; top: 0; z-index: 2; background: #eef1f5; }
+table.listagem th { white-space: nowrap; padding: 6px 8px; border-bottom: 1px solid var(--borda); }
+table.listagem tr.filtros-coluna th { padding-top: 0; }
+table.listagem th[aria-sort="ascending"] .seta::after { content: " ▲"; }
+table.listagem th[aria-sort="descending"] .seta::after { content: " ▼"; }
+table.listagem button.ordenar { background: none; color: var(--texto); padding: 0; font-weight: 700; font-size: inherit; }
+table.listagem button.ordenar:hover { color: var(--primaria); }
+table.listagem [data-filtro] { min-width: 70px; padding: 3px 6px; margin: 0; font-size: .8rem; }
+table.listagem td { padding: 5px 8px; white-space: pre; }  /* uma linha por valor; listas, uma por item */
+table.listagem td.numero { text-align: right; white-space: nowrap; }
+table.listagem tbody tr:hover { background: #f6f8fb; }
+.paginacao { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.paginacao button { padding: 5px 12px; }
+.paginacao button:disabled, button:disabled { opacity: .5; cursor: default; }

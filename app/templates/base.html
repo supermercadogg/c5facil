@@ -17,6 +17,7 @@
         <a href="/importacao/varejo-facil">Varejo Fácil</a>
         <a href="/precos">Sincronização de preços</a>
       </details>
+      <a href="/listagem">Listagem de produtos e famílias</a>
       <a href="/configuracoes">Configurações</a>
       <a href="/auditoria">Histórico de gravações</a>
     </nav>
@@ -26,7 +27,7 @@
     </form>
     {% endif %}
   </header>
-  <main>
+  <main class="{% block largura %}{% endblock %}">
     {% if aviso %}<div class="aviso {{ aviso.tipo }}">{{ aviso.texto }}</div>{% endif %}
     {% block conteudo %}{% endblock %}
   </main>

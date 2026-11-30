@@ -82,6 +82,8 @@ class FakeConsinco:
         self.codigos: list[dict] = []  # {idProduto, idFamilia, codigoAcesso, tipoCodigo}
         # A família 55 já existe (os testes de "família existente" usam ela).
         self.familias: dict[int, dict] = {55: {"idFamilia": 55, "nomeFamilia": "OLEO DE SOJA"}}
+        self.tributacoes: list[dict] = [{"idTributacao": 999, "descricao": "A DEFINIR", "status": "A"},
+                                        {"idTributacao": 1, "descricao": "TRIBUTADO 18%", "status": "A"}]
         self.precos: dict[int, list[dict]] = {}
         self.fornecedores: list[dict] = []  # formato do GET /api/v1/Fornecedor
         self.pessoas: list[dict] = []  # formato do GET /api/v1/Pessoa
@@ -137,6 +139,8 @@ class FakeConsinco:
                     "Produto/produto-codigo": self._codigo_novo}[rota_cad](json.loads(req.content))
         if req.method == "POST" and rota_cad in LISTAS_DA_FAMILIA:
             return self._na_familia(LISTAS_DA_FAMILIA[rota_cad], json.loads(req.content))
+        if url == f"{CAD}/api/v1/Produto" and req.method == "GET" and "IdProdutoImportacaoErp" not in p:
+            return self._pagina(self.produtos, p)  # lista paginada, sem filtro (listagem)
         if url == f"{CAD}/api/v1/Produto" and req.method == "GET":
             achados = [x for x in self.produtos if str(x.get("idProdutoImportacaoERP")) == p.get("IdProdutoImportacaoErp")]
             return httpx.Response(200, json={"hasNext": False, "items": achados})
@@ -177,6 +181,8 @@ class FakeConsinco:
             # Como no Consinco (docs/testes-postman/consinco_get_CadastrosEstruturaisAPI_ncm.txt): só dígitos, filtro exato.
             achados = [{"codNcm": n, "status": st} for n, st in self.ncms.items() if n == cod]
             return httpx.Response(200, json={"hasNext": False, "items": achados})
+        if url == f"{CAD}/api/v1/Tributacao":
+            return self._pagina(self.tributacoes, p)
         if url == f"{CAD}/api/v1/Familia" and "IdFamiliaImportacaoErp" in p:
             achadas = [f for f in self.familias.values()
                        if str(f.get("idFamiliaImportacaoErp")) == p["IdFamiliaImportacaoErp"]]
@@ -203,6 +209,8 @@ class FakeConsinco:
             for op in json.loads(req.content):
                 divisao[op["path"].strip("/")] = op["value"]
             return httpx.Response(200, json=divisao)
+        if url == f"{CAD}/api/v1/Fornecedor" and req.method == "GET" and "CpfCnpjFornecedor" not in p:
+            return self._pagina(self.fornecedores, p)
         if url == f"{CAD}/api/v1/Fornecedor" and req.method == "GET":
             doc = p.get("CpfCnpjFornecedor", "")
             achados = [f for f in self.fornecedores
@@ -240,6 +248,10 @@ class FakeConsinco:
         if url == f"{PROD}/api/v4/produtos/precos-produtos":
             if self.resposta_ler_preco is not None:
                 return self.resposta_ler_preco
+            if "modelo.idProduto" not in p:  # todos, como o SMProdutos: lista pura, sem hasNext
+                todos = [linha for linhas in self.precos.values() for linha in linhas]
+                pagina, tamanho = int(p["modelo._pageNo"]), int(p["modelo._pageSize"])
+                return httpx.Response(200, json=todos[(pagina - 1) * tamanho: pagina * tamanho])
             return httpx.Response(200, json=self.precos.get(int(p["modelo.idProduto"]), []))
         if url == f"{PROD}/api/v4/produtos/produto" and req.method == "POST":
             if isinstance(self.resposta_post, Exception):
@@ -262,6 +274,12 @@ class FakeConsinco:
             return httpx.Response(201, json={"seqProduto": self.proximo_produto, "seqFamilia": familia})
         return httpx.Response(404)
 
+
+    @staticmethod
+    def _pagina(todos: list[dict], p: dict) -> httpx.Response:
+        pagina, tamanho = int(p.get("Page", 1)), int(p.get("PageSize", 20))
+        return httpx.Response(200, json={"hasNext": pagina * tamanho < len(todos),
+                                         "items": todos[(pagina - 1) * tamanho: pagina * tamanho]})
 
     # --- POSTs do cadastro pelo CadastrosEstruturais (formato das respostas de 20/11/2026) ---
 

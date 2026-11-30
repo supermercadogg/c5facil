@@ -431,6 +431,43 @@ CAMPOS["vf:referencia no fornecedor"] = {
     "vf": [(VF_FORNECEDORES, "referencia")], "consinco": [], "obs": "Ainda fora da importação (seria TipoCodigo F).",
 }
 
+# Listagem de produtos e famílias (app/listagem/servico.py): só leitura do Consinco, página por página.
+L_FAMILIA = "GET CadastrosEstruturaisAPI/api/v1/Familia?Expand=familiaEmbalagem,familiaFornecedor,familiaDivisao&Page={n}&PageSize=500"
+L_PRODUTO = "GET CadastrosEstruturaisAPI/api/v1/Produto?Page={n}&PageSize=500"
+L_CODIGO = "GET CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo?Page={n}&PageSize=500"
+L_TRIBUTACAO = "GET CadastrosEstruturaisAPI/api/v1/Tributacao?Page={n}&PageSize=500"
+L_FORNECEDOR = "GET CadastrosEstruturaisAPI/api/v1/Fornecedor?Page={n}&PageSize=500"
+L_PRECO = ("GET SMProdutosAPI/api/v4/produtos/precos-produtos?modelo.nroEmpresa={emp}&modelo.numeroSegmento={seg}"
+           "&modelo._pageNo={n}&modelo._pageSize=500")
+_LISTA = {
+    "familia": ([(L_FAMILIA, "idFamilia"), (L_PRODUTO, "idFamilia")], ""),
+    "familia_nome": ([(L_FAMILIA, "nomeFamilia")], ""),
+    "produto": ([(L_PRODUTO, "idProduto")], "Família sem produto aparece numa linha com o produto vazio."),
+    "descricao_completa": ([(L_PRODUTO, "descricaoCompleta")], ""),
+    "descricao_reduzida": ([(L_PRODUTO, "descricaoReduzida")], ""),
+    "preco": ([(L_PRECO, "PrecoVenda (IdProduto, Embalagem)")],
+              "Preço de venda na empresa, segmento e embalagem dos parâmetros precos_empresa_consinco, "
+              "precos_segmento_consinco e precos_embalagem_consinco."),
+    "codigos": ([(L_CODIGO, "codigoAcesso, tipoCodigo, qtdPorEmbalagem (idProduto)")],
+                "Entre parênteses, o tipo do código (E = EAN, I = transição, B = interno, F = fornecedor) e a "
+                "embalagem quando não é 1."),
+    "embalagens": ([(L_FAMILIA, "familiaEmbalagem[].embalagem, qtdPorEmbalagem, status")], ""),
+    "fornecedores": ([(L_FAMILIA, "familiaFornecedor[].idFornecedor, principal"),
+                      (L_FORNECEDOR, "fornecedor, pessoa.nomeRazaoSocial")], ""),
+    "ncm": ([(L_FAMILIA, "codNbmsh")], ""),
+    "cest": ([(L_FAMILIA, "codCest")], ""),
+    "tributacao": ([(L_FAMILIA, "familiaDivisao[].idTributacao, idDivisao"), (L_TRIBUTACAO, "descricao")],
+                   "Número e nome da tributação. Família em mais de uma divisão mostra uma por divisão (div. N)."),
+    "cst_pis_entrada": ([(L_FAMILIA, "situacaoNfPis")], ""),
+    "cst_cofins_entrada": ([(L_FAMILIA, "situacaoNfCofins")], ""),
+    "cst_pis_saida": ([(L_FAMILIA, "situacaoNfPisSai")], ""),
+    "cst_cofins_saida": ([(L_FAMILIA, "situacaoNfCofinsSai")], ""),
+    "natureza_receita": ([(L_FAMILIA, "codNatRec")], ""),
+}
+for _k, (_pares, _obs) in _LISTA.items():
+    CAMPOS[f"lista:{_k}"] = {"vf": [], "consinco": _pares,
+                             "obs": ("Lido do Consinco na sincronização. " + _obs).strip()}
+
 
 def _agrupar(pares: list[tuple[str, str]]) -> list[tuple[str, list[str]]]:
     """Junta os campos da mesma rota, na ordem em que aparecem."""

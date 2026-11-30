@@ -1,0 +1,186 @@
+"""Listagem de produtos e famílias: só lê do Consinco e troca a cópia local quando a leitura inteira deu certo."""
+
+import sqlite3
+import time
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import models as m
+from app.conectores import consinco as modulo_consinco
+from app.listagem import servico
+from app.main import criar_app
+from app.web.campos_api import CAMPOS
+
+
+def preencher(fake):
+    """Família 46 com um produto (como no Postman) e a família 55 sem produto."""
+    id_camil = fake.fornecedores[0]["idFornecedor"]
+    fake.familias[46] = {
+        "idFamilia": 46, "nomeFamilia": "CHOCOLATE NESTLE PRESTIGIO 33 G", "codNbmsh": "18063110", "codCest": 1700200,
+        "situacaoNfPis": "50", "situacaoNfCofins": "50", "situacaoNfPisSai": "01", "situacaoNfCofinsSai": "01",
+        "codNatRec": 101,
+        "familiaDivisao": [{"idFamilia": 46, "idDivisao": 1, "idTributacao": 999}],
+        "familiaEmbalagem": [{"embalagem": "UN", "qtdPorEmbalagem": 1.0, "status": "A"},
+                             {"embalagem": "CX", "qtdPorEmbalagem": 30.0, "status": "I"}],
+        "familiaFornecedor": [{"idFornecedor": id_camil, "principal": "S"}],
+    }
+    fake.produtos.append({"idProduto": 6, "idFamilia": 46, "descricaoCompleta": "CHOCOLATE NESTLE PRESTIGIO 33 G",
+                          "descricaoReduzida": "CHOC PRESTIGIO 33G"})
+    fake.codigos += [
+        {"idProduto": 6, "idFamilia": 46, "codigoAcesso": "89838", "tipoCodigo": "I", "qtdPorEmbalagem": 1.0,
+         "indUtilVenda": "N"},
+        {"idProduto": 6, "idFamilia": 46, "codigoAcesso": "7891000460207", "tipoCodigo": "E", "qtdPorEmbalagem": 1.0,
+         "indUtilVenda": "S"},
+        {"idProduto": 6, "idFamilia": 46, "codigoAcesso": "17891000460204", "tipoCodigo": "D", "qtdPorEmbalagem": 30.0,
+         "indUtilVenda": "N"},
+    ]
+    fake.precos[6] = [
+        {"IdProduto": 6, "Embalagem": 1, "PrecoVenda": 4.99, "NumeroEmpresa": 1, "NumeroSegmento": 1},
+        {"IdProduto": 6, "Embalagem": 30, "PrecoVenda": 140.0, "NumeroEmpresa": 1, "NumeroSegmento": 1},
+    ]
+    return id_camil
+
+
+async def nova_sincronizacao(fabrica) -> int:
+    async with fabrica() as s:
+        sinc = m.Sincronizacao(iniciado_por="fulano")
+        s.add(sinc)
+        await s.commit()
+        return sinc.id
+
+
+async def test_sincroniza_tudo_do_consinco_sem_gravar_nada(fake_consinco, sessao_consinco, fabrica, s):
+    id_camil = preencher(fake_consinco)
+    sinc_id = await nova_sincronizacao(fabrica)
+
+    await servico.sincronizar(sinc_id, sessao_consinco, fabrica)
+
+    sinc = await s.get(m.Sincronizacao, sinc_id)
+    assert sinc.situacao == "pronto" and (sinc.familias, sinc.produtos) == (2, 1)
+    assert fake_consinco.escritas == []
+    familias = [r for r in fake_consinco.requisicoes if r.url.path.endswith("/api/v1/Familia")]
+    assert familias[0].url.params["Expand"] == "familiaEmbalagem,familiaFornecedor,familiaDivisao"
+
+    linhas = await servico.linhas(s)
+    assert len(linhas) == 2
+    produto, so_familia = linhas
+    assert produto == {
+        "familia": 46, "familia_nome": "CHOCOLATE NESTLE PRESTIGIO 33 G", "produto": 6,
+        "descricao_completa": "CHOCOLATE NESTLE PRESTIGIO 33 G", "descricao_reduzida": "CHOC PRESTIGIO 33G",
+        "preco": 4.99,
+        "codigos": "7891000460207 (E)\n17891000460204 (D, emb. 30)\n89838 (I)",
+        "embalagens": "UN 1\nCX 30 (inativa)",
+        "fornecedores": f"{id_camil} CAMIL ALIMENTOS (principal)",
+        "ncm": "18063110", "cest": "1700200", "tributacao": "999 A DEFINIR", "cst_pis_entrada": "50", "cst_cofins_entrada": "50",
+        "cst_pis_saida": "01", "cst_cofins_saida": "01", "natureza_receita": "101",
+    }
+    assert so_familia["familia"] == 55 and so_familia["familia_nome"] == "OLEO DE SOJA"
+    assert so_familia["produto"] is None and so_familia["codigos"] == "" and so_familia["tributacao"] == ""
+
+
+def test_tributacao_por_divisao():
+    familia = {"idFamilia": 7, "familiaDivisao": [
+        {"idDivisao": 2, "idTributacao": 1}, {"idDivisao": 1, "idTributacao": 999}, {"idDivisao": 3, "idTributacao": 5}]}
+    tributacoes = {999: {"descricao": "A DEFINIR"}, 1: {"descricao": "TRIBUTADO 18%"}}
+    dados = servico.dados_da_familia(familia, {}, tributacoes)
+    assert servico._tributacoes_texto(dados["tributacoes"]) == "999 A DEFINIR (div. 1)\n1 TRIBUTADO 18% (div. 2)\n5 (div. 3)"
+    assert servico._tributacoes_texto(None) == ""  # família gravada antes da coluna existir
+
+
+async def test_le_todas_as_paginas(fake_consinco, sessao_consinco, fabrica, s, monkeypatch):
+    monkeypatch.setattr(modulo_consinco, "TAMANHO_PAGINA", 2)
+    for i in range(1, 6):
+        fake_consinco.familias[100 + i] = {"idFamilia": 100 + i, "nomeFamilia": f"FAMILIA {i}"}
+        fake_consinco.produtos.append({"idProduto": i, "idFamilia": 100 + i, "descricaoCompleta": f"PRODUTO {i}"})
+        fake_consinco.precos[i] = [{"IdProduto": i, "Embalagem": 1, "PrecoVenda": float(i)}]
+
+    await servico.sincronizar(await nova_sincronizacao(fabrica), sessao_consinco, fabrica)
+
+    linhas = await servico.linhas(s)
+    assert sorted(l["produto"] for l in linhas if l["produto"]) == [1, 2, 3, 4, 5]
+    assert {l["produto"]: l["preco"] for l in linhas if l["produto"]} == {1: 1.0, 2: 2.0, 3: 3.0, 4: 4.0, 5: 5.0}
+    # Preços vêm em lista pura (sem hasNext): lê até a página vazia.
+    paginas = [r.url.params["modelo._pageNo"] for r in fake_consinco.requisicoes if r.url.path.endswith("precos-produtos")]
+    assert paginas == ["1", "2", "3", "4"]
+
+
+async def test_para_quando_a_api_ignora_a_pagina(fake_consinco, sessao_consinco, fabrica, s):
+    fake_consinco.resposta_ler_preco = httpx.Response(200, json=[{"IdProduto": 1, "Embalagem": 1, "PrecoVenda": 2.0}])
+
+    await servico.sincronizar(await nova_sincronizacao(fabrica), sessao_consinco, fabrica)
+
+    paginas = [r for r in fake_consinco.requisicoes if r.url.path.endswith("precos-produtos")]
+    assert len(paginas) == 2  # a 2ª página não trouxe nada novo
+
+
+async def test_falha_mantem_a_listagem_anterior(fake_consinco, sessao_consinco, fabrica, s):
+    preencher(fake_consinco)
+    await servico.sincronizar(await nova_sincronizacao(fabrica), sessao_consinco, fabrica)
+    fake_consinco.produtos.clear()
+    fake_consinco.resposta_ler_preco = httpx.Response(400, json={"message": "Parâmetro inválido"})
+
+    sinc_id = await nova_sincronizacao(fabrica)
+    await servico.sincronizar(sinc_id, sessao_consinco, fabrica)
+
+    sinc = await s.get(m.Sincronizacao, sinc_id)
+    assert sinc.situacao == "erro"
+    assert "Parâmetro inválido" in sinc.mensagem and "continua com os dados da sincronização anterior" in sinc.mensagem
+    assert [l["produto"] for l in await servico.linhas(s)] == [6, None]
+
+
+async def test_sincronizacao_interrompida_ao_reiniciar(fabrica, s):
+    sinc_id = await nova_sincronizacao(fabrica)
+    await servico.marcar_interrompidas(s)
+    sinc = await s.get(m.Sincronizacao, sinc_id)
+    await s.refresh(sinc)
+    assert sinc.situacao == "erro" and "reiniciou" in sinc.mensagem
+
+
+def test_toda_coluna_tem_o_icone_i():
+    assert {f"lista:{chave}" for chave, _, _ in servico.COLUNAS} <= set(CAMPOS)
+
+
+@pytest.fixture
+def cliente(vf, consinco, database_url):
+    app = criar_app(vf=vf, consinco=consinco, database_url=database_url)
+    with TestClient(app) as c:
+        yield c
+
+
+def test_tela_e_botao_de_sincronizar(cliente, fake_consinco):
+    preencher(fake_consinco)
+    cliente.post("/entrar", data={"usuario": "fulano", "senha": "certa", "volta": "/"})
+
+    r = cliente.get("/listagem")
+    assert "Listagem de produtos e famílias" in r.text and "ainda está vazia" in r.text
+    assert 'id="busca-rapida"' in r.text and 'data-filtro="natureza_receita"' in r.text
+    assert cliente.get("/listagem/dados").json() == {"linhas": []}
+
+    r = cliente.post("/listagem/sincronizar", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/listagem"
+    for _ in range(100):
+        if cliente.get("/listagem/situacao").json()["situacao"] != "andamento":
+            break
+        time.sleep(0.05)
+    assert cliente.get("/listagem/situacao").json()["situacao"] == "pronto"
+    linhas = cliente.get("/listagem/dados").json()["linhas"]
+    assert [l["produto"] for l in linhas] == [6, None]
+    assert "2 família(s) e 1 produto(s)" in cliente.get("/listagem").text
+    assert fake_consinco.escritas == []
+
+
+def test_nao_comeca_outra_sincronizacao_com_uma_em_andamento(cliente, database_url):
+    cliente.post("/entrar", data={"usuario": "fulano", "senha": "certa", "volta": "/"})
+    with sqlite3.connect(database_url.removeprefix("sqlite+aiosqlite:///")) as banco:
+        banco.execute("INSERT INTO sincronizacao (iniciado_por, iniciado_em, situacao, etapa, mensagem, familias, produtos)"
+                      " VALUES ('outro', '2026-11-28 10:00:00', 'andamento', 'Produtos: 500 lido(s)', '', 0, 0)")
+    r = cliente.post("/listagem/sincronizar")
+    assert "Já há uma sincronização em andamento" in r.text and "Produtos: 500 lido(s)" in r.text
+    assert "disabled" in r.text
+
+
+def test_sem_login_nao_ve_os_dados(cliente):
+    r = cliente.get("/listagem/dados", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/entrar")

@@ -16,9 +16,11 @@ from app.config import configuracao
 from app.conectores.consinco import Consinco, Credencial
 from app.conectores.erros import ErroConector, SessaoExpirada
 from app.conectores.varejofacil import VarejoFacil
+from app.listagem.servico import marcar_interrompidas
 from app.parametros import semear
 from app.web import config as rotas_config
 from app.web import importacao as rotas_importacao
+from app.web import listagem as rotas_listagem
 from app.web import precos as rotas_precos
 from app.web.base import PrecisaEntrar, avisar, operador, tela
 
@@ -34,6 +36,7 @@ def criar_app(*, vf: VarejoFacil | None = None, consinco: Consinco | None = None
         await db.criar_tabelas()
         async with app.state.fabrica() as s:
             await semear(s)
+            await marcar_interrompidas(s)
         app.state.vf = vf or VarejoFacil(
             cfg.vf_url, api_key=cfg.vf_api_key, usuario=cfg.vf_usuario, senha=cfg.vf_senha,
             timeout=cfg.timeout_segundos, tentativas=cfg.tentativas_leitura,
@@ -105,6 +108,7 @@ def criar_app(*, vf: VarejoFacil | None = None, consinco: Consinco | None = None
 
     app.include_router(rotas_importacao.rotas)
     app.include_router(rotas_precos.rotas)
+    app.include_router(rotas_listagem.rotas)
     app.include_router(rotas_config.rotas)
     return app
 
