@@ -182,12 +182,13 @@ def test_item_com_erro_na_comparacao_abre_sem_preco():
 def test_tela_da_proposta_mostra_os_campos_das_apis(cliente, fake_vf, fake_consinco):
     fake_vf.produtos["7681"] = {"id": 7681, "descricao": "PRESTIGIO 33G", "unidadeDeVenda": "UN", "tabelaA": "NACIONAL",
                                 "codigoInterno": "7681", "secaoId": 19, "pesoBruto": 0.033, "marcaId": 7}
-    fake_vf.vinculos["7681"] = [{"fornecedorId": 246, "nivel": "PRINCIPAL"}]
+    fake_vf.vinculos["7681"] = [{"fornecedorId": 246, "referencia": "12520233", "nivel": "PRINCIPAL"}]
     fake_vf.fornecedores["246"] = FORNECEDOR_NESTLE_VF
     entrar(cliente)
     preparar_um(cliente, "7681")
     html = cliente.get("/importacao/propostas/1").text
     assert html.count('class="info"') > 30
+    assert 'name="codigo_fornecedor" value="12520233"' in html and "TipoCodigo = F" in html
     assert "<code>descricaoReduzida</code>" in html and "GET /v1/produto/produtos/{id}" in html
     assert "<code>pessoa.nomeRazaoSocial</code>" in html  # quadro do fornecedor
     assert "<code>codigoInterno</code>" in html  # detalhes do VF

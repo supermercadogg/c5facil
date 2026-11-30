@@ -224,6 +224,56 @@ async def test_com_codigo_de_barras_todos_vendem_e_o_interno_nao_vai(s):
     assert [(c["TipoCodigo"], c["CodigoAcesso"], c["IndUtilVenda"]) for c in payload["codigos"]] == [
         ("I", "7681", "N"), ("E", "7891000364918", "S"), ("E", "7891000364925", "S")]
 
+async def test_codigo_no_fornecedor_vai_como_tipo_f_na_embalagem_de_compra(s):
+    params = await carregar(s)
+    payload = servico.montar_payload("7681", campos_basicos(codigo_fornecedor=" 12520233 ", embalagem_compra_sigla="CX",
+                                                            embalagem_compra_qtd="30"), params)
+    assert payload["codigos"][-1] == {"TipoCodigo": "F", "CodigoAcesso": "12520233", "QtdEmbalagem": 30,
+                                      "IndUtilVenda": "N", "CNPJFornecedor": "67074924000103"}
+    sem_compra = servico.montar_payload("7681", campos_basicos(codigo_fornecedor="12520233"), params)
+    assert sem_compra["codigos"][-1]["QtdEmbalagem"] == 1  # sem embalagem de compra, a de venda
+    assert "F" not in [c["TipoCodigo"] for c in servico.montar_payload("7681", campos_basicos(), params)["codigos"]]
+    existente = servico.montar_payload("7681", campos_basicos(codigo_fornecedor="12520233", familia_modo="existente",
+                                                              seq_familia="55"), params)
+    assert "F" not in [c["TipoCodigo"] for c in existente["codigos"]]  # o fornecedor da família não vai
+
+
+async def test_codigo_no_fornecedor_so_com_cnpj_e_ate_60_caracteres(s):
+    params = await carregar(s)
+    with pytest.raises(servico.ErroValidacao) as e:
+        servico.montar_payload("1", campos_basicos(codigo_fornecedor="ABC", fornecedor_cnpj="123.456.789-09"), params)
+    assert "CPF" in e.value.erros["codigo_fornecedor"]
+    with pytest.raises(servico.ErroValidacao) as e:
+        servico.montar_payload("1", campos_basicos(codigo_fornecedor="X" * 61), params)
+    assert "60" in e.value.erros["codigo_fornecedor"]
+    servico.montar_payload("1", campos_basicos(codigo_fornecedor="", fornecedor_cnpj="123.456.789-09"), params)
+
+
+async def test_codigo_no_fornecedor_vem_da_referencia_do_principal(s, fabrica, vf, fake_vf, sessao_consinco):
+    produto_vf(fake_vf, 1, "CHOCOLATE", unidadeDeCompra="CX", itensEmbalagem=30.0)
+    fake_vf.vinculos["1"] = [
+        {"fornecedorId": 9, "referencia": "999", "unidade": "CX", "quantidade": 30.0, "nivel": "SECUNDARIO"},
+        {"fornecedorId": 3, "referencia": "4403", "unidade": "UN", "quantidade": 1.0, "nivel": "PRINCIPAL"},
+        {"fornecedorId": 3, "referencia": "12520233", "unidade": "CX", "quantidade": 30.0, "nivel": "PRINCIPAL"}]
+    fake_vf.fornecedores["9"] = {"id": 9, "nome": "OUTRO", "numeroDoDocumento": "11.222.333/0001-81"}
+    produto_vf(fake_vf, 2, "ALFACE")
+    fake_vf.vinculos["2"] = [{"fornecedorId": 5, "referencia": "77", "quantidade": 1.0, "nivel": "PRINCIPAL"}]
+    fake_vf.fornecedores["5"] = {"id": 5, "nome": "JOSE DA HORTA", "numeroDoDocumento": "123.456.789-09"}
+    propostas = await preparar(s, fabrica, vf, sessao_consinco, ["1", "2"])
+    fonte = FonteVarejoFacil(vf)
+
+    campos = await servico.montar_campos(s, propostas["1"], fonte, sessao_consinco)
+    assert campos["codigo_fornecedor"] == "12520233"  # a referência da embalagem de compra (CX 30)
+    assert propostas["1"].dados_fonte["detalhes"]["referencia no fornecedor"] == "12520233"
+    # Fornecedor com CPF: o código F só vale para CNPJ.
+    assert (await servico.montar_campos(s, propostas["2"], fonte, sessao_consinco))["codigo_fornecedor"] == ""
+
+    # Proposta preparada antes de 30/11/2026: a referência só está nos detalhes.
+    antiga = {k: v for k, v in propostas["1"].dados_fonte.items() if k != "codigo_fornecedor"}
+    propostas["1"].dados_fonte = {**antiga, "detalhes": {"referencia no fornecedor": "555"}}
+    assert (await servico.montar_campos(s, propostas["1"], fonte, sessao_consinco))["codigo_fornecedor"] == "555"
+
+
 async def test_sem_categoria_configurada_nao_envia_categoria(s):
     payload = servico.montar_payload("123", campos_basicos(), await carregar(s))
     assert "idCategoria" not in payload["dadosFamilia"]["divisoes"][0]

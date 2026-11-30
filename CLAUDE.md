@@ -38,6 +38,11 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - Para vender no PDV o produto precisa de pelo menos um código com `IndUtilVenda="S"`. Todo código auxiliar do VF da
   unidade (fator 1, EAN ou LITERAL numérico) vai como `E` com `S`. Sem nenhum, o id do VF vai também como código
   interno com `S`, do tipo do parâmetro `codigo_interno_tipo` (B = Interno). O `I` vai sempre com `N`.
+- Código no fornecedor (campo da proposta, só com família nova): a `referencia` do fornecedor principal no VF (com mais
+  de uma, a de quantidade igual à embalagem de compra). Vai como `F` com `N`, na embalagem de compra (1 sem ela), do CNPJ
+  do fornecedor principal: no SMProdutos, `CNPJFornecedor` com os 14 dígitos (formato ainda não testado); no
+  CadastrosEstruturais, `cgcFornecedor` com os 8 primeiros. Fornecedor com CPF não leva código F. O Consinco usa esse
+  código para achar o produto na nota do fornecedor.
 - Tributação dos produtos novos vem do parâmetro `tributacao_padrao` (999, "A DEFINIR"); a Mix Fiscal classifica depois.
 - Origem da mercadoria (Tabela A do CST) é sempre `origem_padrao` = 0 (a loja não trabalha com importados; o `tabelaA`
   do VF não é usado; o campo não aparece na tela). Vai num PATCH da divisão da família logo depois do POST do produto (o POST não aceita).

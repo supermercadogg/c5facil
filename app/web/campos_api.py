@@ -176,6 +176,14 @@ CAMPOS: dict[str, dict] = {
         "vf": [(VF_FORNECEDORES, "fornecedorId"), (VF_FORNECEDOR, "numeroDoDocumento")],
         "consinco": _c("dadosFamilia.fornecedores[0].cnpj", "dadosFamilia.fornecedores[0].fornecedorPrincipal = S"),
     },
+    "codigo_fornecedor": {
+        "vf": [(VF_FORNECEDORES, "referencia (nivel = PRINCIPAL; com mais de uma, a de quantidade = itensEmbalagem)")],
+        "consinco": _c("codigos[].CodigoAcesso", "codigos[].TipoCodigo = F", "codigos[].IndUtilVenda = N",
+                       "codigos[].QtdEmbalagem (= embalagem de compra)", "codigos[].CNPJFornecedor (CNPJ do principal)"),
+        "obs": "Só com família nova e fornecedor com CNPJ; vazio não vai. O Consinco usa para achar o produto na "
+               "nota desse fornecedor. O formato do CNPJFornecedor no SMProdutos ainda não foi testado "
+               "(docs/pendencias.md).",
+    },
     "familia_existente": {
         "vf": [],
         "consinco": [(C_PRODUTO, "seqFamilia")],
@@ -417,6 +425,8 @@ _ESTRUTURAIS = {
     "origem": [(E_DIVISAO, "codOrigemTrib")],
     "id_marca": [(E_FAMILIA, "idMarca")],
     "fornecedor_cnpj": [(C_FORN_BUSCA, "idFornecedor"), (E_FORNECEDOR, "idFornecedor"), (E_FORNECEDOR, "principal = S")],
+    "codigo_fornecedor": [(E_CODIGO, "codigoAcesso"), (E_CODIGO, "tipoCodigo = F"), (E_CODIGO, "indUtilVenda = N"),
+                          (E_CODIGO, "qtdPorEmbalagem"), (E_CODIGO, "cgcFornecedor (8 primeiros dígitos do CNPJ)")],
     "familia_existente": [(E_PRODUTO, "idFamilia")],
     "seq_familia": [(E_PRODUTO, "idFamilia")],
     "familia_nova": [(E_FAMILIA, "(sem idFamilia: o Consinco tira da sequência)"), (E_EMBALAGEM, "..."),
@@ -458,7 +468,8 @@ for _chave, _pares in _ESTRUTURAIS.items():
 for _k in DETALHES:
     CAMPOS[f"vf:{_k}"] = {"vf": [(VF_PRODUTO, _k)], "consinco": [], "obs": "Só informação: não é enviado."}
 CAMPOS["vf:referencia no fornecedor"] = {
-    "vf": [(VF_FORNECEDORES, "referencia")], "consinco": [], "obs": "Ainda fora da importação (seria TipoCodigo F).",
+    "vf": [(VF_FORNECEDORES, "referencia")], "consinco": [],
+    "obs": "A do fornecedor principal. Vem no campo “Código no fornecedor”, que vai como TipoCodigo F.",
 }
 
 # Listagem de produtos e famílias (app/listagem/servico.py): só leitura do Consinco, página por página.

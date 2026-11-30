@@ -316,10 +316,14 @@ class FakeConsinco:
         return httpx.Response(201, json={**corpo, "idProduto": self.proximo_produto})
 
     def _codigo_novo(self, corpo):
-        if any(c["codigoAcesso"] == corpo["codigoAcesso"] and c["tipoCodigo"] == corpo["tipoCodigo"] for c in self.codigos):
+        # O Consinco devolve a raiz do CNPJ como número, sem os zeros da frente; "0" nos códigos que não são F.
+        cgc = str(int(corpo.get("cgcFornecedor") or 0))
+        if any(c["codigoAcesso"] == corpo["codigoAcesso"] and c["tipoCodigo"] == corpo["tipoCodigo"]
+               and str(c.get("cgcFornecedor") or "0") == cgc for c in self.codigos):
             return httpx.Response(400, json={"details": [{"message": "Código de acesso já cadastrado."}]})
-        self.codigos.append({k: corpo[k] for k in ("idProduto", "idFamilia", "codigoAcesso", "tipoCodigo")})
-        return httpx.Response(201, json={**corpo, "cgcFornecedor": "0"})
+        self.codigos.append({**{k: corpo[k] for k in ("idProduto", "idFamilia", "codigoAcesso", "tipoCodigo")},
+                             "cgcFornecedor": cgc})
+        return httpx.Response(201, json={**corpo, "cgcFornecedor": cgc})
 
 
 

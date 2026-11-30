@@ -150,8 +150,6 @@ class FonteVarejoFacil:
             item.fornecedor_dados = _dados_fornecedor(fornecedor)
             item.fornecedor_cnpj = item.fornecedor_dados["documento"]
             item.fornecedor_nome = item.fornecedor_dados["nome"] or item.fornecedor_dados["fantasia"]
-            if vinculos[0].get("referencia"):
-                item.detalhes["referencia no fornecedor"] = vinculos[0]["referencia"]
         # Todos os fornecedores da lista, para a proposta mostrar a nota mais recente de cada um (app/nfe). Um
         # fornecedor pode ter mais de uma referência (código do produto nele).
         listados: dict = {}
@@ -169,6 +167,14 @@ class FonteVarejoFacil:
                 f["referencias"].append({"codigo": str(v["referencia"]).strip(), "unidade": v.get("unidade") or "",
                                          "quantidade": v.get("quantidade")})
         item.entradas = {"fornecedores": list(listados.values()), "notas": []}
+        # Código no fornecedor principal: com mais de uma referência, a da embalagem de compra do produto.
+        if vinculos and vinculos[0].get("fornecedorId") in listados:
+            referencias = listados[vinculos[0]["fornecedorId"]]["referencias"]
+            escolhida = next((r for r in referencias if _numero(r["quantidade"]) == item.qtd_compra),
+                             referencias[0] if referencias else None)
+            item.codigo_fornecedor = escolhida["codigo"] if escolhida else ""
+            if item.codigo_fornecedor:
+                item.detalhes["referencia no fornecedor"] = item.codigo_fornecedor
         # PIS e COFINS: o produto só traz os ids; os CSTs ficam no cadastro de impostos federais, por tabela.
         for ref in p.get("itensImpostosFederais") or []:
             if not ref.get("id"):

@@ -26,6 +26,7 @@ DESCRICAO_REDUZIDA_MAX = 24  # caracteres; o que cabe no cupom e na etiqueta
 NOME_FAMILIA_MAX = 35  # caracteres (nome da família no Consinco)
 COMPLEMENTO_MAX = 15  # caracteres (complemento do produto no Consinco)
 DESCRICAO_COMPLETA_MAX = 50  # caracteres (descricaoCompleta no POST /api/v1/Produto)
+CODIGO_ACESSO_MAX = 60  # caracteres (codigoAcesso no POST /api/v1/Produto/produto-codigo)
 
 # Campos da família nova que o POST do produto não aceita: vão logo depois, num PATCH cada.
 # Chave em `aprovada`: (rótulo para o operador, onde fica no Consinco, campo).
@@ -290,6 +291,7 @@ async def montar_campos(s: AsyncSession, proposta: m.Proposta, fonte: FonteProdu
         "embalagem_compra_sigla": "",
         "embalagem_compra_qtd": "",
         "fornecedor_cnpj": item.fornecedor_cnpj or params["fornecedor_cnpj_padrao"],
+        "codigo_fornecedor": codigo_fornecedor_proposto(item),
         **csts_da_fonte(item, params),
     }
     if item.qtd_compra and item.qtd_compra != 1:
@@ -297,6 +299,14 @@ async def montar_campos(s: AsyncSession, proposta: m.Proposta, fonte: FonteProdu
         campos["embalagem_compra_sigla"] = unidade_compra or item.unidade_compra
         campos["embalagem_compra_qtd"] = f"{item.qtd_compra:g}"
     return campos
+
+
+def codigo_fornecedor_proposto(item) -> str:
+    """O código do produto no fornecedor principal, que vai como código tipo F. Só com CNPJ: o Consinco grava o
+    código F com a raiz do CNPJ. As propostas preparadas antes de 30/11/2026 guardam a referência só nos detalhes."""
+    if len(item.fornecedor_cnpj or "") != 14:
+        return ""
+    return item.codigo_fornecedor or str((item.detalhes or {}).get("referencia no fornecedor") or "").strip()
 
 
 def campos_fixos(params: dict) -> dict:
@@ -405,6 +415,13 @@ def montar_payload(chave: str, campos: dict, params: dict) -> dict:
         cnpj = documento_valido(campos.get("fornecedor_cnpj"))
         if not cnpj:
             erros["fornecedor_cnpj"] = "Informe o CNPJ (14 números) ou CPF (11 números) do fornecedor."
+        codigo_fornecedor = texto("codigo_fornecedor")
+        if len(codigo_fornecedor) > CODIGO_ACESSO_MAX:
+            erros["codigo_fornecedor"] = (f"O código no fornecedor tem {len(codigo_fornecedor)} caracteres. "
+                                          f"Encurte para no máximo {CODIGO_ACESSO_MAX}.")
+        elif codigo_fornecedor and len(cnpj) == 11:
+            erros["codigo_fornecedor"] = ("O código no fornecedor só vale para fornecedor com CNPJ, e este tem CPF. "
+                                          "Apague o código ou troque o fornecedor.")
         if texto("cest") and not texto("cest").isdigit():
             erros["cest"] = "O CEST deve ter só números."
         invalidos = [p for p, ok in (("marca_padrao (código da marca; 1 = SEM MARCA)", texto("id_marca").isdigit()),
@@ -432,6 +449,12 @@ def montar_payload(chave: str, campos: dict, params: dict) -> dict:
                 embalagem_compra = _inteiro_se_puder(qtd_compra)
                 embalagens.append({"QtdEmbalagem": embalagem_compra, "SiglaEmbalagem": sigla_compra,
                                    "Status": "A", "QtdUnitEmbalagem": embalagem_compra})
+            if codigo_fornecedor and len(cnpj) == 14:
+                # O código do produto no fornecedor, na embalagem em que ele vende (a de compra): o Consinco usa para
+                # achar o produto e converter a quantidade na entrada da nota desse fornecedor.
+                payload["codigos"].append({"TipoCodigo": "F", "CodigoAcesso": codigo_fornecedor,
+                                           "QtdEmbalagem": embalagem_compra, "IndUtilVenda": "N",
+                                           "CNPJFornecedor": cnpj})
             divisao = {
                 "numeroDivisao": int(params["divisao_padrao"]),
                 "embalagemCompraPadrao": embalagem_compra,

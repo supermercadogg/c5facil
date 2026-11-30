@@ -156,6 +156,18 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
      ou sem nada novo, então um limite menor que 500 não perde itens.)
    - Natureza da receita: o C5Facil mostra o `codNatRec` da família. Confira se é esse o campo da tela do Consinco
      (há também `seqNatRec`).
+6. **Código no fornecedor** (`TipoCodigo F`, implementado em 30/11/2026): vai só com família nova, do CNPJ do
+   fornecedor principal, na embalagem de compra, com `IndUtilVenda = N`. Pelo CadastrosEstruturais, `cgcFornecedor`
+   leva os 8 primeiros dígitos do CNPJ, como diz a especificação e como volta no `GET produto-codigo` (produto 6:
+   `"cgcFornecedor": "12345678"`). Pelo SMProdutos (o padrão), o `CNPJFornecedor` do `codigos[]` não tem descrição e
+   ainda não foi testado: hoje vai o CNPJ inteiro (14 dígitos). Confira no Postman:
+   - `POST .../SMProdutosAPI/api/v4/produtos/produto` com um código `{"TipoCodigo": "F", "CodigoAcesso": "...",
+     "QtdEmbalagem": 12, "IndUtilVenda": "N", "CNPJFornecedor": "<14 dígitos>"}` e, se for recusado, com os 8
+     primeiros dígitos.
+   - Depois, `GET .../CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo?SeqProduto=N`: o `cgcFornecedor` do `F`
+     tem de ser a raiz do CNPJ (8 dígitos). Na tela do Consinco, o código aparece no fornecedor certo?
+   - O Consinco aceita o `F` de um fornecedor que não está na família? (Hoje o C5Facil não manda o `F` com família
+     existente por isso.)
 
 ## Dados do fornecedor pelo XML da NF-e (implementado em 30/11/2026)
 
@@ -344,6 +356,7 @@ antes de gravar de novo.
 - **Marca**: não é usada. Vai sempre a marca do parâmetro `marca_padrao` (1 = SEM MARCA), salvo equivalência cadastrada.
 - **Códigos de venda**: todo código auxiliar do VF da unidade (EAN ou LITERAL) vai como `E` com `IndUtilVenda = S`.
   Sem nenhum, o código do VF vai também como código interno, com `S`, para o produto vender no caixa.
-- **Ainda fora da importação**: o código do produto no fornecedor (`referencia` no VF, `TipoCodigo F` no Consinco) e os
-  códigos de caixa (código auxiliar com fator maior que 1, que pede uma embalagem com essa quantidade). Eles aparecem só
-  em "Outros códigos", junto com os códigos que têm letras.
+- **Código no fornecedor** (30/11/2026): a `referencia` do fornecedor principal no VF vem no campo "Código no
+  fornecedor" da proposta e vai como `TipoCodigo F` (veja "Ainda para testar no Postman", item 6).
+- **Ainda fora da importação**: os códigos de caixa (código auxiliar com fator maior que 1, que pede uma embalagem com
+  essa quantidade). Eles aparecem só em "Outros códigos", junto com os códigos que têm letras.

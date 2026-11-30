@@ -22,6 +22,7 @@ class ItemFonte:
     fornecedor_cnpj: str = ""
     fornecedor_nome: str = ""
     fornecedor_dados: dict = field(default_factory=dict)  # cadastro do fornecedor na origem (ver DadosFornecedor)
+    codigo_fornecedor: str = ""  # código do produto no fornecedor principal (referência); vira o código tipo F
     preco: float | None = None  # preço de venda normal na origem (loja do parâmetro precos_loja_vf)
     # PIS e COFINS: {"PIS": {"id", "descricao", "tabelas": {"Geral": {"cstEntrada", "cstSaida", ...}, ...}}, "COFINS": ...}
     impostos_federais: dict = field(default_factory=dict)

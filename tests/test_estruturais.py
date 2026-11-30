@@ -190,6 +190,43 @@ async def test_codigo_de_outro_produto_nao_e_enviado(s, fabrica, vf, fake_vf, se
     assert rotas(fake_consinco).count("POST Produto/produto-codigo") == 1  # só o I
 
 
+async def test_codigo_no_fornecedor_vai_com_a_raiz_do_cnpj(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **ESTRUTURAIS)
+    produto_vf(fake_vf, 1, "AZEITE")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    # O mesmo código em outro fornecedor é de outro produto e não atrapalha.
+    fake_consinco.codigos.append({"idProduto": 77, "idFamilia": 8, "codigoAcesso": "12520233", "tipoCodigo": "F",
+                                  "cgcFornecedor": "68306674"})
+    campos = campos_basicos(codigo_fornecedor="12520233", embalagem_compra_sigla="CX", embalagem_compra_qtd="12")
+    await servico.aprovar_e_gravar(s, proposta, campos, sessao_consinco, "varejofacil")
+
+    assert proposta.situacao == m.GRAVADO and "já é do produto" not in (proposta.mensagem or "")
+    codigos = [json.loads(r.content) for r in fake_consinco.escritas if r.url.path.endswith("produto-codigo")]
+    assert [c["tipoCodigo"] for c in codigos] == ["I", "E", "F"]
+    assert {k: codigos[-1][k] for k in ("codigoAcesso", "cgcFornecedor", "qtdPorEmbalagem", "indUtilVenda")} == {
+        "codigoAcesso": "12520233", "cgcFornecedor": "67074924", "qtdPorEmbalagem": 12, "indUtilVenda": "N"}
+    assert "Código F 12520233" in [p["rotulo"] for p in proposta.aprovada["passos"]]
+
+
+async def test_codigo_no_fornecedor_de_outro_produto_no_mesmo_fornecedor(
+        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **ESTRUTURAIS)
+    produto_vf(fake_vf, 1, "AZEITE")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    fake_consinco.codigos.append({"idProduto": 77, "idFamilia": 8, "codigoAcesso": "12520233", "tipoCodigo": "F",
+                                  "cgcFornecedor": "67074924"})
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(codigo_fornecedor="12520233"), sessao_consinco,
+                                   "varejofacil")
+    assert "o código 12520233 (F) já é do produto 77" in proposta.mensagem
+    assert rotas(fake_consinco).count("POST Produto/produto-codigo") == 2  # o I e o E
+
+
+def test_raiz_do_cnpj_com_zeros_na_frente():
+    from app.importacao.estruturais import _mesma_raiz, raiz_cnpj
+    assert raiz_cnpj("08.799.547/0001-00") == "08799547"
+    assert _mesma_raiz("8799547", "08799547") and not _mesma_raiz("8799547", "67074924")
+
+
 async def test_validacoes_proprias_do_metodo(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
     await configurar(s, **ESTRUTURAIS)
     produto_vf(fake_vf, 1, "AZEITE")

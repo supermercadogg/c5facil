@@ -12,6 +12,7 @@ Consinco para ver se ele já está lá. Assim um passo nunca é repetido às ceg
 onde parou.
 """
 
+import re
 from collections.abc import Awaitable, Callable
 
 from app.conectores.consinco import ROTAS_CADASTRO, SessaoConsinco
@@ -137,10 +138,11 @@ def montar_passos(chave: str, payload: dict, campos: dict, params: dict, id_forn
     passos.append(_passo("produto", f"Produto {payload['descricaoCompleta']}", produto))
 
     for c in sorted(payload["codigos"], key=lambda c: c["TipoCodigo"] != "I"):  # o I (a chave) primeiro
-        passos.append(_passo("codigo", f"Código {c['TipoCodigo']} {c['CodigoAcesso']}", {
-            "idProduto": None, "idFamilia": None, "codigoAcesso": c["CodigoAcesso"], "tipoCodigo": c["TipoCodigo"],
-            "qtdPorEmbalagem": c["QtdEmbalagem"], "indUtilVenda": c["IndUtilVenda"],
-        }))
+        corpo = {"idProduto": None, "idFamilia": None, "codigoAcesso": c["CodigoAcesso"], "tipoCodigo": c["TipoCodigo"],
+                 "qtdPorEmbalagem": c["QtdEmbalagem"], "indUtilVenda": c["IndUtilVenda"]}
+        if c.get("CNPJFornecedor"):  # código do fornecedor (F): o CadastrosEstruturais grava só a raiz do CNPJ
+            corpo["cgcFornecedor"] = raiz_cnpj(c["CNPJFornecedor"])
+        passos.append(_passo("codigo", f"Código {c['TipoCodigo']} {c['CodigoAcesso']}", corpo))
     return passos
 
 
@@ -209,6 +211,16 @@ def _conflito_na_familia(familia: dict, parte: str, corpo: dict) -> str | None:
     return None
 
 
+def raiz_cnpj(cnpj: str) -> str:
+    """Os 8 primeiros dígitos do CNPJ (com os zeros da frente), como o Consinco grava o fornecedor do código F."""
+    return re.sub(r"\D", "", cnpj or "").zfill(14)[:8]
+
+
+def _mesma_raiz(a, b) -> bool:
+    """O Consinco devolve a raiz do CNPJ como número, sem os zeros da frente ("8799547" = "08799547")."""
+    return int(re.sub(r"\D", "", str(a or "")) or 0) == int(re.sub(r"\D", "", str(b or "")) or 0)
+
+
 async def _ja_no_consinco(consinco: SessaoConsinco, estado: dict, passo: dict, chave: str,
                           familia: dict | None) -> tuple[bool, str | None, dict | None]:
     """Consulta o Consinco antes de enviar o passo. Devolve (já está lá?, conflito, família lida)."""
@@ -233,6 +245,8 @@ async def _ja_no_consinco(consinco: SessaoConsinco, estado: dict, passo: dict, c
         return False, None, familia
     if parte == "codigo":
         achados = await consinco.codigos_de_acesso(corpo["codigoAcesso"], corpo["tipoCodigo"])
+        if corpo.get("cgcFornecedor"):  # o mesmo código pode ser de outro produto em outro fornecedor
+            achados = [a for a in achados if _mesma_raiz(a.get("cgcFornecedor"), corpo["cgcFornecedor"])]
         if any(a.get("idProduto") == estado["id_produto"] for a in achados):
             return True, None, familia
         if achados:

@@ -20,7 +20,7 @@ BUSCA_FAMILIA_MAX = 30  # famílias mostradas de uma vez
 
 CAMPOS = ["descricao_reduzida", "complemento", "eans", "familia_modo", "seq_familia", "familia_nome",
           "pesavel", "permite_decimal", "ncm", "cest", "embalagem_sigla", "embalagem_compra_sigla",
-          "embalagem_compra_qtd", "fornecedor_cnpj", "cst_pis_entrada", "cst_pis_saida", "cst_cofins_entrada",
+          "embalagem_compra_qtd", "fornecedor_cnpj", "codigo_fornecedor", "cst_pis_entrada", "cst_pis_saida", "cst_cofins_entrada",
           "cst_cofins_saida", "preco"]
 
 

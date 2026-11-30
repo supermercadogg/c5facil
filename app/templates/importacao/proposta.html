@@ -111,7 +111,7 @@
             pessoa no Consinco para o C5Facil criar o fornecedor com os dados do Varejo Fácil. Depois atualize esta página.</p>
         </div>
       {% elif fornecedor.estado == 'sem_documento' %}
-        <p class="dica">Informe abaixo, em “CNPJ do fornecedor principal”, o CNPJ ou CPF do fornecedor. Ele é obrigatório para criar família nova.</p>
+        <p class="dica">Informe abaixo, em “CNPJ do fornecedor”, o CNPJ ou CPF do fornecedor. Ele é obrigatório para criar família nova.</p>
       {% elif fornecedor.estado == 'erro' %}
         <div class="aviso erro">Não foi possível consultar o fornecedor no Consinco: {{ fornecedor.nome }}</div>
       {% else %}
@@ -186,10 +186,12 @@
           </div>
           {{ campo('embalagem_sigla', 'Emb. de venda', 'Ex.: UN, KG') }}
           {{ campo('embalagem_compra_sigla', 'Emb. de compra', 'Ex.: CX. Vazio = a de venda.') }}
-          {{ campo('embalagem_compra_qtd', 'Unidades na compra') }}
+          {{ campo('embalagem_compra_qtd', 'Unid. de compra') }}
+          <div aria-hidden="true"></div>{# fecha a linha das embalagens: NCM e CEST ficam juntos na de baixo #}
+          {{ campo('ncm', 'NCM', alerta=aviso_ncm or '') }}
           {{ campo('cest', 'CEST') }}
-          <div class="dois">{{ campo('ncm', 'NCM', alerta=aviso_ncm or '') }}</div>
-          <div class="dois">{{ campo('fornecedor_cnpj', 'CNPJ do fornecedor principal') }}</div>
+          {{ campo('fornecedor_cnpj', 'CNPJ do fornecedor', 'O principal da família.') }}
+          {{ campo('codigo_fornecedor', 'Código no fornecedor', 'Opcional. Vai na emb. de compra.', maximo=CODIGO_ACESSO_MAX) }}
           {{ campo('cst_pis_entrada', 'CST PIS entr.') }}
           {{ campo('cst_pis_saida', 'CST PIS saída') }}
           {{ campo('cst_cofins_entrada', 'CST COFINS entr.') }}
