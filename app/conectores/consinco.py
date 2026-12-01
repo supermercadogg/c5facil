@@ -404,13 +404,15 @@ class SessaoConsinco:
         return await self._escrever("POST", f"{self._c.cadastros_url}/api/v1/Familia/lista-venda", payload, referencia,
                                     metodo_cadastro)
 
-    async def incluir_cadastro(self, parte: str, payload: dict, *, referencia: str) -> dict:
+    async def incluir_cadastro(self, parte: str, payload: dict, *, referencia: str,
+                               metodo_cadastro: str = "estruturais") -> dict:
         """CadastrosEstruturaisAPI: um POST por parte do cadastro (ROTAS_CADASTRO). Família e produto sem o número:
-        o Consinco tira da sequência e devolve idFamilia / idProduto."""
+        o Consinco tira da sequência e devolve idFamilia / idProduto. O cadastro pelo SMProdutos também usa o POST
+        do código, para o código no fornecedor (F)."""
         if parte not in ROTAS_CADASTRO:
             raise ValueError(f"parte de cadastro desconhecida: {parte}")
         return await self._escrever("POST", f"{self._c.cadastros_url}/api/v1/{ROTAS_CADASTRO[parte]}", payload,
-                                    referencia, metodo_cadastro="estruturais")
+                                    referencia, metodo_cadastro=metodo_cadastro)
 
     async def criar_fornecedor(self, payload: dict, *, referencia: str) -> dict:
         """Cria a pessoa e o fornecedor juntos. O Consinco recusa se já existir pessoa com o mesmo CPF/CNPJ."""

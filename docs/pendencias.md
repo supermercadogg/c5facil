@@ -156,18 +156,20 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
      ou sem nada novo, então um limite menor que 500 não perde itens.)
    - Natureza da receita: o C5Facil mostra o `codNatRec` da família. Confira se é esse o campo da tela do Consinco
      (há também `seqNatRec`).
-6. **Código no fornecedor** (`TipoCodigo F`, implementado em 30/11/2026): vai só com família nova, do CNPJ do
-   fornecedor principal, na embalagem de compra, com `IndUtilVenda = N`. Pelo CadastrosEstruturais, `cgcFornecedor`
-   leva os 8 primeiros dígitos do CNPJ, como diz a especificação e como volta no `GET produto-codigo` (produto 6:
-   `"cgcFornecedor": "12345678"`). Pelo SMProdutos (o padrão), o `CNPJFornecedor` do `codigos[]` não tem descrição e
-   ainda não foi testado: hoje vai o CNPJ inteiro (14 dígitos). Confira no Postman:
-   - `POST .../SMProdutosAPI/api/v4/produtos/produto` com um código `{"TipoCodigo": "F", "CodigoAcesso": "...",
-     "QtdEmbalagem": 12, "IndUtilVenda": "N", "CNPJFornecedor": "<14 dígitos>"}` e, se for recusado, com os 8
-     primeiros dígitos.
-   - Depois, `GET .../CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo?SeqProduto=N`: o `cgcFornecedor` do `F`
-     tem de ser a raiz do CNPJ (8 dígitos). Na tela do Consinco, o código aparece no fornecedor certo?
-   - O Consinco aceita o `F` de um fornecedor que não está na família? (Hoje o C5Facil não manda o `F` com família
-     existente por isso.)
+6. **Código no fornecedor** (`TipoCodigo F`; formato resolvido em 01/12/2026): vai só com família nova, do CNPJ do
+   fornecedor principal, na embalagem de compra, com `IndUtilVenda = N`, sempre pelo
+   `POST .../CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo` com `cgcFornecedor` = 8 primeiros dígitos. No
+   método `smprodutos`, vai logo depois do produto. O que os testes mostraram:
+   - Pelo SMProdutos (`codigos[]` do `POST .../api/v4/produtos/produto` e `POST .../api/v4/produtos/codigo-acesso`),
+     com o CNPJ de 14 dígitos, volta 201, mas a raiz fica gravada com o zero da frente (produto 222:
+     `"cgcFornecedor": "02884314"`), e a tela avisa que o CNPJ raiz não foi encontrado no cadastro de fornecedores. Com
+     12 dígitos (sem os verificadores), o POST do produto dá 500.
+   - A tela grava a raiz sem o zero da frente (produto 221, corrigido pela tela: `"9876543"`; produto 6: `"12345678"`).
+   - Pelo `produto-codigo`, `"cgcFornecedor": "09876543"` deu 201 e a tela associou o fornecedor; com os 14 dígitos dá
+     400 (no máximo 8 caracteres). O fornecedor não precisou estar na família.
+   - Falta corrigir: 26 produtos foram gravados com o `F` pelo SMProdutos entre 30/11 e 01/12/2026 (do 214 ao 251).
+     Os de CNPJ começando em 0 (217, 218, 226, 229, 237, 238 e do 242 ao 250) precisam ser corrigidos na tela (o 221 e
+     o 222 já foram). Confira na tela se os outros (214, 216, 223, 233, 234, 236, 240, 241 e 251) estão certos.
 
 ## Dados do fornecedor pelo XML da NF-e (implementado em 30/11/2026)
 
@@ -357,6 +359,7 @@ antes de gravar de novo.
 - **Códigos de venda**: todo código auxiliar do VF da unidade (EAN ou LITERAL) vai como `E` com `IndUtilVenda = S`.
   Sem nenhum, o código do VF vai também como código interno, com `S`, para o produto vender no caixa.
 - **Código no fornecedor** (30/11/2026): a `referencia` do fornecedor principal no VF vem no campo "Código no
-  fornecedor" da proposta e vai como `TipoCodigo F` (veja "Ainda para testar no Postman", item 6).
+  fornecedor" da proposta e vai como `TipoCodigo F`, pelo `produto-codigo` do CadastrosEstruturais nos dois métodos
+  (veja "Ainda para testar no Postman", item 6).
 - **Ainda fora da importação**: os códigos de caixa (código auxiliar com fator maior que 1, que pede uma embalagem com
   essa quantidade). Eles aparecem só em "Outros códigos", junto com os códigos que têm letras.

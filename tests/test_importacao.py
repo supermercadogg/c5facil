@@ -274,6 +274,72 @@ async def test_codigo_no_fornecedor_vem_da_referencia_do_principal(s, fabrica, v
     assert (await servico.montar_campos(s, propostas["1"], fonte, sessao_consinco))["codigo_fornecedor"] == "555"
 
 
+def codigos_f_enviados(fake_consinco) -> list[dict]:
+    return [json.loads(r.content) for r in fake_consinco.escritas if r.url.path.endswith("produto-codigo")]
+
+
+async def test_codigo_no_fornecedor_vai_depois_do_produto_pelo_produto_codigo(
+        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "AZEITE")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    campos = campos_basicos(codigo_fornecedor="12520233", embalagem_compra_sigla="CX", embalagem_compra_qtd="12")
+    await servico.aprovar_e_gravar(s, proposta, campos, sessao_consinco, "varejofacil")
+
+    # O SMProdutos grava a raiz do CNPJ com o zero da frente e a tela não acha o fornecedor: o F não vai no POST dele.
+    produto = json.loads(fake_consinco.escritas[0].content)
+    assert [c["TipoCodigo"] for c in produto["codigos"]] == ["I", "E"]
+    seq_familia = proposta.aprovada["seq_familia"]
+    assert codigos_f_enviados(fake_consinco) == [{
+        "idProduto": proposta.id_consinco, "idFamilia": seq_familia, "codigoAcesso": "12520233", "tipoCodigo": "F",
+        "qtdPorEmbalagem": 12, "indUtilVenda": "N", "cgcFornecedor": "67074924"}]
+    # Depois dos ajustes da família e antes do preço.
+    assert [r.url.path.rsplit("/", 1)[-1] for r in fake_consinco.escritas] == [
+        "produto", "divisao", "Familia", "lista-venda", "produto-codigo", "inclusao-preco-simples"]
+    assert proposta.situacao == m.GRAVADO and not servico.ajustes_pendentes(proposta)
+    assert "Código no fornecedor: 12520233." in proposta.mensagem
+    assert "F" not in [c["TipoCodigo"] for c in proposta.aprovada["payload"]["codigos"]]
+    registro = (await s.execute(select(m.Auditoria).where(m.Auditoria.rota.like("%produto-codigo")))).scalar_one()
+    assert registro.metodo_cadastro == "smprodutos" and registro.referencia == "varejofacil:1"
+
+
+async def test_codigo_no_fornecedor_sem_resposta_e_conferido_antes_de_repetir(
+        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "AZEITE")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    fake_consinco.uma_vez["Produto/produto-codigo"] = httpx.ReadTimeout("lento")
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(codigo_fornecedor="12520233"), sessao_consinco,
+                                   "varejofacil")
+    assert proposta.situacao == m.GRAVADO
+    assert servico.ajustes_pendentes(proposta) == {"Código no fornecedor": "12520233"}
+    assert "Mas falta gravar: Código no fornecedor (" in proposta.mensagem
+    assert "Preço de venda:" in proposta.mensagem  # o preço não espera pelo código
+
+    # Na verdade tinha gravado (o Consinco devolve a raiz sem o zero da frente): a nova tentativa não envia de novo.
+    fake_consinco.codigos.append({"idProduto": proposta.id_consinco, "idFamilia": proposta.aprovada["seq_familia"],
+                                  "codigoAcesso": "12520233", "tipoCodigo": "F", "cgcFornecedor": "67074924"})
+    await servico.completar(s, proposta, sessao_consinco, "varejofacil")
+    assert not servico.ajustes_pendentes(proposta) and len(codigos_f_enviados(fake_consinco)) == 1
+    assert "Código no fornecedor: 12520233." in proposta.mensagem
+
+
+async def test_codigo_no_fornecedor_que_ja_e_de_outro_produto_nao_e_enviado(
+        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    await configurar(s, **PARAMS_FAMILIA)
+    produto_vf(fake_vf, 1, "AZEITE")
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    fake_consinco.codigos += [
+        {"idProduto": 77, "idFamilia": 8, "codigoAcesso": "12520233", "tipoCodigo": "F", "cgcFornecedor": "67074924"},
+        # O mesmo código em outro fornecedor é de outro produto e não atrapalha.
+        {"idProduto": 78, "idFamilia": 9, "codigoAcesso": "12520233", "tipoCodigo": "F", "cgcFornecedor": "9876543"}]
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(codigo_fornecedor="12520233"), sessao_consinco,
+                                   "varejofacil")
+    assert proposta.situacao == m.GRAVADO and not codigos_f_enviados(fake_consinco)
+    assert servico.ajustes_pendentes(proposta) == {"Código no fornecedor": "12520233"}
+    assert "o código 12520233 (F) já é do produto 77 no Consinco" in proposta.mensagem
+
+
 async def test_sem_categoria_configurada_nao_envia_categoria(s):
     payload = servico.montar_payload("123", campos_basicos(), await carregar(s))
     assert "idCategoria" not in payload["dadosFamilia"]["divisoes"][0]
@@ -348,7 +414,7 @@ async def test_origem_que_falha_fica_pendente_e_e_conferida_antes_de_repetir(
     fake_consinco.resposta_patch = httpx.ReadTimeout("lento")
     await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
     assert proposta.situacao == m.GRAVADO and servico.ajustes_pendentes(proposta) == {"Origem da mercadoria": "1"}
-    assert "não foi gravado na família: Origem da mercadoria" in proposta.mensagem
+    assert "Mas falta gravar: Origem da mercadoria" in proposta.mensagem
     assert "IPI conforme NCM: N." in proposta.mensagem and len(fake_consinco.escritas) == 5  # produto, origem, IPI, lista, preço
 
     # Na verdade tinha gravado: a nova tentativa confere e não envia de novo.
@@ -368,7 +434,7 @@ async def test_ipi_conforme_ncm_que_falha_e_conferido_antes_de_repetir(
     fake_consinco.resposta_patch_familia = httpx.Response(400, json={"message": "Campo inválido"})
     await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
     assert servico.ajustes_pendentes(proposta) == {"IPI conforme NCM": "N"}
-    assert "família: IPI conforme NCM (" in proposta.mensagem and "Campo inválido" in proposta.mensagem
+    assert "falta gravar: IPI conforme NCM (" in proposta.mensagem and "Campo inválido" in proposta.mensagem
 
     fake_consinco.resposta_patch_familia = None
     await servico.completar_familia(s, proposta, sessao_consinco, "varejofacil")

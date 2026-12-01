@@ -178,11 +178,14 @@ CAMPOS: dict[str, dict] = {
     },
     "codigo_fornecedor": {
         "vf": [(VF_FORNECEDORES, "referencia (nivel = PRINCIPAL; com mais de uma, a de quantidade = itensEmbalagem)")],
-        "consinco": _c("codigos[].CodigoAcesso", "codigos[].TipoCodigo = F", "codigos[].IndUtilVenda = N",
-                       "codigos[].QtdEmbalagem (= embalagem de compra)", "codigos[].CNPJFornecedor (CNPJ do principal)"),
+        "consinco": [(C_CODIGO + "?CodigoAcesso={codigo}&TipoCodigo=F", "idProduto, cgcFornecedor (confere antes)"),
+                     *_c("codigoAcesso", "tipoCodigo = F", "indUtilVenda = N", "qtdPorEmbalagem (= embalagem de compra)",
+                         "cgcFornecedor (8 primeiros dígitos do CNPJ do principal)",
+                         "idProduto, idFamilia (os do produto gravado)", rota=E_CODIGO)],
         "obs": "Só com família nova e fornecedor com CNPJ; vazio não vai. O Consinco usa para achar o produto na "
-               "nota desse fornecedor. O formato do CNPJFornecedor no SMProdutos ainda não foi testado "
-               "(docs/pendencias.md).",
+               "nota desse fornecedor. Não vai no POST do SMProdutos: ele grava a raiz do CNPJ com o zero da frente e "
+               "a tela do Consinco não acha o fornecedor. Vai logo depois do produto, pelo CadastrosEstruturais; se "
+               "falhar, o botão Completar o cadastro tenta de novo.",
     },
     "familia_existente": {
         "vf": [],
@@ -268,8 +271,10 @@ CAMPOS: dict[str, dict] = {
         "vf": [],
         "consinco": [("GET CadastrosEstruturaisAPI/api/v1/Familia?IdFamilia={id}&Expand=familiaDivisao,listaVenda",
                       "familiaDivisao[].codOrigemTrib, atualizNcmIpi, listaVenda[]"),
-                     (C_DIVISAO, "codOrigemTrib"), (C_FAMILIA, "atualizNcmIpi"), (C_LISTA, "idLista, status")],
-        "obs": "Confere com o GET antes; só grava o que falta.",
+                     (C_DIVISAO, "codOrigemTrib"), (C_FAMILIA, "atualizNcmIpi"), (C_LISTA, "idLista, status"),
+                     (C_CODIGO + "?CodigoAcesso={codigo}&TipoCodigo=F", "idProduto, cgcFornecedor"),
+                     (E_CODIGO, "código no fornecedor (F)")],
+        "obs": "Confere com os GETs antes; só grava o que falta.",
     },
     # ---- Fornecedor ----
     "forn:situacao": {
@@ -425,8 +430,6 @@ _ESTRUTURAIS = {
     "origem": [(E_DIVISAO, "codOrigemTrib")],
     "id_marca": [(E_FAMILIA, "idMarca")],
     "fornecedor_cnpj": [(C_FORN_BUSCA, "idFornecedor"), (E_FORNECEDOR, "idFornecedor"), (E_FORNECEDOR, "principal = S")],
-    "codigo_fornecedor": [(E_CODIGO, "codigoAcesso"), (E_CODIGO, "tipoCodigo = F"), (E_CODIGO, "indUtilVenda = N"),
-                          (E_CODIGO, "qtdPorEmbalagem"), (E_CODIGO, "cgcFornecedor (8 primeiros dígitos do CNPJ)")],
     "familia_existente": [(E_PRODUTO, "idFamilia")],
     "seq_familia": [(E_PRODUTO, "idFamilia")],
     "familia_nova": [(E_FAMILIA, "(sem idFamilia: o Consinco tira da sequência)"), (E_EMBALAGEM, "..."),

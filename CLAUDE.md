@@ -40,9 +40,12 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   interno com `S`, do tipo do parâmetro `codigo_interno_tipo` (B = Interno). O `I` vai sempre com `N`.
 - Código no fornecedor (campo da proposta, só com família nova): a `referencia` do fornecedor principal no VF (com mais
   de uma, a de quantidade igual à embalagem de compra). Vai como `F` com `N`, na embalagem de compra (1 sem ela), do CNPJ
-  do fornecedor principal: no SMProdutos, `CNPJFornecedor` com os 14 dígitos (formato ainda não testado); no
-  CadastrosEstruturais, `cgcFornecedor` com os 8 primeiros. Fornecedor com CPF não leva código F. O Consinco usa esse
-  código para achar o produto na nota do fornecedor.
+  do fornecedor principal, sempre pelo `POST /api/v1/Produto/produto-codigo` do CadastrosEstruturais, com `cgcFornecedor`
+  = 8 primeiros dígitos. No método `smprodutos`, vai logo depois do produto (`AJUSTES_DO_PRODUTO` em
+  `app/importacao/servico.py`); se falhar, o botão "Completar o cadastro" confere e tenta de novo. Não vai pelo
+  SMProdutos: o POST do produto e o `codigo-acesso` gravam a raiz com o zero da frente, e a tela do Consinco não acha o
+  fornecedor (testado em 01/12/2026). Fornecedor com CPF não leva código F. O Consinco usa esse código para achar o
+  produto na nota do fornecedor.
 - Tributação dos produtos novos vem do parâmetro `tributacao_padrao` (999, "A DEFINIR"); a Mix Fiscal classifica depois.
 - Origem da mercadoria (Tabela A do CST) é sempre `origem_padrao` = 0 (a loja não trabalha com importados; o `tabelaA`
   do VF não é usado; o campo não aparece na tela). Vai num PATCH da divisão da família logo depois do POST do produto (o POST não aceita).
@@ -65,7 +68,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   Um 2º POST da mesma lista é recusado (400) e a API não troca o status (PATCH dá 405/400): só pela tela.
 - O produto novo é gravado por um de dois métodos, escolhido no parâmetro `cadastro_produto_api`. O método usado fica
   em `auditoria.metodo_cadastro` e em `proposta.aprovada["metodo"]`.
-  - `smprodutos` (padrão): um `POST /api/v4/produtos/produto`. A família recebe ajustes depois, num passo à parte.
+  - `smprodutos` (padrão): um `POST /api/v4/produtos/produto`. A família recebe ajustes depois, num passo à parte, e
+    o código no fornecedor vai em seguida.
   - `estruturais`: um POST do CadastrosEstruturais por parte, em `app/importacao/estruturais.py`, nesta ordem:
     família, embalagens, divisão (com a origem), categoria, fornecedor, lista, produto e códigos (o `I` primeiro).
     Família e produto vão sem número; o Consinco tira da sequência. Os dois levam o id do VF em

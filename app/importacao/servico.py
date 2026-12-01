@@ -35,6 +35,10 @@ AJUSTES_FAMILIA = {
     "ipi_ncm": ("IPI conforme NCM", "familia", "atualizNcmIpi"),
     "lista_venda": ("Lista de venda", "lista", "idLista"),  # POST /Familia/lista-venda; não há PATCH e o 2º POST é recusado
 }
+# Depois deles, o código no fornecedor (F), pelo POST /api/v1/Produto/produto-codigo do CadastrosEstruturais. No POST do
+# SMProdutos (e no codigo-acesso dele) a raiz do CNPJ fica gravada com o zero da frente ("02884314"), e a tela do
+# Consinco não acha o fornecedor; pelo produto-codigo, com os 8 dígitos, acha (testes de 01/12/2026).
+AJUSTES_DO_PRODUTO = {**AJUSTES_FAMILIA, "codigo_fornecedor": ("Código no fornecedor", "codigo", "codigoAcesso")}
 
 # Tabela A do CST: origem da mercadoria. Vai no campo codOrigemTrib da divisão da família no Consinco.
 ORIGENS = {
@@ -355,7 +359,8 @@ def csts_da_fonte(item, params: dict) -> dict[str, str]:
 
 
 def montar_payload(chave: str, campos: dict, params: dict) -> dict:
-    """Converte os campos aprovados no corpo do POST /api/v4/produtos/produto. Função pura: o que sai daqui é o que vai."""
+    """Converte os campos aprovados no corpo do POST /api/v4/produtos/produto. Função pura: o que sai daqui é o que vai,
+    menos o código no fornecedor (F), que vai depois do produto (separar_codigo_fornecedor)."""
     erros: dict[str, str] = {}
     texto = lambda k: (campos.get(k) or "").strip()  # noqa: E731
 
@@ -486,6 +491,15 @@ def montar_payload(chave: str, campos: dict, params: dict) -> dict:
     return payload
 
 
+def separar_codigo_fornecedor(payload: dict) -> tuple[dict, dict | None]:
+    """Tira o código no fornecedor (F) do POST do SMProdutos. Ele vai logo depois do produto, pelo produto-codigo
+    (AJUSTES_DO_PRODUTO). Devolve (payload sem o F, o F ou None)."""
+    codigo = next((c for c in payload["codigos"] if c["TipoCodigo"] == "F"), None)
+    if codigo is None:
+        return payload, None
+    return {**payload, "codigos": [c for c in payload["codigos"] if c is not codigo]}, codigo
+
+
 MARCA_PRECO = " Preço de venda: "  # começo da parte da mensagem que fala do preço (trocada a cada tentativa)
 
 
@@ -554,7 +568,11 @@ async def aprovar_e_gravar(
         aprovada = {"campos": campos, "metodo": m.ESTRUTURAIS, "payload": estruturais.resumo_payload(passos),
                     **estruturais.aproveitar_anterior(passos, proposta.aprovada, payload)}
     else:
+        payload, codigo_fornecedor = separar_codigo_fornecedor(payload)
         aprovada = {"campos": campos, "metodo": m.SMPRODUTOS, "payload": payload}
+        if codigo_fornecedor:  # vai logo depois do produto (completar_familia), com idProduto e idFamilia dele
+            aprovada["codigo_fornecedor"] = {"valor": codigo_fornecedor["CodigoAcesso"], "situacao": "pendente",
+                                             "corpo": estruturais.corpo_do_codigo(codigo_fornecedor)}
     if preco:  # vai logo depois do produto (completar_preco)
         aprovada["preco"] = preco
     if metodo == m.SMPRODUTOS and "dadosFamilia" in payload:
@@ -664,13 +682,13 @@ def _situacao_pelo_estruturais(proposta: m.Proposta, estado: dict, erro: str | N
 
 
 def _pendentes_do_cadastro(proposta: m.Proposta) -> dict[str, str]:
-    """Família (SMProdutos) ou passos (CadastrosEstruturais) que faltam depois que o produto existe."""
+    """Ajustes (SMProdutos) ou passos (CadastrosEstruturais) que faltam depois que o produto existe."""
     if proposta.situacao != m.GRAVADO:
         return {}
     aprovada = proposta.aprovada or {}
     if aprovada.get("metodo") == m.ESTRUTURAIS:
         return estruturais.pendentes(aprovada)
-    return {rotulo: aprovada[chave]["valor"] for chave, (rotulo, _, _) in AJUSTES_FAMILIA.items()
+    return {rotulo: aprovada[chave]["valor"] for chave, (rotulo, _, _) in AJUSTES_DO_PRODUTO.items()
             if aprovada.get(chave) and aprovada[chave].get("situacao") != "gravado"}
 
 
@@ -727,9 +745,50 @@ async def _gravar_na_familia(consinco: SessaoConsinco, seq_familia: int, onde: s
         await consinco.alterar_familia(seq_familia, operacoes, referencia=referencia, metodo_cadastro=m.SMPRODUTOS)
 
 
+async def _ajustar(consinco: SessaoConsinco, proposta: m.Proposta, familia: dict | None, seq_familia, chave: str,
+                   ajuste: dict, referencia: str) -> str | None:
+    """Um ajuste depois do produto (AJUSTES_DO_PRODUTO): confere no Consinco e grava só se falta. Atualiza
+    ajuste["situacao"] e devolve o motivo, se não ficou gravado."""
+    _, onde, campo = AJUSTES_DO_PRODUTO[chave]
+    if onde == "codigo" and not proposta.id_consinco:
+        ajuste["situacao"] = "falha"
+        return "não foi possível saber o número do produto no Consinco"
+    if onde == "codigo":
+        corpo = {**ajuste["corpo"], "idProduto": proposta.id_consinco, "idFamilia": seq_familia}
+        ja_esta, conflito = await estruturais.codigo_no_consinco(consinco, corpo, proposta.id_consinco)
+    elif not familia:
+        ajuste["situacao"] = "falha"
+        return "não foi possível encontrar a família do produto no Consinco"
+    else:
+        ja_esta = _ja_esta_na_familia(familia, onde, campo, ajuste)
+        conflito = _ja_tem_outra_versao(familia, onde, ajuste)
+    if ja_esta:
+        ajuste["situacao"] = "gravado"
+        return None
+    if conflito:
+        ajuste["situacao"] = "falha"
+        return conflito
+    try:
+        if onde == "codigo":
+            await consinco.incluir_cadastro("codigo", corpo, referencia=referencia, metodo_cadastro=m.SMPRODUTOS)
+        else:
+            await _gravar_na_familia(consinco, seq_familia, onde, campo, ajuste, referencia)
+    except SessaoExpirada:
+        raise
+    except ResultadoIncerto as e:
+        ajuste["situacao"] = "incerto"
+        return e.mensagem
+    except ErroConector as e:
+        ajuste["situacao"] = "falha"
+        return e.mensagem
+    ajuste["situacao"] = "gravado"
+    return None
+
+
 async def completar_familia(s: AsyncSession, proposta: m.Proposta, consinco: SessaoConsinco, fonte_nome: str) -> None:
-    """Grava na família criada com o produto o que o POST não aceita. Consulta antes; uma tentativa para cada campo.
-    No cadastro pelo CadastrosEstruturais, grava os passos que faltam."""
+    """Grava depois do produto o que o POST não aceita: os ajustes da família e o código no fornecedor
+    (AJUSTES_DO_PRODUTO). Consulta antes; uma tentativa para cada um. No cadastro pelo CadastrosEstruturais, grava os
+    passos que faltam."""
     if not _pendentes_do_cadastro(proposta):
         return
     if (proposta.aprovada or {}).get("metodo") == m.ESTRUTURAIS:
@@ -746,41 +805,22 @@ async def completar_familia(s: AsyncSession, proposta: m.Proposta, consinco: Ses
     produto = f"Gravado no Consinco como {no_consinco(proposta.id_consinco, seq_familia)}."
 
     erros = []
-    for chave, (rotulo, onde, campo) in AJUSTES_FAMILIA.items():
+    for chave, (rotulo, _, _) in AJUSTES_DO_PRODUTO.items():
         ajuste = dict(aprovada.get(chave) or {})
         if not ajuste or ajuste.get("situacao") == "gravado":
             continue
-        if not familia:
-            ajuste["situacao"], erro = "falha", "não foi possível encontrar a família do produto no Consinco"
-        else:
-            erro = None
-            if _ja_esta_na_familia(familia, onde, campo, ajuste):
-                ajuste["situacao"] = "gravado"
-            elif conflito := _ja_tem_outra_versao(familia, onde, ajuste):
-                ajuste["situacao"], erro = "falha", conflito
-            else:
-                try:
-                    await _gravar_na_familia(consinco, seq_familia, onde, campo, ajuste,
-                                             f"{fonte_nome}:{proposta.chave_fonte}")
-                except SessaoExpirada:
-                    raise
-                except ResultadoIncerto as e:
-                    ajuste["situacao"], erro = "incerto", e.mensagem
-                except ErroConector as e:
-                    ajuste["situacao"], erro = "falha", e.mensagem
-                else:
-                    ajuste["situacao"] = "gravado"
+        erro = await _ajustar(consinco, proposta, familia, seq_familia, chave, ajuste,
+                              f"{fonte_nome}:{proposta.chave_fonte}")
         aprovada[chave] = ajuste
         if erro:
             erros.append(f"{rotulo} ({erro})")
     proposta.aprovada = aprovada
 
-    gravados = " ".join(f"{AJUSTES_FAMILIA[c][0]}: {aprovada[c]['valor']}." for c in AJUSTES_FAMILIA
+    gravados = " ".join(f"{AJUSTES_DO_PRODUTO[c][0]}: {aprovada[c]['valor']}." for c in AJUSTES_DO_PRODUTO
                         if (aprovada.get(c) or {}).get("situacao") == "gravado")
     proposta.mensagem = f"{produto} {gravados}".strip()
     if erros:
-        proposta.mensagem += (f" Mas não foi gravado na família: {'; '.join(erros)}. "
-                              "Abra o item e clique em Completar o cadastro.")
+        proposta.mensagem += f" Mas falta gravar: {'; '.join(erros)}. Abra o item e clique em Completar o cadastro."
     await s.commit()
 
 

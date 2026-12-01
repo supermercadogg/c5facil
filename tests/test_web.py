@@ -146,6 +146,27 @@ def test_origem_que_nao_gravou_tem_botao_para_tentar_de_novo(cliente, fake_vf, f
     assert [e.method for e in fake_consinco.escritas] == ["POST", "PATCH", "PATCH", "POST", "POST", "PATCH"]
 
 
+def test_codigo_no_fornecedor_que_nao_gravou_tem_botao_para_tentar_de_novo(cliente, fake_vf, fake_consinco):
+    fake_vf.produtos["1"] = {"id": 1, "descricao": "AZEITE 500ML", "unidadeDeVenda": "UN"}
+    fake_vf.vinculos["1"] = [{"fornecedorId": 3, "referencia": "4403", "nivel": "PRINCIPAL"}]
+    fake_vf.fornecedores["3"] = {"numeroDoDocumento": "67074924000103", "nome": "CAMIL"}
+    entrar(cliente)
+    preparar_um(cliente, "1")
+
+    fake_consinco.uma_vez["Produto/produto-codigo"] = httpx.Response(400, json={"message": "Embalagem inválida"})
+    form = {"descricao_reduzida": "AZEITE", "familia_modo": "nova", "familia_nome": "AZEITE", "embalagem_sigla": "UN",
+            "fornecedor_cnpj": "67074924000103", "codigo_fornecedor": "4403", "preco": "5,49"}
+    r = cliente.post("/importacao/propostas/1/aprovar", data=form)
+    botao = 'action="/importacao/propostas/1/familia"'  # Completar o cadastro
+    assert "Embalagem inválida" in r.text and "Código no fornecedor (4403)" in r.text and botao in r.text
+    html = cliente.get("/importacao/propostas/1").text
+    assert "api/v1/Produto/produto-codigo" in html and '"cgcFornecedor": "67074924"' in html
+
+    r = cliente.post("/importacao/propostas/1/familia")
+    assert "Código no fornecedor: 4403." in r.text and botao not in r.text
+    assert [r.url.path.rsplit("/", 1)[-1] for r in fake_consinco.escritas].count("produto-codigo") == 2
+
+
 def test_telas_abrem(cliente):
     entrar(cliente)
     for url in ("/", "/importacao/varejo-facil", "/precos", "/configuracoes", "/auditoria"):
@@ -188,7 +209,7 @@ def test_tela_da_proposta_mostra_os_campos_das_apis(cliente, fake_vf, fake_consi
     preparar_um(cliente, "7681")
     html = cliente.get("/importacao/propostas/1").text
     assert html.count('class="info"') > 30
-    assert 'name="codigo_fornecedor" value="12520233"' in html and "TipoCodigo = F" in html
+    assert 'name="codigo_fornecedor" value="12520233"' in html and "tipoCodigo = F" in html
     assert "<code>descricaoReduzida</code>" in html and "GET /v1/produto/produtos/{id}" in html
     assert "<code>pessoa.nomeRazaoSocial</code>" in html  # quadro do fornecedor
     assert "<code>codigoInterno</code>" in html  # detalhes do VF

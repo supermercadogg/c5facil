@@ -240,7 +240,12 @@
     {% endif %}
 
     {% if proposta.aprovada %}
-      <details><summary>O que foi enviado ao Consinco</summary><pre>{{ proposta.aprovada.payload | tojson(indent=2) }}</pre></details>
+      <details><summary>O que foi enviado ao Consinco</summary><pre>{{ proposta.aprovada.payload | tojson(indent=2) }}</pre>
+        {% if proposta.aprovada.codigo_fornecedor %}
+          <p class="dica">Código no fornecedor, logo depois do produto: POST CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo,
+            com o número do produto e da família.{{ info('codigo_fornecedor') }}</p>
+          <pre>{{ proposta.aprovada.codigo_fornecedor.corpo | tojson(indent=2) }}</pre>
+        {% endif %}</details>
       <p><a href="/auditoria?ref={{ proposta.lote.fonte }}:{{ proposta.chave_fonte }}">Ver histórico de gravações deste item</a>
         {% if proposta.aprovada.preco %} · <a href="/auditoria?ref={{ referencia_preco }}">Ver histórico de preço</a>{% endif %}</p>
     {% endif %}

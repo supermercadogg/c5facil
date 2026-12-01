@@ -138,12 +138,18 @@ def montar_passos(chave: str, payload: dict, campos: dict, params: dict, id_forn
     passos.append(_passo("produto", f"Produto {payload['descricaoCompleta']}", produto))
 
     for c in sorted(payload["codigos"], key=lambda c: c["TipoCodigo"] != "I"):  # o I (a chave) primeiro
-        corpo = {"idProduto": None, "idFamilia": None, "codigoAcesso": c["CodigoAcesso"], "tipoCodigo": c["TipoCodigo"],
-                 "qtdPorEmbalagem": c["QtdEmbalagem"], "indUtilVenda": c["IndUtilVenda"]}
-        if c.get("CNPJFornecedor"):  # código do fornecedor (F): o CadastrosEstruturais grava só a raiz do CNPJ
-            corpo["cgcFornecedor"] = raiz_cnpj(c["CNPJFornecedor"])
-        passos.append(_passo("codigo", f"Código {c['TipoCodigo']} {c['CodigoAcesso']}", corpo))
+        passos.append(_passo("codigo", f"Código {c['TipoCodigo']} {c['CodigoAcesso']}", corpo_do_codigo(c)))
     return passos
+
+
+def corpo_do_codigo(c: dict) -> dict:
+    """Um código do payload (formato do SMProdutos) no corpo do POST /api/v1/Produto/produto-codigo. idProduto e
+    idFamilia são preenchidos na hora do envio. O código do fornecedor (F) leva só a raiz do CNPJ, como a tela grava."""
+    corpo = {"idProduto": None, "idFamilia": None, "codigoAcesso": c["CodigoAcesso"], "tipoCodigo": c["TipoCodigo"],
+             "qtdPorEmbalagem": c["QtdEmbalagem"], "indUtilVenda": c["IndUtilVenda"]}
+    if c.get("CNPJFornecedor"):
+        corpo["cgcFornecedor"] = raiz_cnpj(c["CNPJFornecedor"])
+    return corpo
 
 
 def aproveitar_anterior(passos: list[dict], anterior: dict | None, payload: dict) -> dict:
@@ -221,6 +227,19 @@ def _mesma_raiz(a, b) -> bool:
     return int(re.sub(r"\D", "", str(a or "")) or 0) == int(re.sub(r"\D", "", str(b or "")) or 0)
 
 
+async def codigo_no_consinco(consinco: SessaoConsinco, corpo: dict, id_produto) -> tuple[bool, str | None]:
+    """Consulta o código antes do POST. Devolve (já está neste produto?, conflito com outro produto)."""
+    achados = await consinco.codigos_de_acesso(corpo["codigoAcesso"], corpo["tipoCodigo"])
+    if corpo.get("cgcFornecedor"):  # o mesmo código pode ser de outro produto em outro fornecedor
+        achados = [a for a in achados if _mesma_raiz(a.get("cgcFornecedor"), corpo["cgcFornecedor"])]
+    if any(a.get("idProduto") == id_produto for a in achados):
+        return True, None
+    if achados:
+        return False, (f"o código {corpo['codigoAcesso']} ({corpo['tipoCodigo']}) já é do produto "
+                       f"{achados[0].get('idProduto')} no Consinco")
+    return False, None
+
+
 async def _ja_no_consinco(consinco: SessaoConsinco, estado: dict, passo: dict, chave: str,
                           familia: dict | None) -> tuple[bool, str | None, dict | None]:
     """Consulta o Consinco antes de enviar o passo. Devolve (já está lá?, conflito, família lida)."""
@@ -244,15 +263,7 @@ async def _ja_no_consinco(consinco: SessaoConsinco, estado: dict, passo: dict, c
                            "confira na tela do Consinco"), familia
         return False, None, familia
     if parte == "codigo":
-        achados = await consinco.codigos_de_acesso(corpo["codigoAcesso"], corpo["tipoCodigo"])
-        if corpo.get("cgcFornecedor"):  # o mesmo código pode ser de outro produto em outro fornecedor
-            achados = [a for a in achados if _mesma_raiz(a.get("cgcFornecedor"), corpo["cgcFornecedor"])]
-        if any(a.get("idProduto") == estado["id_produto"] for a in achados):
-            return True, None, familia
-        if achados:
-            return False, (f"o código {corpo['codigoAcesso']} ({corpo['tipoCodigo']}) já é do produto "
-                           f"{achados[0].get('idProduto')} no Consinco"), familia
-        return False, None, familia
+        return (*await codigo_no_consinco(consinco, corpo, estado["id_produto"]), familia)
     if familia is None:
         familia = await consinco.familia(estado["seq_familia"], expandir=EXPANDIR_FAMILIA) or {}
     if _ja_na_familia(familia, parte, corpo):
