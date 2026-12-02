@@ -1,0 +1,85 @@
+02/12/2026: familia 281, criada pelo C5Facil (produto 178389 do VF, produto 300 no Consinco, metodo smprodutos) em
+02/12 00:45:11 e alterada pela tela do Consinco 32 segundos depois: IPI conforme NCM = N e Natureza da Receita 918
+(bebidas frias no varejo, tabela 4.3.13, CST 06). O CST de saida 06 veio do VF pelo C5Facil.
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia?IdFamilia=281`:
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idFamilia": 281,
+            "idMarca": 1,
+            "nomeFamilia": "CERV EISENBAHN PILSE LONGNECK 355ML",
+            "pesavel": "N",
+            "aliquotaIpi": 0.0,
+            "usuarioAlteracao": "USUARIO1",
+            "dtaHorAlteracao": "2026-12-02T00:45:43",
+            "usuarioInclusao": "USUARIO1",
+            "dtaHorInclusao": "2026-12-02T00:45:11",
+            "pmtDecimal": "N",
+            "pmtMultiplicacao": "N",
+            "indCalcIpiSaida": null,
+            "perBaseIpi": null,
+            "perIsentoIpi": null,
+            "perOutroIpi": null,
+            "perAliquotaIpi": null,
+            "vlrIpiPauta": null,
+            "codTipi": null,
+            "indComplVlrImp": null,
+            "codNbmsh": "22030000",
+            "situacaoNfPis": "70",
+            "situacaoNfCofins": "70",
+            "perBasePis": null,
+            "perBaseCofins": null,
+            "atualizNcmIpi": "N",
+            "aliqPadraoIcms": null,
+            "codNatRec": 918,
+            "situacaoNfPisSai": "06",
+            "atualizaNcmImpImport": null,
+            "perImpostoImport": 0.0,
+            "perRedImpostoImport": null,
+            "perRedBaseIpiEnt": null,
+            "seqNatRec": 530,
+            "indBebidaAlcoolica": null,
+            "sitPisCofinsSimples": "N",
+            "situacaoNfIpi": null,
+            "situacaoNfIpiSai": null,
+            "aliqPadraoIcmsProtege": null,
+            "indEscritOutrosEI": null,
+            "codProdDacAl": null,
+            "codNve": null,
+            "classeEnquadramentoIpi": null,
+            "codigoSeloIpi": null,
+            "codigoEnquadramentoIpi": null,
+            "litrosTabIpiPisCofins": null,
+            "codCest": 302101,
+            "indMaterialApoio": null,
+            "perTributadoInt": null,
+            "situacaoNfCofinsSai": "06",
+            "indVasilhame": "N",
+            "indCadastroAtivo": null,
+            "idFamiliaImportacaoErp": null,
+            "marca": null,
+            "ncm": null,
+            "descEncarte": null,
+            "obsEncarte": null,
+            "indetiquetaantifurto": "N",
+            "checaPeso": "S",
+            "informacaoNutricionalFamilia": [],
+            "familiaEmbalagem": [],
+            "familiaDivisao": [],
+            "familiaFornecedor": [],
+            "familiaCategoria": [],
+            "listaVenda": [],
+            "_expandables": []
+        }
+    ]
+}
+```
+
+Leitura:
+- `seqNatRec` = 530 = `idItem` do item "918" da tabela 9 (4.3.13, CST 06) no `GET Tributacao/tabela-pis-cofins`.
+- `codNatRec` = 918 = `codigo` desse item, como numero. A tela grava os dois.
+- A natureza nao vai pelo SMProdutos (nem no POST do produto, nem no PUT da familia) e o PATCH /Familia da 400; so o
+  POST /api/v1/Familia do CadastrosEstruturais tem os dois campos.

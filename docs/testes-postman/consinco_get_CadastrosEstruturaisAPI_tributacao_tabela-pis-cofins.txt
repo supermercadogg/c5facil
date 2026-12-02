@@ -1,0 +1,67 @@
+02/12/2026: tabelas auxiliares de PIS/COFINS do Consinco (tabelas 4.3.x do SPED EFD-Contribuicoes). As tabelas
+4.3.10 a 4.3.17 sao as de Natureza da Receita. Resposta resumida: a lista inteira das tabelas e um trecho dos itens.
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Tributacao/tabela-pis-cofins?Expand=tabelaAuxiliarPCItens&PageSize=100`
+
+Formato (trecho da tabela 9, com o item usado na familia 281):
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idTabelaAuxiliar": 9,
+            "codigo": "4.3.13",
+            "descricao": "Produtos Sujeitos à Alíquota Zero da Contribuição Social (CST 06)",
+            "tabelaAuxiliarPCItens": [
+                {
+                    "idItem": 530,
+                    "idTabelaAuxiliar": 9,
+                    "codigo": "918",
+                    "descricao": "Receita decorrente da venda de bebidas frias, classificadas nos códigos 2106.90.10 Ex02; 22.01 (exceto os Ex 01 e Ex 02 do código 2201.10.00); 22.02 (exceto os Ex 01, Ex 02 e Ex 03 do código 2202.90.00); e 22.02.90.00 Ex 03 e 22.03 da TIPI, quando auferida pela pessoa jurídica varejista, ...",
+                    "parametro": null,
+                    "indUtilizaNCM": "S"
+                },
+                {
+                    "idItem": 162,
+                    "idTabelaAuxiliar": 9,
+                    "codigo": "110",
+                    "descricao": "Leite fluido pasteurizado ou industrializado, ...",
+                    "parametro": null,
+                    "indUtilizaNCM": "S"
+                }
+            ],
+            "_expandables": []
+        }
+    ]
+}
+```
+
+As 14 tabelas da resposta (hasNext = false, todas numa pagina):
+
+| idTabelaAuxiliar | codigo | descricao (resumida) | Natureza da Receita |
+|---|---|---|---|
+| 1 | 4.3.5 | Codigo de Contribuicao Social Apurada | nao |
+| 2 | 4.3.6 | Codigo de Tipo de Credito | nao |
+| 3 | 4.3.7 | Codigo de Base de Calculo do Credito | nao |
+| 4 | 4.3.8 | Codigo de Ajustes de Contribuicao ou Creditos | nao |
+| 5 | 4.3.9 | Aliquotas de Creditos Presumidos da Agroindustria | nao |
+| 6 | 4.3.10 | Monofasica - Aliquotas Diferenciadas (CST 02 e 04) | sim |
+| 7 | 4.3.11 | Monofasica - Aliquotas por Unidade de Medida (CST 03 e 04) | sim |
+| 8 | 4.3.12 | Substituicao Tributaria (CST 05) | sim |
+| 9 | 4.3.13 | Aliquota Zero (CST 06) | sim |
+| 10 | 4.3.14 | Isencao (CST 07) | sim |
+| 11 | 4.3.15 | Sem Incidencia (CST 08) | sim |
+| 12 | 4.3.16 | Suspensao (CST 09) | sim |
+| 13 | 4.3.17 | Outros Produtos Sujeitos a Aliquotas Diferenciadas (CST 02) | sim |
+| 14 | 4.3.18 | Codigo de Ajustes de Base de Calculo das Contribuicoes | nao |
+
+Leitura:
+- `idItem` e unico; `codigo` (3 digitos) se repete entre tabelas ("101" esta nas tabelas 6, 7, 8, 9, 10, 11, 12 e 13).
+  So o CST de saida diz a tabela, e o CST 04 tem duas (6 e 7), onde os codigos 101 a 113 aparecem nas duas.
+- Itens que um supermercado costuma usar: tabela 9 (CST 06) 105 arroz e feijao (idItem 157), 110 leite (162),
+  113 farinha de trigo (165), 116 hortifruti (168), 117 ovos (169), 119 massas (289), 121 carnes (291), 122 peixes
+  (292), 123 cafe (293), 124 acucar (294), 125 oleo de soja (295), 126 manteiga (296), 127 margarina (297), 128 sabonete
+  (298), 129 higiene bucal (299), 130 papel higienico (300), 918 bebidas frias no varejo (530); tabela 6 (CST 04)
+  202 perfumaria e higiene pessoal (89), 004 e 499 revenda de bebidas frias (424 e 504).
+- Na familia, `seqNatRec` = `idItem` e `codNatRec` = `codigo` como numero (familia 281:
+  [consinco_get_CadastrosEstruturaisAPI_familia281_natureza_receita.txt](consinco_get_CadastrosEstruturaisAPI_familia281_natureza_receita.txt)).

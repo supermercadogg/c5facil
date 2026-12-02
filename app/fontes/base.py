@@ -26,6 +26,9 @@ class ItemFonte:
     preco: float | None = None  # preço de venda normal na origem (loja do parâmetro precos_loja_vf)
     # PIS e COFINS: {"PIS": {"id", "descricao", "tabelas": {"Geral": {"cstEntrada", "cstSaida", ...}, ...}}, "COFINS": ...}
     impostos_federais: dict = field(default_factory=dict)
+    # Código da natureza da receita de PIS/COFINS (EFD-Contribuições, ex.: "918"); vazio se a origem não tem. A tabela
+    # vem do CST de saída (app/importacao/natureza.py).
+    natureza_receita: str = ""
     detalhes: dict = field(default_factory=dict)  # campos originais, só para exibir
     # Fornecedores e notas de entrada do produto na origem, para achar os XMLs (app/nfe). {} = não consultados; senão
     # {"fornecedores": [...], "notas": [...]}, mais "erro": "..." se a consulta das notas falhou.

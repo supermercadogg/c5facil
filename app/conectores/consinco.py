@@ -18,6 +18,7 @@ from app.conectores.http import itens, ler, texto_resposta
 SISTEMA = "Consinco"
 TAMANHO_PAGINA = 500
 LIMITE_PAGINAS = 2000  # 1 milhão de itens; mais que isso é a API ignorando o número da página
+COPIA_TABELAS = timedelta(minutes=30)  # quanto tempo a tela usa as tabelas de PIS/COFINS já lidas
 
 # Cadastro pelo CadastrosEstruturaisAPI: parte -> rota do POST (só inclusão; nada de PATCH ou DELETE aqui).
 ROTAS_CADASTRO = {
@@ -124,6 +125,8 @@ class Consinco:
         self.tentativas = tentativas
         self.espera = espera
         self.cliente = httpx.AsyncClient(transport=transport, timeout=timeout)
+        # (quando foi lida, tabelas): as tabelas de PIS/COFINS são as mesmas para todos os operadores.
+        self.copia_tabelas_pis_cofins: tuple[datetime, list[dict]] | None = None
 
     async def fechar(self) -> None:
         await self.cliente.aclose()
@@ -325,6 +328,26 @@ class SessaoConsinco:
         achados = itens(await self._get(f"{self._c.cadastros_url}/api/v1/Ncm", {"CodNcm": digitos}))
         return next((n for n in achados if re.sub(r"\D", "", str(n.get("codNcm") or "")) == digitos), None)
 
+    async def tabelas_pis_cofins(self, *, copia: bool = True) -> list[dict]:
+        """Tabelas auxiliares de PIS/COFINS do SPED (4.3.5 a 4.3.18), com os itens. As de natureza da receita são as
+        4.3.10 a 4.3.17 (app/importacao/natureza.py). Testado com PageSize=100: as 14 tabelas vêm numa página só.
+        Quase nunca mudam e a resposta é grande, então a tela usa uma cópia de até COPIA_TABELAS; com copia=False
+        (ao aprovar) lê de novo."""
+        guardada = self._c.copia_tabelas_pis_cofins
+        if copia and guardada and datetime.now(timezone.utc) - guardada[0] < COPIA_TABELAS:
+            return guardada[1]
+        tabelas, pagina = [], 1
+        while True:
+            dados = await self._get(f"{self._c.cadastros_url}/api/v1/Tributacao/tabela-pis-cofins",
+                                    {"Expand": "tabelaAuxiliarPCItens", "Page": pagina, "PageSize": 100})
+            lote = itens(dados) if dados is not None else []
+            tabelas += lote
+            if not lote or not (isinstance(dados, dict) and dados.get("hasNext")) or pagina >= 20:
+                break
+            pagina += 1
+        self._c.copia_tabelas_pis_cofins = (datetime.now(timezone.utc), tabelas)
+        return tabelas
+
     async def precos(self, id_produto: int, nro_empresa: int, nro_segmento: int) -> list[dict]:
         return itens(await self._get(
             f"{self._c.produtos_url}/api/v4/produtos/precos-produtos",
@@ -393,8 +416,9 @@ class SessaoConsinco:
 
     async def alterar_familia(self, id_familia: int, operacoes: list[dict], *, referencia: str,
                               metodo_cadastro: str | None = None) -> dict:
-        """Altera campos da família (JSON Patch). Hoje usado só para o IPI conforme NCM (atualizNcmIpi).
-        No Consinco 26.01.37 essa rota sempre devolve 400 (veja docs/pendencias.md)."""
+        """Altera campos da família (JSON Patch): o IPI conforme NCM (atualizNcmIpi) e a natureza da receita
+        (codNatRec e seqNatRec). No Consinco 26.01.37 o PATCH do atualizNcmIpi sempre devolve 400; com a natureza
+        a rota funciona (200 na família 283, veja docs/pendencias.md)."""
         url = f"{self._c.cadastros_url}/api/v1/Familia?idFamilia={id_familia}"
         return await self._escrever("PATCH", url, operacoes, referencia, metodo_cadastro)
 

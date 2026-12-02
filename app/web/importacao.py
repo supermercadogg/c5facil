@@ -21,7 +21,7 @@ BUSCA_FAMILIA_MAX = 30  # famílias mostradas de uma vez
 CAMPOS = ["descricao_reduzida", "complemento", "eans", "familia_modo", "seq_familia", "familia_nome",
           "pesavel", "permite_decimal", "ncm", "cest", "embalagem_sigla", "embalagem_compra_sigla",
           "embalagem_compra_qtd", "fornecedor_cnpj", "codigo_fornecedor", "cst_pis_entrada", "cst_pis_saida", "cst_cofins_entrada",
-          "cst_cofins_saida", "preco"]
+          "cst_cofins_saida", "natureza_receita", "preco"]
 
 
 async def _proposta(s: AsyncSession, proposta_id: int) -> m.Proposta:
@@ -141,6 +141,7 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
     consinco = consinco_de(request, cred)
     params = await carregar(s)
     situacao_forn = aviso_ncm = notas_fornecedores = None
+    natureza = {}
     if proposta.situacao in servico.PODE_GRAVAR and campos is None:
         # O Consinco é a verdade: confere antes de mostrar a proposta (pelo id da origem, não pelo código digitado).
         await servico.corrigir_chave(s, proposta)
@@ -150,6 +151,7 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
         situacao_forn, campos_forn = await _situacao_fornecedor(
             s, proposta, consinco, campos.get("fornecedor_cnpj", ""), params, campos_forn)
         aviso_ncm = await servico.aviso_ncm(consinco, campos.get("ncm", ""), params)
+        natureza = await servico.natureza.para_tela(consinco, campos, proposta.dados_fonte)
     if proposta.dados_fonte:
         notas_fornecedores = await nfe.dos_fornecedores(s, item_de(proposta.dados_fonte))
     anterior = await s.scalar(select(m.Proposta.id).where(
@@ -157,7 +159,7 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
     proxima = await s.scalar(select(m.Proposta.id).where(
         m.Proposta.lote_id == proposta.lote_id, m.Proposta.id > proposta.id).order_by(m.Proposta.id))
     return tela(request, "importacao/proposta.html", status_code=status_code, proposta=proposta, campos=campos or {},
-                erros=erros or {}, aviso_ncm=aviso_ncm, params=params, anterior=anterior, proxima=proxima,
+                erros=erros or {}, aviso_ncm=aviso_ncm, natureza=natureza, params=params, anterior=anterior, proxima=proxima,
                 fornecedor=situacao_forn, notas_fornecedores=notas_fornecedores, campos_forn=campos_forn or {}, erros_forn=erros_forn or {},
                 origens=servico.ORIGENS, pendentes_familia=servico.ajustes_pendentes(proposta),
                 gravacao_preco=servico.precos.gravacao_ligada(params),

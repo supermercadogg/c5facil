@@ -1,0 +1,65 @@
+02/12/2026: lista de Naturezas da Receita do VF (474 itens, todos numa pagina com count=500). Resposta resumida:
+o formato e alguns itens.
+
+`GET https://SUA-LOJA.varejofacil.com/api/v1/fiscal/natureza-impostos-federais?count=500`:
+```json
+{
+    "start": 0,
+    "count": 474,
+    "total": 474,
+    "items": [
+        {
+            "id": 7010,
+            "codigo": 918,
+            "naturezaCST": 6,
+            "codigoDaFortes": 1793,
+            "descricao": "Receita decorrente da venda de bebidas frias, classificadas nos códigos 2106.90.10 Ex02; 22.01 (exceto os Ex 01 e Ex 02 do código 2201.10.00); 22.02 (exceto os Ex 01, Ex 02 e Ex 03 do código 2202.90.00); e 22.02.90.00 Ex 03 e 22.03 da TIPI, quando auferida pela pessoa jurídica varejista, ..."
+        },
+        {
+            "id": 1113,
+            "codigo": 4,
+            "naturezaCST": 2,
+            "codigoDaFortes": 686,
+            "descricao": "Revenda de bebidas frias - Alíquota zero"
+        },
+        {
+            "id": 2351,
+            "codigo": 4,
+            "naturezaCST": 4,
+            "codigoDaFortes": 698,
+            "descricao": "Revenda de bebidas frias - Alíquota zero"
+        },
+        {
+            "id": 7013,
+            "codigo": 415,
+            "naturezaCST": 2,
+            "codigoDaFortes": 925,
+            "descricao": "Águas, incluindo as águas minerais, naturais ou artificiais, ... – Volume de embalagem até 500 ml. Vendas a PJ varejista ou consumidor final"
+        },
+        {
+            "id": 7014,
+            "codigo": 415,
+            "naturezaCST": 4,
+            "codigoDaFortes": 926,
+            "descricao": "Águas, incluindo as águas minerais, naturais ou artificiais, ... – Volume de embalagem até 500 ml. Vendas a PJ varejista ou consumidor final"
+        },
+        {
+            "id": 5101,
+            "codigo": 110,
+            "naturezaCST": 6,
+            "codigoDaFortes": 228,
+            "descricao": "Leite fluido pasteurizado ou industrializado, ..."
+        }
+    ]
+}
+```
+
+Leitura:
+- `id` e interno do VF (de 1101 a 7074, sem nenhum 918). O `naturezaDeImpostoFederalId` do produto (918 nos produtos
+  178389 e 28043) e o `codigo`, nao o `id`: o item de codigo 918 e o id 7010.
+- O `codigo` se repete entre CSTs (4 e 415 aparecem com `naturezaCST` 2 e 4), entao o par codigo + CST de saida do
+  PIS/COFINS e que identifica a natureza, como no Consinco.
+- `naturezaCST` e numero (6, nao "06"). No CST 4 o VF junta numa lista so os codigos que o Consinco separa nas tabelas
+  4.3.10 (401 a 407, 201, 202) e 4.3.11 (701 a 762, 811 a 896, 900 a 990, 611 a 681).
+- Codigos com zero na frente: o VF tem `codigo` 4 (inteiro) e o Consinco tem "004" (texto) na tabela 4.3.10. A
+  comparacao tem que ser numerica.

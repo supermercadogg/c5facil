@@ -1,5 +1,6 @@
 """Servidores falsos do VF e do Consinco (httpx.MockTransport). Os testes nunca chamam os sistemas de verdade."""
 
+import copy
 import json
 from urllib.parse import parse_qs
 
@@ -110,6 +111,9 @@ class FakeConsinco:
         self.uma_vez: dict[str, httpx.Response | Exception] = {}
         # Cadastro de NCM do Consinco ({digitos: status}). None = todo NCM consultado existe e está ativo.
         self.ncms: dict[str, str] | None = None
+        self.tabelas_pis_cofins: list[dict] = copy.deepcopy(TABELAS_PIS_COFINS)
+        # True: o PATCH do atualizNcmIpi dá 400, como no Consinco 26.01.37 (os outros campos da família funcionam).
+        self.recusa_patch_ipi = False
 
     def adicionar_pessoa(self, documento: str, nome: str, *, fornecedor: bool) -> int:
         self.proxima_pessoa += 1
@@ -164,7 +168,11 @@ class FakeConsinco:
             familia = self.familias.get(int(p["idFamilia"]))
             if familia is None:
                 return httpx.Response(404)
-            for op in json.loads(req.content):
+            operacoes = json.loads(req.content)
+            if self.recusa_patch_ipi and any(op["path"] == "/atualizNcmIpi" for op in operacoes):
+                return httpx.Response(400, json={  # resposta real (docs/pendencias.md)
+                    "message": "Erro ao atualizar a família. Verifique os logs.", "detailedMessage": "AspNetCoreOnPatchError"})
+            for op in operacoes:
                 familia[op["path"].strip("/")] = op["value"]
             return httpx.Response(200, json={k: v for k, v in familia.items() if k != "familiaDivisao"})
         if url == f"{CAD}/api/v1/Familia/lista-venda" and req.method == "POST":
@@ -191,6 +199,11 @@ class FakeConsinco:
             return self._pagina(self.marcas, p)
         if url == f"{CAD}/api/v1/Tributacao":
             return self._pagina(self.tributacoes, p)
+        if url == f"{CAD}/api/v1/Tributacao/tabela-pis-cofins":
+            tabelas = self.tabelas_pis_cofins
+            if "tabelaAuxiliarPCItens" not in p.get("Expand", ""):
+                tabelas = [{k: v for k, v in t.items() if k != "tabelaAuxiliarPCItens"} for t in tabelas]
+            return self._pagina(tabelas, p)
         if url == f"{CAD}/api/v1/Familia" and "IdFamiliaImportacaoErp" in p:
             achadas = [f for f in self.familias.values()
                        if str(f.get("idFamiliaImportacaoErp")) == p["IdFamiliaImportacaoErp"]]
@@ -325,6 +338,26 @@ class FakeConsinco:
                              "cgcFornecedor": cgc})
         return httpx.Response(201, json={**corpo, "cgcFornecedor": cgc})
 
+
+
+def _tabela(id_, codigo, descricao, itens):
+    return {"idTabelaAuxiliar": id_, "codigo": codigo, "descricao": descricao, "_expandables": [],
+            "tabelaAuxiliarPCItens": [{"idItem": i, "idTabelaAuxiliar": id_, "codigo": c, "descricao": d,
+                                       "parametro": None, "indUtilizaNCM": "S"} for i, c, d in itens]}
+
+
+# Tabelas auxiliares de PIS/COFINS, com os ids e códigos reais (docs/testes-postman, 02/12/2026), poucos itens.
+TABELAS_PIS_COFINS = [
+    _tabela(1, "4.3.5", "Código de Contribuição Social Apurada", [(1, "01", "Contribuição não-cumulativa")]),
+    _tabela(6, "4.3.10", "Produtos Sujeitos à Incidência Monofásica - Alíquotas Diferenciadas (CST 02 e 04)", [
+        (424, "004", "Revenda de bebidas frias - Alíquota zero"), (89, "202", "Perfumaria e higiene pessoal"),
+        (60, "101", "Gasolinas, exceto de aviação")]),
+    _tabela(7, "4.3.11", "Produtos Sujeitos à Incidência Monofásica - Alíquotas por Unidade de Medida (CST 03 e 04)", [
+        (120, "101", "Gasolinas, exceto de aviação (por m3)")]),
+    _tabela(9, "4.3.13", "Produtos Sujeitos à Alíquota Zero da Contribuição Social (CST 06)", [
+        (530, "918", "Receita decorrente da venda de bebidas frias, quando auferida pela pessoa jurídica varejista"),
+        (162, "110", "Leite fluido pasteurizado ou industrializado"), (157, "105", "Arroz e feijão")]),
+]
 
 
 # POST do CadastrosEstruturais -> lista da família onde aparece no GET com Expand

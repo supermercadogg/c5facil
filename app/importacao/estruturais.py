@@ -66,9 +66,11 @@ def _passo(parte: str, rotulo: str, corpo: dict) -> dict:
     return {"parte": parte, "rotulo": rotulo, "corpo": corpo, "situacao": "pendente"}
 
 
-def montar_passos(chave: str, payload: dict, campos: dict, params: dict, id_fornecedor: int | None) -> list[dict]:
+def montar_passos(chave: str, payload: dict, campos: dict, params: dict, id_fornecedor: int | None,
+                  natureza: dict | None = None) -> list[dict]:
     """Converte a versão aprovada (no formato do SMProdutos, já validada) nos POSTs do CadastrosEstruturais.
-    Função pura. `idFamilia` e `idProduto` com None são preenchidos na hora, com o número que o Consinco devolver."""
+    Função pura. `idFamilia` e `idProduto` com None são preenchidos na hora, com o número que o Consinco devolver.
+    `natureza` é a natureza da receita já conferida no Consinco (natureza.aprovada), ou None."""
     erp = id_importacao(chave)
     passos = []
     dados = payload.get("dadosFamilia")
@@ -90,6 +92,9 @@ def montar_passos(chave: str, payload: dict, campos: dict, params: dict, id_forn
         ipi = str(params.get("familia_ipi_conforme_ncm") or "").strip().upper()
         if ipi:  # vazio: não manda (o Consinco grava o padrão dele)
             familia["atualizNcmIpi"] = "S" if ipi == "S" else "N"
+        if natureza:  # codNatRec = código como número ("004" vira 4); seqNatRec = idItem da tabela auxiliar
+            familia["codNatRec"] = int(natureza["valor"])
+            familia["seqNatRec"] = natureza["id_item"]
         passos.append(_passo("familia", f"Família {dados['familia']}",
                              {k: v for k, v in familia.items() if v is not None}))
 

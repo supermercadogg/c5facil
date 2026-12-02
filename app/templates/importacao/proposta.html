@@ -59,6 +59,7 @@
         {% for tabela, v in f.tabelas.items() if v.cstEntrada or v.cstSaida or v.cstEntradaPresumido or v.cstSaidaPresumido or v.cstEntradaSimples or v.cstSaidaSimples %}<br><small>{{ tabela }}: entrada {{ v.cstEntrada or '—' }}, saída {{ v.cstSaida or '—' }}{% if v.cstEntradaPresumido or v.cstSaidaPresumido %}; presumido {{ v.cstEntradaPresumido or '—' }}/{{ v.cstSaidaPresumido or '—' }}{% endif %}{% if v.cstEntradaSimples or v.cstSaidaSimples %}; simples {{ v.cstEntradaSimples or '—' }}/{{ v.cstSaidaSimples or '—' }}{% endif %}</small>{% endfor %}
         {% else %}—{% endif %}</dd>
       {% endfor %}
+      <dt>Natureza da receita{{ info('vf:natureza_receita') }}</dt><dd>{{ item.natureza_receita or ('—' if 'natureza_receita' in item else 'não lida (proposta preparada antes de 02/12/2026)') }}</dd>
       <dt>Fornecedor{{ info('fornecedor') }}</dt><dd>{{ item.fornecedor_nome or '—' }} {{ item.fornecedor_cnpj }}</dd>
       <dt>Preço de venda{{ info('preco_vf') }}</dt><dd>{{ item.preco | reais if item.preco is number else 'sem preço na loja ' ~ params.precos_loja_vf }}</dd>
       {# As propostas preparadas antes de 30/11/2026 ainda guardam campos que não aparecem mais. #}
@@ -196,6 +197,23 @@
           {{ campo('cst_pis_saida', 'CST PIS saída') }}
           {{ campo('cst_cofins_entrada', 'CST COFINS entr.') }}
           {{ campo('cst_cofins_saida', 'CST COFINS saída') }}
+          <div class="inteira">
+          {% if natureza.tabelas %}
+            <label class="{{ 'com-erro' if erros.get('natureza_receita') or natureza.aviso }}">Natureza da receita{{ info('natureza_receita') }}
+              <select name="natureza_receita">
+                <option value="">— escolha —</option>
+                {% for t in natureza.tabelas %}<optgroup label="{{ t.codigo }} · {{ t.descricao }}">
+                  {% for i in t.itens %}<option value="{{ i.id }}" title="{{ i.completa }}" {{ 'selected' if campos.get('natureza_receita') == i.id }}>{{ i.codigo }} · {{ i.descricao }}</option>
+                  {% endfor %}</optgroup>
+                {% endfor %}
+              </select>
+              {% if erros.get('natureza_receita') %}<span class="erro-campo">{{ erros.natureza_receita }}</span>{% elif natureza.aviso %}<span class="erro-campo">{{ natureza.aviso }}</span>{% else %}<span class="dica">Das tabelas do CST de saída {{ natureza.cst }}. Se mudar o CST, a lista é refeita quando você aprovar.</span>{% endif %}
+            </label>
+          {% else %}
+            <input type="hidden" name="natureza_receita" value="">
+            <p class="dica {{ 'erro-campo' if erros.get('natureza_receita') }}">{{ info('natureza_receita') }} Natureza da receita: {{ erros.get('natureza_receita') or natureza.mensagem }}</p>
+          {% endif %}
+          </div>
         </div>
         <p class="dica so-familia-nova">{{ info('tributacao_categoria') }} Tributação: {{ params.tributacao_padrao }} (A DEFINIR; a Mix Fiscal classifica depois).
           Categoria: {{ params.categoria_padrao or 'nenhuma (classificar depois na tela do Consinco)' }}.

@@ -1,0 +1,163 @@
+02/12/2026: Natureza da Receita no produto do VF. Os dois produtos tem PIS "08" (entrada 70, saida 06) e COFINS "09",
+e `naturezaDeImpostoFederalId` = 918, o mesmo codigo que a tela do Consinco gravou na familia 281 (tabela 4.3.13,
+CST 06, idItem 530; veja consinco_get_CadastrosEstruturaisAPI_familia281_natureza_receita.txt).
+
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/produtos/28043`:
+```json
+{
+    "id": 28043,
+    "subgrupoId": 1,
+    "grupoId": 12,
+    "secaoId": 2,
+    "naturezaDeImpostoFederalId": 918,
+    "ncmId": "22029900",
+    "cest": 301300,
+    "diasDeSeguranca": 0,
+    "descricao": "ENERG NIGHT POWER 473ML LT",
+    "descricaoReduzida": "ENER NIGHT POW 473ML",
+    "controlaNumeroSerie": false,
+    "tabelaA": "NACIONAL",
+    "tipoBonificacao": "NAO_GERA_PONTOS",
+    "controlaEstoque": true,
+    "participaCotacao": true,
+    "associacao": "NORMAL",
+    "composicao": "NORMAL",
+    "controlaValidade": false,
+    "enviaBalanca": false,
+    "foraDeLinha": "N",
+    "unidadeDeCompra": "FD",
+    "tipoIPI": "PERCENTUAL",
+    "precoVariavel": false,
+    "indiceAT": "ARREDONDA",
+    "producao": "TERCEIROS",
+    "nomeclaturaMercosulId": "22029900",
+    "nomeclaturaMercosulExcecaoId": "04",
+    "finalidadeProduto": "COMERCIALIZACAO",
+    "incentivoZonaFranca": "S",
+    "altura": "",
+    "largura": "",
+    "comprimento": "",
+    "unidadeDeVenda": "UN",
+    "textoDaReceita": " ",
+    "permiteDesconto": false,
+    "compoeTotalDaNota": true,
+    "ativoNoEcommerce": false,
+    "atualizaFamilia": false,
+    "frenteLoja": false,
+    "itensEmbalagem": 6.000,
+    "itensEmbalagemVenda": 1.00,
+    "itensEmbalagemTransferencia": 1.000,
+    "dataInclusao": "2026-03-27T13:32:07.879+00:00",
+    "dataAlteracao": "2026-04-06T13:11:56.622+00:00",
+    "pagaComissao": false,
+    "pesoVariavel": "NAO",
+    "generoId": 22,
+    "situacaoFiscalId": 9,
+    "situacaoFiscalSaidaId": 9,
+    "localDeImpressaoId": 0,
+    "aplicacoesIds": [],
+    "caracteristicasIds": [],
+    "regimesDoProduto": [],
+    "codigosBeneficioFiscal": [],
+    "itensImpostosFederais": [
+        {
+            "id": "08"
+        },
+        {
+            "id": "09"
+        }
+    ],
+    "pautasDoProduto": [],
+    "estoqueDoProduto": [],
+    "familiaId": 1800,
+    "bloqueadoCompra": false
+}
+```
+
+`GET https://SUA-LOJA.varejofacil.com/api/v1/produto/produtos/178389` (a cerveja da familia 281 do Consinco):
+```json
+{
+    "id": 178389,
+    "subgrupoId": 2,
+    "grupoId": 5,
+    "secaoId": 2,
+    "naturezaDeImpostoFederalId": 918,
+    "ncmId": "22030000",
+    "cest": 302101,
+    "quantidadeEtiqueta": 1,
+    "diasDeSeguranca": 0,
+    "descricao": "CERV EISENBAHN PIL 355ML LN",
+    "descricaoReduzida": "CERV EISENBAHN PIL 3",
+    "tributacaoId": "F00",
+    "controlaNumeroSerie": false,
+    "tabelaA": "NACIONAL",
+    "tipoBonificacao": "NAO_GERA_PONTOS",
+    "controlaEstoque": true,
+    "participaCotacao": true,
+    "associacao": "NORMAL",
+    "composicao": "NORMAL",
+    "descricaoVariavel": false,
+    "foraDeLinha": "N",
+    "unidadeDeCompra": "UN",
+    "unidadeDeReferencia": "UN",
+    "precoVariavel": false,
+    "indiceAT": "ARREDONDA",
+    "producao": "TERCEIROS",
+    "nomeclaturaMercosulId": "22030000",
+    "nomeclaturaMercosulExcecaoId": "00",
+    "finalidadeProduto": "COMERCIALIZACAO",
+    "altura": "",
+    "largura": "",
+    "comprimento": "",
+    "unidadeDeVenda": "UN",
+    "permiteDesconto": true,
+    "compoeTotalDaNota": true,
+    "ativoNoEcommerce": false,
+    "atualizaFamilia": false,
+    "frenteLoja": false,
+    "itensEmbalagem": 1.000,
+    "itensEmbalagemVenda": 1.00,
+    "itensEmbalagemTransferencia": 1,
+    "custoMedio": 1.00,
+    "qtdMaximaVenda": 0.000,
+    "pesoBruto": 1.000,
+    "pesoLiquido": 1.000,
+    "fatorBonificacao": 0.000,
+    "medidaReferencial": 1.000,
+    "ipi": 0.0000,
+    "valorAgregacao": 0.00,
+    "percentualPerda": 0.00,
+    "dataInclusao": "2017-01-04T02:00:00.000+00:00",
+    "dataAlteracao": "2021-07-20T21:42:20.122+00:00",
+    "comissaoCapitacao": 0.00,
+    "comissaoProducao": 0.00,
+    "comissaoVenda": 0.00,
+    "pagaComissao": false,
+    "pesoVariavel": "NAO",
+    "generoId": 22,
+    "situacaoFiscalId": 9,
+    "situacaoFiscalSaidaId": 9,
+    "funcionarioId": 1,
+    "aplicacoesIds": [],
+    "caracteristicasIds": [],
+    "regimesDoProduto": [],
+    "codigosBeneficioFiscal": [],
+    "itensImpostosFederais": [
+        {
+            "id": "08"
+        },
+        {
+            "id": "09"
+        }
+    ],
+    "pautasDoProduto": [],
+    "estoqueDoProduto": [],
+    "bloqueadoCompra": false
+}
+```
+
+Leitura:
+- `naturezaDeImpostoFederalId` = 918 bate com o `codNatRec` que a tela gravou na familia 281. Apesar do nome, e o
+  `codigo` da natureza, nao o `id`: na lista do VF, o codigo 918 e o id 7010, e nao existe id 918
+  (varejofacil_get_natureza-impostos-federais.txt).
+- O VF nao diz a tabela: ela vem do CST de saida do PIS/COFINS (06 -> 4.3.13 no Consinco -> idItem 530).

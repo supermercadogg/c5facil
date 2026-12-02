@@ -20,6 +20,13 @@ def _numero(valor, padrao: float = 1) -> float:
         return padrao
 
 
+def _natureza(valor) -> str:
+    """naturezaDeImpostoFederalId: apesar do nome, é o código da natureza da receita (918), não o id da lista do VF
+    (docs/testes-postman/varejofacil_get_natureza-impostos-federais.txt). 0 = não tem (produtos de CST 01)."""
+    texto = str(valor if valor is not None else "").strip()
+    return str(int(texto)) if texto.isdigit() and int(texto) else ""
+
+
 def _dados_fornecedor(f: dict) -> dict:
     e = f.get("endereco") or {}
     return {
@@ -137,6 +144,7 @@ class FonteVarejoFacil:
             pesavel=bool(p.get("enviaBalanca")) or (p.get("unidadeDeVenda") or "").upper() == "KG",
             ncm=_digitos(p.get("ncmId")),
             cest=_digitos(p.get("cest")),
+            natureza_receita=_natureza(p.get("naturezaDeImpostoFederalId")),
             # A origem da mercadoria não vem do tabelaA: a loja não trabalha com importados, então vale sempre o
             # origem_padrao (0). Exceção se ajusta à mão na tela do Consinco.
             # A marca do VF não é lida: a família nova vai sempre com marca_padrao (SEM MARCA).

@@ -35,6 +35,7 @@ C_FORNECEDOR = "POST CadastrosEstruturaisAPI/api/v1/Fornecedor"
 C_FORN_BUSCA = "GET CadastrosEstruturaisAPI/api/v1/Fornecedor?CpfCnpjFornecedor={doc}"
 C_FAMILIA_LISTA = "GET CadastrosEstruturaisAPI/api/v1/Familia?Page={n}&PageSize=500"
 C_NCM_BUSCA = "GET CadastrosEstruturaisAPI/api/v1/Ncm?CodNcm={ncm}"
+C_NATUREZAS = "GET CadastrosEstruturaisAPI/api/v1/Tributacao/tabela-pis-cofins?Expand=tabelaAuxiliarPCItens&PageSize=100"
 C_PESSOA_BUSCA = "GET CadastrosEstruturaisAPI/api/v1/Pessoa?CPFCNPJ={doc}"
 C_PRECO_LER = "GET SMProdutosAPI/api/v4/produtos/precos-produtos"
 C_PRECO = "POST PrecificacaoAPI/api/v1/Preco/inclusao-preco-simples"
@@ -156,6 +157,23 @@ CAMPOS: dict[str, dict] = {
     "vf:COFINS": {"vf": [(VF_PRODUTO, "itensImpostosFederais[].id"), (VF_IMPOSTO, "tipoImposto = COFINS, descricao"),
                          (VF_IMPOSTO, "impostoFederalGeral|Varejo|Atacado|Simples.cstEntrada, cstSaida (e Presumido, Simples)")],
                   "consinco": _c("dadosFamilia.cstCOFINSEntrada", "dadosFamilia.cstCOFINSSaida")},
+    "natureza_receita": {
+        "vf": [(VF_PRODUTO, "naturezaDeImpostoFederalId (é o código da natureza, não o id)")],
+        "consinco": [(C_NATUREZAS, "codigo da tabela (4.3.10 a 4.3.17, pelo CST de saída), "
+                                   "tabelaAuxiliarPCItens[].idItem, codigo, descricao"),
+                     (C_FAMILIA, "codNatRec (o código, como número)"), (C_FAMILIA, "seqNatRec (o idItem)")],
+        "obs": "Só para família nova. A tabela vem do CST de saída do PIS (sem ele, o da COFINS): 4.3.10 (02 e 04), "
+               "4.3.11 (03 e 04), 4.3.12 (05), 4.3.13 (06), 4.3.14 (07), 4.3.15 (08), 4.3.16 (09), 4.3.17 (02). A "
+               "proposta vem com o item de mesmo código do VF (comparado como número: 4 = 004); com mais de um, o "
+               "operador escolhe. CST que usa natureza não é aprovado sem ela. SMProdutos: vai num PATCH logo depois "
+               "do produto; se falhar, o botão Completar o cadastro confere e tenta de novo.",
+    },
+    "vf:natureza_receita": {
+        "vf": [(VF_PRODUTO, "naturezaDeImpostoFederalId")],
+        "consinco": [],
+        "obs": "Apesar do nome, é o código da natureza (918), não o id da lista GET /v1/fiscal/natureza-impostos-"
+               "federais. 0 = o produto não tem. Vem pré-escolhido no campo Natureza da receita.",
+    },
     "origem": {
         "vf": [],
         "consinco": [(C_DIVISAO, "codOrigemTrib")],
@@ -270,8 +288,9 @@ CAMPOS: dict[str, dict] = {
     "pendentes_familia": {
         "vf": [],
         "consinco": [("GET CadastrosEstruturaisAPI/api/v1/Familia?IdFamilia={id}&Expand=familiaDivisao,listaVenda",
-                      "familiaDivisao[].codOrigemTrib, atualizNcmIpi, listaVenda[]"),
-                     (C_DIVISAO, "codOrigemTrib"), (C_FAMILIA, "atualizNcmIpi"), (C_LISTA, "idLista, status"),
+                      "familiaDivisao[].codOrigemTrib, atualizNcmIpi, codNatRec, seqNatRec, listaVenda[]"),
+                     (C_DIVISAO, "codOrigemTrib"), (C_FAMILIA, "atualizNcmIpi"), (C_FAMILIA, "codNatRec, seqNatRec"),
+                     (C_LISTA, "idLista, status"),
                      (C_CODIGO + "?CodigoAcesso={codigo}&TipoCodigo=F", "idProduto, cgcFornecedor"),
                      (E_CODIGO, "código no fornecedor (F)")],
         "obs": "Confere com os GETs antes; só grava o que falta.",
@@ -425,6 +444,7 @@ _ESTRUTURAIS = {
     "cst_pis_saida": [(E_FAMILIA, "situacaoNfPisSai")],
     "cst_cofins_entrada": [(E_FAMILIA, "situacaoNfCofins")],
     "cst_cofins_saida": [(E_FAMILIA, "situacaoNfCofinsSai")],
+    "natureza_receita": [(E_FAMILIA, "codNatRec, seqNatRec")],
     "vf:PIS": [(E_FAMILIA, "situacaoNfPis, situacaoNfPisSai")],
     "vf:COFINS": [(E_FAMILIA, "situacaoNfCofins, situacaoNfCofinsSai")],
     "origem": [(E_DIVISAO, "codOrigemTrib")],

@@ -14,7 +14,7 @@ from app import models as m
 from app.conectores.consinco import SessaoConsinco
 from app.conectores.erros import ErroConector, FalhaGeral, ResultadoIncerto, SessaoExpirada
 from app.fontes.base import FonteProdutos, item_de
-from app.importacao import estruturais
+from app.importacao import estruturais, natureza
 from app.parametros import carregar, equivalente
 from app.precos import servico as precos
 
@@ -33,6 +33,8 @@ CODIGO_ACESSO_MAX = 60  # caracteres (codigoAcesso no POST /api/v1/Produto/produ
 AJUSTES_FAMILIA = {
     "origem": ("Origem da mercadoria", "divisao", "codOrigemTrib"),
     "ipi_ncm": ("IPI conforme NCM", "familia", "atualizNcmIpi"),
+    # Num PATCH só dela: o do atualizNcmIpi sempre dá 400, e com a natureza a rota funciona (200 em 02/12/2026).
+    "natureza": ("Natureza da receita", "natureza", "codNatRec, seqNatRec"),
     "lista_venda": ("Lista de venda", "lista", "idLista"),  # POST /Familia/lista-venda; não há PATCH e o 2º POST é recusado
 }
 # Depois deles, o código no fornecedor (F), pelo POST /api/v1/Produto/produto-codigo do CadastrosEstruturais. No POST do
@@ -298,6 +300,8 @@ async def montar_campos(s: AsyncSession, proposta: m.Proposta, fonte: FonteProdu
         "codigo_fornecedor": codigo_fornecedor_proposto(item),
         **csts_da_fonte(item, params),
     }
+    # A natureza da receita do VF, na tabela do CST de saída (vazio se o código não decide sozinho).
+    campos["natureza_receita"] = await natureza.proposta(consinco, campos, item.natureza_receita)
     if item.qtd_compra and item.qtd_compra != 1:
         unidade_compra = await equivalente(s, "unidade", fonte.nome, item.unidade_compra)
         campos["embalagem_compra_sigla"] = unidade_compra or item.unidade_compra
@@ -554,7 +558,13 @@ async def aprovar_e_gravar(
         if problema := await problema_ncm(consinco, campos.get("ncm", "")):
             raise ErroValidacao({"ncm": (
                 f"{problema} Corrija o NCM ou peça o cadastro dele no Consinco e aprove de novo. Nada foi gravado.")})
+    natureza_aprovada = None
     if "dadosFamilia" in payload:
+        # Num cadastro pelo CadastrosEstruturais já começado, a família já existe: a natureza não é cobrada de novo.
+        natureza_aprovada, erro = await natureza.aprovada(consinco, campos,
+                                                         obrigatoria=not estruturais.iniciado(proposta.aprovada))
+        if erro:
+            raise ErroValidacao({"natureza_receita": f"{erro} Nada foi gravado."})
         cnpj = payload["dadosFamilia"]["fornecedores"][0]["cnpj"]
         fornecedor = await consinco.fornecedor_por_documento(cnpj)
         if not fornecedor:
@@ -564,7 +574,7 @@ async def aprovar_e_gravar(
 
     if metodo == m.ESTRUTURAIS:
         passos = estruturais.montar_passos(proposta.chave_fonte, payload, campos, params,
-                                           (fornecedor or {}).get("idFornecedor"))
+                                           (fornecedor or {}).get("idFornecedor"), natureza_aprovada)
         aprovada = {"campos": campos, "metodo": m.ESTRUTURAIS, "payload": estruturais.resumo_payload(passos),
                     **estruturais.aproveitar_anterior(passos, proposta.aprovada, payload)}
     else:
@@ -582,6 +592,8 @@ async def aprovar_e_gravar(
         ipi = str(params.get("familia_ipi_conforme_ncm") or "").strip().upper()
         if ipi:  # vazio: não mexe (o PATCH /Familia devolveu 400 nos testes de 17/11/2026)
             aprovada["ipi_ncm"] = {"valor": "S" if ipi == "S" else "N", "situacao": "pendente"}
+        if natureza_aprovada:
+            aprovada["natureza"] = {**natureza_aprovada, "situacao": "pendente"}
         lista = str(params.get("familia_lista_venda") or "").strip()
         status_lista = str(params.get("familia_lista_venda_status") or "").strip().upper()
         if lista and (not lista.isdigit() or status_lista not in ("A", "I")):
@@ -711,6 +723,9 @@ def _ja_esta_na_familia(familia: dict, onde: str, campo: str, ajuste: dict) -> b
     if onde == "lista":
         return any(str(lista.get("idLista")) == ajuste["valor"] and lista.get("status") == ajuste["status"]
                    for lista in familia.get("listaVenda") or [])
+    if onde == "natureza":
+        return (natureza.numero(familia.get("codNatRec")) == natureza.numero(ajuste["valor"])
+                and natureza.numero(familia.get("seqNatRec")) == natureza.numero(ajuste["id_item"]))
     if onde == "divisao":
         atual = next((d for d in familia.get("familiaDivisao") or []
                       if d.get("idDivisao") == ajuste["id_divisao"]), None) or {}
@@ -738,6 +753,9 @@ async def _gravar_na_familia(consinco: SessaoConsinco, seq_familia: int, onde: s
             metodo_cadastro=m.SMPRODUTOS)
         return
     operacoes = [{"op": "replace", "path": f"/{campo}", "value": ajuste["valor"]}]
+    if onde == "natureza":  # codNatRec = código como número; seqNatRec = idItem da tabela auxiliar
+        operacoes = [{"op": "replace", "path": "/codNatRec", "value": natureza.numero(ajuste["valor"])},
+                     {"op": "replace", "path": "/seqNatRec", "value": ajuste["id_item"]}]
     if onde == "divisao":
         await consinco.alterar_divisao_da_familia(seq_familia, ajuste["id_divisao"], operacoes, referencia=referencia,
                                                   metodo_cadastro=m.SMPRODUTOS)

@@ -368,3 +368,30 @@ def test_sincronizacao_de_precos_por_lista_de_codigos(cliente, fake_vf, fake_con
     assert "1 preço(s) gravado(s)" in r.text
     [escrita] = fake_consinco.escritas
     assert json.loads(escrita.content)[0]["seqProduto"] == 11
+
+
+def test_proposta_mostra_a_natureza_da_receita_e_cobra_ao_aprovar(cliente, fake_vf, fake_consinco):
+    fake_vf.produtos["1"] = {"id": 1, "descricao": "CERV EISENBAHN PIL 355ML LN", "unidadeDeVenda": "UN",
+                             "ncmId": "22030000", "naturezaDeImpostoFederalId": 918,
+                             "itensImpostosFederais": [{"id": "08"}, {"id": "09"}]}
+    fake_vf.vinculos["1"] = [{"fornecedorId": 3, "nivel": "PRINCIPAL"}]
+    fake_vf.fornecedores["3"] = {"numeroDoDocumento": "67074924000103", "nome": "CAMIL"}
+    for id_, tipo in (("08", "PIS"), ("09", "COFINS")):
+        fake_vf.impostos[id_] = {"id": id_, "tipoImposto": tipo, "impostoFederalGeral": {"cstEntrada": "70", "cstSaida": "06"}}
+    entrar(cliente)
+    cliente.post("/configuracoes", data=PARAMS_FAMILIA)
+    preparar_um(cliente, "1")
+
+    html = cliente.get("/importacao/propostas/1").text
+    assert '<optgroup label="4.3.13 · Produtos Sujeitos à Alíquota Zero' in html
+    assert 'value="530" title="Receita decorrente' in html and "selected>918 · Receita decorrente" in html
+
+    form = {"descricao_reduzida": "CERV EISENBAHN", "familia_modo": "nova", "familia_nome": "CERV EISENBAHN PIL 355ML",
+            "embalagem_sigla": "UN", "fornecedor_cnpj": "67074924000103", "ncm": "22030000", "cst_pis_entrada": "70",
+            "cst_pis_saida": "06", "cst_cofins_entrada": "70", "cst_cofins_saida": "06", "preco": "7,99"}
+    r = cliente.post("/importacao/propostas/1/aprovar", data={**form, "natureza_receita": ""})
+    assert r.status_code == 422 and "O CST de saída 06 pede a natureza da receita" in r.text
+    assert fake_consinco.escritas == []
+
+    r = cliente.post("/importacao/propostas/1/aprovar", data={**form, "natureza_receita": "530"})
+    assert "Natureza da receita: 918." in r.text

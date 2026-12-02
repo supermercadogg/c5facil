@@ -85,15 +85,17 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
   `idCategoria`, o Consinco aceitou (201, famílias 63 e 81). Em 12/11, o produto 22433 do VF (sem código de barras)
   foi com `{"TipoCodigo": "B", "CodigoAcesso": "22433", "IndUtilVenda": "S"}` e também foi aceito (produto 14).
 
-- **`PATCH /api/v1/Familia` não funciona** (Consinco 26.01.37, 17 e 20/11/2026,
+- **`PATCH /api/v1/Familia` não muda o IPI conforme NCM** (Consinco 26.01.37, 17 e 20/11/2026,
   [testes-postman/consinco_patch_CadastrosEstruturaisAPI_familia_erro.txt](testes-postman/consinco_patch_CadastrosEstruturaisAPI_familia_erro.txt)):
-  dá sempre 400 "Erro ao atualizar a família. Verifique os logs.", com qualquer `op` e qualquer campo, nas famílias
-  16, 17, 61 e 81, criadas pela tela ou pela API. Parece um bug do servidor da API. Os PATCHs de `/Familia/divisao`
-  funcionam. Consequências:
+  com `atualizNcmIpi` (e com o caminho `/listaVenda/0/status`) dá sempre 400 "Erro ao atualizar a família. Verifique
+  os logs.", com qualquer `op`, nas famílias 16, 17, 61 e 81 e nos 163 PATCHs do C5Facil até 02/12/2026. A rota em si
+  funciona: em 02/12/2026, o PATCH só com `codNatRec` e `seqNatRec` deu 200 na família 283
+  ([teste](testes-postman/consinco_patch_CadastrosEstruturaisAPI_familia283_natureza_receita.txt)). Os PATCHs de
+  `/Familia/divisao` também funcionam. Consequências:
   - O IPI conforme NCM (`atualizNcmIpi`) de família criada pelo SMProdutos (fica `S`) só muda pela tela. Pelo
     CadastrosEstruturais ele vai certo no próprio POST da família.
   - O status da lista de venda também só muda pela tela.
-  - Vale abrir um chamado na TOTVS com os `guid` das respostas.
+  - Vale abrir um chamado na TOTVS sobre o `atualizNcmIpi`, com os `guid` das respostas.
 
 - **Família sem categoria** (23/11/2026,
   [testes-postman/consinco_get_CadastrosEstruturaisAPI_familia_sem_categoria.txt](testes-postman/consinco_get_CadastrosEstruturaisAPI_familia_sem_categoria.txt)):
@@ -154,8 +156,8 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
    - `GET .../SMProdutosAPI/api/v4/produtos/precos-produtos?modelo.nroEmpresa=1&modelo.numeroSegmento=1&modelo._pageNo=1&modelo._pageSize=500`:
      a primeira página é a 1 (e não a 0)? Qual o tamanho máximo da página? (O C5Facil lê até vir uma página vazia
      ou sem nada novo, então um limite menor que 500 não perde itens.)
-   - Natureza da receita: o C5Facil mostra o `codNatRec` da família. Confira se é esse o campo da tela do Consinco
-     (há também `seqNatRec`).
+   - Natureza da receita (resolvido em 02/12/2026): o `codNatRec` que a listagem mostra é o código da tela (918 na
+     família 281); o `seqNatRec` é o `idItem` da tabela auxiliar (530). Veja o item 7.
 6. **Código no fornecedor** (`TipoCodigo F`; formato resolvido em 01/12/2026): vai só com família nova, do CNPJ do
    fornecedor principal, na embalagem de compra, com `IndUtilVenda = N`, sempre pelo
    `POST .../CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo` com `cgcFornecedor` = 8 primeiros dígitos. No
@@ -170,6 +172,42 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
    - Falta corrigir: 26 produtos foram gravados com o `F` pelo SMProdutos entre 30/11 e 01/12/2026 (do 214 ao 251).
      Os de CNPJ começando em 0 (217, 218, 226, 229, 237, 238 e do 242 ao 250) precisam ser corrigidos na tela (o 221 e
      o 222 já foram). Confira na tela se os outros (214, 216, 223, 233, 234, 236, 240, 241 e 251) estão certos.
+7. **Natureza da Receita na importação** (implementado em 02/12/2026, `app/importacao/natureza.py`): vale para CST de
+   saída de PIS/COFINS de 02 a 09 (nas propostas com PIS lido, 110 produtos com CST 04 e 106 com CST 06, de 560). A
+   proposta de família nova tem uma lista com os itens das tabelas do CST de saída e vem com o item de mesmo código do
+   VF; com mais de um (CST 04, códigos 101 a 113) ou nenhum, o operador escolhe. CST que usa natureza não é aprovado
+   sem ela. No `smprodutos` vai num PATCH da família logo depois do produto; no `estruturais`, no POST da família.
+   O que os testes mostraram:
+   - No Consinco, as naturezas são os itens das tabelas auxiliares 4.3.10 a 4.3.17 do
+     `GET .../CadastrosEstruturaisAPI/api/v1/Tributacao/tabela-pis-cofins?Expand=tabelaAuxiliarPCItens`
+     ([resumo](testes-postman/consinco_get_CadastrosEstruturaisAPI_tributacao_tabela-pis-cofins.txt)). O CST de
+     saída diz a tabela (o 04 tem duas: 4.3.10 e 4.3.11); o código de 3 dígitos se repete entre as tabelas.
+   - Na família, a tela grava `codNatRec` = código e `seqNatRec` = `idItem`
+     ([família 281](testes-postman/consinco_get_CadastrosEstruturaisAPI_familia281_natureza_receita.txt): 918 e 530,
+     bebidas frias no varejo, CST 06).
+   - O SMProdutos não tem os dois campos (nem no POST do produto, nem no PUT da família). O CadastrosEstruturais tem
+     no `POST /api/v1/Familia` e no `PATCH /api/v1/Familia`, que funcionou com eles (200 na família 283, em
+     02/12/2026, [teste](testes-postman/consinco_patch_CadastrosEstruturaisAPI_familia283_natureza_receita.txt)).
+     No método `smprodutos`, a natureza pode ir num PATCH logo depois do produto, como a origem.
+   - No VF, o produto tem `naturezaDeImpostoFederalId` (obrigatório; 0 nos produtos de CST 01 que temos). Os produtos
+     178389 (a cerveja da família 281) e 28043 (energético), os dois com PIS de saída 06, vieram com 918, o mesmo
+     código que a tela gravou na família 281
+     ([teste](testes-postman/varejofacil_get_produto_natureza_receita.txt)). Apesar do nome, o campo é o `codigo` da
+     natureza, não o `id`: na lista do VF (`GET /v1/fiscal/natureza-impostos-federais?count=500`, 474 itens,
+     [resumo](testes-postman/varejofacil_get_natureza-impostos-federais.txt)) o código 918 é o id 7010, e não há id
+     918. O código se repete entre CSTs (415 está no CST 2 e no 4), então o par código + CST de saída é que identifica
+     a natureza, como no Consinco. O VF tem o código 4 e o Consinco tem "004": a comparação tem que ser numérica.
+   - Caminho, conferido com a família 281: código do VF (918) + CST de saída do PIS no VF (06) → tabela do CST no
+     Consinco (4.3.13) → item de mesmo código → `codNatRec` = 918 e `seqNatRec` = `idItem` (530).
+
+   Falta:
+   - Conferir na tela do Consinco a primeira família gravada com a natureza pelo C5Facil (o PATCH da família 283 foi
+     feito no Postman).
+   - Famílias criadas antes, sem a natureza: na última sincronização da listagem, das 52 famílias novas de CST 04 ou 06
+     gravadas pelo C5Facil, só a 253 (CST 06) e a 254 (CST 04) estavam sem; as outras foram corrigidas pela tela. As
+     famílias 288 a 299 foram criadas depois da sincronização: sincronize a listagem e confira a coluna de natureza.
+   - `GET .../CadastrosEstruturaisAPI/api/v1/Tributacao/tabela-pis-cofins-itens-ncm?CodigoNCM=22030000`: o Consinco
+     liga naturezas ao NCM? Se ligar, a proposta pode avisar quando a natureza do VF não é uma das do NCM.
 
 ## Dados do fornecedor pelo XML da NF-e (implementado em 30/11/2026)
 

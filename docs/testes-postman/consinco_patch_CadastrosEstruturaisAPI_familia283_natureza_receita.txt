@@ -1,0 +1,102 @@
+02/12/2026: PATCH /api/v1/Familia so com a Natureza da Receita FUNCIONOU (200). A familia 283 (CERVEJA PETRA 350ML)
+foi criada pelo C5Facil as 08:58:52 (produto 213783 do VF, produto 302 no Consinco); no mesmo segundo, o PATCH do
+C5Facil com `[{"op": "replace", "path": "/atualizNcmIpi", "value": "N"}]` deu 400, como sempre (auditoria 1212).
+Ate aqui, todos os 163 PATCHs da familia feitos pelo C5Facil eram do atualizNcmIpi, e todos deram 400.
+
+Antes, `GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia?IdFamilia=283` (trecho):
+```json
+"usuarioAlteracao": null,
+"dtaHorAlteracao": "2026-12-02T08:58:52",
+"codNbmsh": "22030000",
+"atualizNcmIpi": "S",
+"codNatRec": null,
+"situacaoNfPisSai": "06",
+"seqNatRec": null,
+"situacaoNfCofinsSai": "06",
+```
+
+`PATCH https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia?idFamilia=283`
+(Content-Type: application/json):
+```json
+[
+  {"op": "replace", "path": "/codNatRec", "value": 918},
+  {"op": "replace", "path": "/seqNatRec", "value": 530}
+]
+```
+retornou 200 OK com a familia inteira (formato diferente do GET: tem `indiceFormBaseIpi`, `nroBaseExportacao`,
+`tipoCadastro`, `indReceita`, `indSimilar`, `tipoReceita`, e `idFamiliaImportacaoERP` / `indEtiquetaAntifurto` com
+outra grafia; nao tem as listas):
+```json
+{
+    "idFamilia": 283,
+    "idMarca": 1,
+    "nomeFamilia": "CERVEJA PETRA 350ML",
+    "pesavel": "N",
+    "indiceFormBaseIpi": 100.0,
+    "aliquotaIpi": 0.0,
+    "usuarioAlteracao": "USUARIO1",
+    "dtaHorAlteracao": "2026-12-02T09:01:36.5719163-03:00",
+    "usuarioInclusao": "USUARIO1",
+    "dtaHorInclusao": "2026-12-02T08:58:52",
+    "pmtDecimal": "N",
+    "pmtMultiplicacao": "N",
+    "indCalcIpiSaida": null,
+    "perBaseIpi": null,
+    "perIsentoIpi": null,
+    "perOutroIpi": null,
+    "perAliquotaIpi": null,
+    "vlrIpiPauta": null,
+    "codTipi": null,
+    "indComplVlrImp": null,
+    "codNbmsh": "22030000",
+    "situacaoNfPis": "70",
+    "situacaoNfCofins": "70",
+    "perBasePis": null,
+    "perBaseCofins": null,
+    "atualizNcmIpi": "S",
+    "aliqPadraoIcms": null,
+    "codNatRec": 918,
+    "situacaoNfPisSai": "06",
+    "atualizaNcmImpImport": null,
+    "perImpostoImport": 0.0,
+    "perRedImpostoImport": null,
+    "perRedBaseIpiEnt": null,
+    "seqNatRec": 530,
+    "indBebidaAlcoolica": null,
+    "sitPisCofinsSimples": "N",
+    "situacaoNfIpi": null,
+    "situacaoNfIpiSai": null,
+    "aliqPadraoIcmsProtege": null,
+    "indEscritOutrosEI": null,
+    "codProdDacAl": null,
+    "codNve": null,
+    "classeEnquadramentoIpi": null,
+    "codigoSeloIpi": null,
+    "codigoEnquadramentoIpi": null,
+    "litrosTabIpiPisCofins": null,
+    "codCest": 302103,
+    "indMaterialApoio": null,
+    "perTributadoInt": null,
+    "situacaoNfCofinsSai": "06",
+    "indVasilhame": "N",
+    "nroBaseExportacao": "0",
+    "indCadastroAtivo": null,
+    "idFamiliaImportacaoERP": null,
+    "tipoCadastro": "M",
+    "indReceita": "N",
+    "indSimilar": "N",
+    "tipoReceita": "1",
+    "descEncarte": null,
+    "obsEncarte": null,
+    "indEtiquetaAntifurto": "N",
+    "checaPeso": "S",
+    "_expandables": []
+}
+```
+
+Leitura:
+- A rota PATCH /api/v1/Familia funciona. O 400 de sempre ("Erro ao atualizar a familia. Verifique os logs.") e do
+  campo `atualizNcmIpi` (e do caminho `/listaVenda/0/status`, testado em 17/11), nao da rota.
+- A natureza da receita pode ir num PATCH logo depois do produto, no metodo smprodutos, como a origem vai na divisao.
+- Para comparar, a familia 280 (outra Eisenbahn) foi corrigida pela tela as 00:42: `codNatRec` 918, `seqNatRec` 530,
+  `atualizNcmIpi` N. A tela grava igual ao PATCH.

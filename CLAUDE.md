@@ -61,7 +61,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - Família nova vai com `IndicadorVasilhame = N` (parâmetro `familia_vasilhame`): sem o campo, a API grava `I`.
   O IPI conforme NCM (`atualizNcmIpi`) não cabe no POST: vai `N` (parâmetro `familia_ipi_conforme_ncm`) num
   `PATCH /api/v1/Familia` logo depois, junto com a origem (`AJUSTES_FAMILIA` em `app/importacao/servico.py`).
-  Esse PATCH dá sempre 400 (bug da API no Consinco 26.01.37, qualquer `op` e família); com o parâmetro vazio, o passo
+  O PATCH do `atualizNcmIpi` dá sempre 400 (bug da API no Consinco 26.01.37, qualquer `op` e família); a rota em si
+  funciona com outros campos (`codNatRec` e `seqNatRec`, 200 em 02/12/2026). Com o parâmetro vazio, o passo
   não é feito. Pelo `POST /api/v1/Familia` do CadastrosEstruturais o campo vai direto.
   A lista de venda (obrigatória) vai no mesmo passo, por `POST /api/v1/Familia/lista-venda` (parâmetros
   `familia_lista_venda` = 1 e `familia_lista_venda_status` = A). Para ler a lista, use `Expand=listaVenda`.
@@ -79,6 +80,14 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - CST de PIS e COFINS (entrada e saída) vão no `dadosFamilia` do POST (`cstPISEntrada`, `cstPISSaida`, `cstCOFINSEntrada`,
   `cstCOFINSSaida`). Vêm do VF: `itensImpostosFederais[].id` do produto → `GET /v1/fiscal/impostos-federais/{id}`, na
   tabela e no regime dos parâmetros `pis_cofins_tabela_vf` e `pis_cofins_regime_vf`. Vazio não vai.
+- Natureza da receita (só família nova; tabelas 4.3.10 a 4.3.17 da EFD-Contribuições, em `app/importacao/natureza.py`):
+  a tabela vem do CST de saída do PIS (sem ele, o da COFINS), pelo `CSTS_DA_TABELA` (layout do SPED, não decisão de
+  negócio). O VF traz só o código (`naturezaDeImpostoFederalId`, apesar do nome). A proposta mostra os itens das tabelas
+  do CST (`GET /api/v1/Tributacao/tabela-pis-cofins?Expand=tabelaAuxiliarPCItens`; a tela usa uma cópia de 30 minutos,
+  a aprovação lê de novo) e vem com o item de mesmo código do VF, comparado como número (4 = "004"); com mais de um, o
+  operador escolhe. CST que usa natureza não é aprovado sem ela. Na família vai `codNatRec` = código (número) e
+  `seqNatRec` = `idItem`: no `smprodutos`, num `PATCH /api/v1/Familia` só dela, logo depois do produto
+  (`AJUSTES_FAMILIA`; o SMProdutos não tem os campos); no `estruturais`, no POST da família.
 - NCM: o C5Facil procura o NCM no `GET /api/v1/Ncm` do CadastrosEstruturais ao abrir a proposta (aviso ao lado do
   campo; se existir, não mostra nada) e de novo ao aprovar. O Consinco aceita família com NCM que não existe, mas isso
   atrapalha outras funções da tela dele. Por isso, com o parâmetro `ncm_inexistente` = impedir (padrão), família nova
@@ -135,7 +144,7 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - `app/conectores/` — clientes HTTP. `varejofacil.py` (só leitura), `consinco.py` (leitura + escrita auditada).
 - `app/fontes/` — fontes de produtos normalizadas para o pipeline.
 - `app/importacao/` — prepara propostas de cadastro e grava a versão aprovada (`fornecedor.py`: cadastro do fornecedor;
-  `estruturais.py`: cadastro do produto pelo CadastrosEstruturais).
+  `estruturais.py`: cadastro do produto pelo CadastrosEstruturais; `natureza.py`: natureza da receita).
 - `app/precos/` — compara preços Consinco × fonte e grava os aprovados.
 - `app/listagem/` — sincroniza a cópia de famílias e produtos do Consinco e monta as linhas da listagem.
 - `app/nfe/` — lê os XMLs das NF-e de entrada (`xml.py`), mantém o índice e cruza com a última entrada do VF
