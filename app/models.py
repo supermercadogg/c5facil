@@ -15,6 +15,14 @@ def agora() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def no_fuso_local(quando: datetime) -> datetime:
+    """A data gravada (em UTC) no fuso do servidor, que é o do host (/etc/localtime no docker-compose.yml). O banco
+    devolve as datas em UTC; o SQLite dos testes, sem fuso."""
+    if quando.tzinfo is None:
+        quando = quando.replace(tzinfo=timezone.utc)
+    return quando.astimezone()
+
+
 class Auditoria(Base):
     """Uma linha por tentativa de escrita no Consinco, com o que foi enviado e o que voltou."""
 

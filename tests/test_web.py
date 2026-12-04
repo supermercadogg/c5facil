@@ -395,3 +395,22 @@ def test_proposta_mostra_a_natureza_da_receita_e_cobra_ao_aprovar(cliente, fake_
 
     r = cliente.post("/importacao/propostas/1/aprovar", data={**form, "natureza_receita": "530"})
     assert "Natureza da receita: 918." in r.text
+
+
+def test_datas_das_telas_vem_no_fuso_do_host(monkeypatch):
+    """O banco grava em UTC; as telas mostram no fuso do servidor, que é o do host (docker-compose.yml)."""
+    import time
+    from datetime import datetime, timezone
+
+    from app.web.base import templates
+
+    monkeypatch.setenv("TZ", "America/Fortaleza")
+    time.tzset()
+    try:
+        data_hora = templates.env.filters["data_hora"]
+        assert data_hora(datetime(2026, 12, 3, 22, 15, tzinfo=timezone.utc)) == "03/12/2026 19:15"
+        assert data_hora(datetime(2026, 12, 4, 1, 5, 9), "%d/%m/%Y %H:%M:%S") == "03/12/2026 22:05:09"  # SQLite: sem fuso
+        assert data_hora(None) == "—"
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()

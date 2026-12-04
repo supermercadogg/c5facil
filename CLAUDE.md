@@ -161,6 +161,9 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - Subir: `docker compose up -d --build` (app em http://localhost:8000).
 - Testes: `docker compose run --rm app python -m pytest` (ou `python -m pytest` num ambiente com as dependências).
 - Os testes nunca chamam o Consinco nem o VF de verdade: use `httpx.MockTransport`.
+- Fuso horário: os containers usam o `/etc/localtime` do host (`docker-compose.yml`; no Postgres, `timezone=localtime`).
+  O banco grava as datas em UTC e as telas mostram no fuso do host (filtro `data_hora`, `no_fuso_local` em
+  `app/models.py`).
 
 ## Stack
 

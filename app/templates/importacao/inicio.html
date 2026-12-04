@@ -25,7 +25,7 @@
       A página atualiza sozinha quando terminar.</div>
   {% elif leitura_nfe %}
     <div class="aviso {{ 'erro' if leitura_nfe.situacao == 'erro' }}">Última leitura em
-      {{ leitura_nfe.concluido_em.strftime('%d/%m/%Y %H:%M') if leitura_nfe.concluido_em else '—' }}: {{ leitura_nfe.mensagem }}</div>
+      {{ leitura_nfe.concluido_em|data_hora }}: {{ leitura_nfe.mensagem }}</div>
   {% else %}
     <p class="dica">A pasta ainda não foi lida.</p>
   {% endif %}
@@ -67,7 +67,7 @@
     <tr>
       <td><a href="/importacao/lotes/{{ l.id }}">Lista {{ l.id }}</a></td>
       <td>{{ l.criado_por }}</td>
-      <td>{{ l.criado_em.strftime('%d/%m/%Y %H:%M') }}</td>
+      <td>{{ l.criado_em|data_hora }}</td>
       <td>{{ l.total }}</td>
       <td>{{ {'preparando': 'Preparando…', 'pronto': 'Pronta', 'erro': 'Parou'}[l.situacao] }}</td>
     </tr>

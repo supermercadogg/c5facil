@@ -5,8 +5,14 @@ services:
       POSTGRES_DB: c5facil
       POSTGRES_USER: c5facil
       POSTGRES_PASSWORD: ${DB_SENHA:-c5facil}
+    # Fuso do Postgres = o do host: o arquivo de fuso do host entra como "localtime" na pasta de fusos
+    # (o timezone = UTC do postgresql.conf fica valendo menos que o -c)
+    command: ["postgres", "-c", "timezone=localtime", "-c", "log_timezone=localtime"]
     volumes:
       - dados:/var/lib/postgresql/data
+      # Fuso horario do host (so leitura)
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/localtime:/usr/share/zoneinfo/localtime:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U c5facil"]
       interval: 5s
@@ -23,6 +29,8 @@ services:
     volumes:
       # XMLs das NF-e de entrada: o C5Facil so le (ro)
       - ${NFE_XML_DIR:-/srv/nfe-xml}:/dados/nfe-xml:ro
+      # Fuso horario do host (so leitura). O banco grava em UTC; as telas mostram neste fuso.
+      - /etc/localtime:/etc/localtime:ro
     depends_on:
       db:
         condition: service_healthy

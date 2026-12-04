@@ -9,7 +9,7 @@
     <h1>Listagem de produtos e famílias</h1>
     <p class="dica">
       {% if concluida %}
-        Cópia do Consinco feita em {{ concluida.concluido_em.strftime('%d/%m/%Y %H:%M') }} por {{ concluida.iniciado_por }}:
+        Cópia do Consinco feita em {{ concluida.concluido_em|data_hora }} por {{ concluida.iniciado_por }}:
         {{ concluida.familias }} família(s) e {{ concluida.produtos }} produto(s). O que mudar no Consinco depois disso só
         aparece aqui na próxima sincronização.
       {% else %}

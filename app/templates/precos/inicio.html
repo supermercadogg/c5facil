@@ -23,7 +23,7 @@
     <tr>
       <td><a href="/precos/lotes/{{ l.id }}">Comparação {{ l.id }}</a></td>
       <td>{{ l.criado_por }}</td>
-      <td>{{ l.criado_em.strftime('%d/%m/%Y %H:%M') }}</td>
+      <td>{{ l.criado_em|data_hora }}</td>
       <td>{{ l.total }}</td>
       <td>{{ {'preparando': 'Comparando…', 'pronto': 'Pronta', 'erro': 'Parou'}[l.situacao] }}</td>
     </tr>

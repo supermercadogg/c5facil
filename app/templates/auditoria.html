@@ -8,7 +8,7 @@
   <tbody>
   {% for r in registros %}
     <tr>
-      <td>{{ r.criado_em.strftime('%d/%m/%Y %H:%M:%S') }}</td>
+      <td>{{ r.criado_em|data_hora('%d/%m/%Y %H:%M:%S') }}</td>
       <td>{{ r.usuario }}</td>
       <td>{{ r.referencia or '—' }}</td>
       <td>{{ METODOS_CADASTRO.get(r.metodo_cadastro, r.metodo_cadastro) or '—' }}</td>

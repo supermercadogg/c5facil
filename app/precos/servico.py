@@ -149,7 +149,7 @@ async def envios_anteriores(s: AsyncSession, referencia: str | None = None) -> d
             if isinstance(linha, dict) and linha.get("seqProduto") is not None and linha.get("preco") is not None:
                 resposta = respostas[i] if i < len(respostas) and isinstance(respostas[i], dict) else {}
                 enviados[linha["seqProduto"]] = {"preco": linha["preco"], "quando": r.criado_em.isoformat(),
-                                                 "em": r.criado_em.strftime("%d/%m/%Y %H:%M"),
+                                                 "em": m.no_fuso_local(r.criado_em).strftime("%d/%m/%Y %H:%M"),
                                                  "por": r.usuario, "seq_log_preco": resposta.get("seqLogPreco")}
     return enviados
 

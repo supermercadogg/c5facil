@@ -38,6 +38,11 @@ def _data_br(valor) -> str:
     return "/".join(reversed(partes)) if len(partes) == 3 and all(p.isdigit() for p in partes) else texto
 
 
+def _data_hora(valor, formato: str = "%d/%m/%Y %H:%M") -> str:
+    """Data e hora gravadas no banco (UTC), no fuso do host."""
+    return m.no_fuso_local(valor).strftime(formato) if valor else "—"
+
+
 def _quantidade(valor) -> str:
     """12.0 -> "12"; 0.5 -> "0,5"."""
     if not isinstance(valor, (int, float)):
@@ -47,6 +52,7 @@ def _quantidade(valor) -> str:
 
 templates.env.filters["reais"] = _reais
 templates.env.filters["data_br"] = _data_br
+templates.env.filters["data_hora"] = _data_hora
 templates.env.filters["quantidade"] = _quantidade
 
 
