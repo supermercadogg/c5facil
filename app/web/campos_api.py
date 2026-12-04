@@ -241,11 +241,12 @@ CAMPOS: dict[str, dict] = {
                                    "itens[].sequencial")],
                  "consinco": [], "xml": [(X_NOTA, "Id (chave)"), (X_EMITENTE, "CNPJ ou CPF"),
                                          ("NF-e › infNFe › det", "nItem, prod › cProd, cEAN, cEANTrib")],
-                 "obs": "Um bloco por fornecedor da lista do produto no VF (o principal primeiro) e por outro que "
-                        "aparecer nas notas. De cada um, a nota mais recente com o produto entre todos os XMLs da "
-                        "pasta, achado pela nota de entrada do VF (item de mesmo número, nItem = sequencial, conferido "
-                        "pelo código de barras), pelo cProd igual à referência do fornecedor no VF ou pelo código de "
-                        "barras do produto."},
+                 "obs": "Um bloco por fornecedor da lista do produto no VF e por outro que aparecer nas notas. De cada "
+                        "um, a nota mais recente com o produto entre todos os XMLs da pasta, achado pela nota de "
+                        "entrada do VF (item de mesmo número, nItem = sequencial, conferido pelo código de barras), "
+                        "pelo cProd igual à referência do fornecedor no VF ou pelo código de barras do produto. Os "
+                        "blocos vêm pela data de emissão, a nota mais recente primeiro (na mesma data, o fornecedor "
+                        "principal antes)."},
     "nfe:descricao": {"vf": [], "consinco": [], "xml": [(X_ITEM, "xProd")]},
     "nfe:codigo": {"vf": [(VF_FORNECEDORES, "referencia")], "consinco": [], "xml": [(X_ITEM, "cProd")],
                    "obs": "Aviso quando for diferente da referência do fornecedor no VF."},

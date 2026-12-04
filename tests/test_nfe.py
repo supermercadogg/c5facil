@@ -295,7 +295,10 @@ async def test_cada_fornecedor_tem_a_sua_nota_mais_recente_em_todos_os_xmls(fabr
              {"id": 30, "documento": "99888777000166", "nome": "SEM NOTA LTDA", "principal": False, "referencias": []}]
 
     dados = await repositorio.dos_fornecedores(s, produto(nota_vf(1, OUTRA, emissao="2026-10-01"), fornecedores=lista))
-    norsa, atacadao, sem_nota, estranho = dados["fornecedores"]
+    # A nota mais recente primeiro, seja qual for o fornecedor; sem nota, por último.
+    estranho, norsa, atacadao, sem_nota = dados["fornecedores"]
+    assert [(b["nota"] or {}).get("data_emissao") for b in dados["fornecedores"]] == [
+        "2026-11-25", "2026-11-20", "2026-11-05", None]
 
     assert (norsa["arquivo"], norsa["item"]["codigo"], norsa["como"]) == ("nov.xml", "00777", REFERENCIA)
     assert norsa["nota"]["numero"] == "9500000" and not norsa["nota"]["no_vf"] and norsa["nota"]["fora_do_vf"]

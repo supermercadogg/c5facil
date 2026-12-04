@@ -270,8 +270,9 @@ def _data(valor) -> str:
 async def dos_fornecedores(s: AsyncSession, item: ItemFonte) -> dict:
     """A nota mais recente de cada fornecedor em que o produto aparece, procurada em todos os XMLs da pasta.
 
-    Fornecedores: os da lista do produto no VF (o principal primeiro) e, depois, os que aparecem nas notas de entrada
-    do VF ou nos XMLs sem estar nessa lista. De cada um vale a nota mais recente (data de emissão do XML) em que o
+    Fornecedores: os da lista do produto no VF e os que aparecem nas notas de entrada do VF ou nos XMLs sem estar
+    nessa lista, ordenados pela data de emissão da nota, a mais recente primeiro (sem nota, por último). De cada um vale
+    a nota mais recente (data de emissão do XML) em que o
     produto foi achado por um destes caminhos:
       - nas notas de entrada do VF: pela chave, o item de mesmo número, conferido pelo código de barras;
       - em qualquer XML do fornecedor: o item com o código (cProd) igual à referência do fornecedor no VF;
@@ -352,9 +353,10 @@ async def dos_fornecedores(s: AsyncSession, item: ItemFonte) -> dict:
             b["candidatos"].append((a, achado, como, aviso, nota))
 
     resultado = [_montar(b, item, codigos, por_chave, resumos, bool(entradas.get("erro"))) for b in blocos.values()]
-    # O principal primeiro; depois os outros da lista e, por fim, os de fora dela, da nota mais recente para a mais antiga.
-    resultado.sort(key=lambda r: (r["nota"] or {}).get("data_emissao") or "", reverse=True)
+    # Pela data de emissão da nota, a mais recente primeiro; fornecedor sem nota vai por último. Na mesma data, o
+    # principal, depois os outros da lista e, por fim, os de fora dela (a ordenação é estável).
     resultado.sort(key=lambda r: (not r["na_lista"], not r["principal"]))
+    resultado.sort(key=lambda r: (r["nota"] or {}).get("data_emissao") or "", reverse=True)
     mensagem = ""
     if entradas.get("erro"):
         mensagem = (f"Não foi possível buscar as notas de entrada no Varejo Fácil: {entradas['erro']} Abaixo está só "

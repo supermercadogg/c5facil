@@ -131,8 +131,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   tipoDeOperacao==ENTRADA`, ordenadas no C5Facil porque o `sort` do VF não foi testado). O produto é achado no XML pela
   chave da nota do VF (item de mesmo número, `nItem` = `sequencial`, conferido pelo código de barras), pelo `cProd`
   igual à referência do fornecedor (também sem os zeros da frente) ou pelo código de barras do produto (só códigos de
-  8 dígitos ou mais). Primeiro o principal, depois os outros da lista e os de fora dela, da nota mais nova para a mais
-  antiga. O botão "Ler a pasta de XMLs" (e cada lista preparada, depois da preparação) lê só os arquivos novos ou
+  8 dígitos ou mais). Os blocos vêm pela data de emissão da nota, a mais recente primeiro (na mesma data, o principal,
+  depois os outros da lista e os de fora dela; sem nota, por último). O botão "Ler a pasta de XMLs" (e cada lista preparada, depois da preparação) lê só os arquivos novos ou
   alterados para `nfe_arquivo` e `nfe_item`, e tira do índice os que saíram da pasta. A proposta mostra `xProd`,
   `cProd`, `cEAN`, `cEANTrib`, `NCM` e `CEST`, com avisos de diferença para o VF (também referência ≠ `cProd`). Só para
   conferência: nada é gravado a partir deles.
