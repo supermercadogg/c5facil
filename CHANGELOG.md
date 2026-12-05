@@ -1,0 +1,79 @@
+# Changelog
+
+Todas as mudanças importantes do C5Facil ficam neste arquivo.
+
+O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e as versões seguem o
+[Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+## 0.1.0 - 2026-12-05
+
+Primeira versão. O C5Facil lê os produtos do Varejo Fácil (somente leitura) e grava no Consinco pelas APIs, item a
+item, só depois da aprovação do operador, com toda escrita auditada.
+
+### Adicionado
+
+#### Importação de produtos
+
+- Lista de códigos do Varejo Fácil vira uma proposta por produto, em campos editáveis: o operador ajusta, aprova ou
+  rejeita. Aceita o id do produto ou um código auxiliar (EAN, LITERAL), também com zeros na frente. Código de mais de
+  um produto não é escolhido sozinho, e produto que já está na lista fica "Repetido na lista".
+- Antes de gravar, o C5Facil consulta o Consinco pelo código de transição (tipo `I` = id do produto no Varejo Fácil).
+  Depois de uma falha, a escrita nunca é repetida às cegas: o Consinco é conferido primeiro.
+- Dois métodos de cadastro, escolhidos no parâmetro `cadastro_produto_api`: SMProdutos (um POST, o padrão) ou
+  CadastrosEstruturais (um POST por parte, que continua de onde parou). O método usado fica na auditoria.
+- Família nova, uma por produto, com o nome da descrição do Varejo Fácil (até 35 caracteres), ou família existente,
+  pelo número ou pela busca por nome.
+- Complemento do produto (até 15 caracteres) e descrição completa montada como o Consinco monta (família +
+  complemento).
+- Códigos do produto: os códigos auxiliares do Varejo Fácil vão como EAN de venda; sem nenhum, o id vai também como
+  código interno de venda. O código no fornecedor (tipo `F`) vem da referência do fornecedor principal.
+- Tributação, origem e marca dos parâmetros (`tributacao_padrao`, `origem_padrao`, `marca_padrao`). A família nova
+  vai sem vasilhame, com a lista de venda e o IPI conforme NCM.
+- CST de PIS e COFINS (entrada e saída) vindos do Varejo Fácil.
+- Natureza da receita (tabelas 4.3.10 a 4.3.17 da EFD-Contribuições): a proposta mostra as naturezas do CST de saída,
+  já com a do Varejo Fácil escolhida. É obrigatória quando o CST pede.
+- NCM conferido no Consinco ao abrir e ao aprovar. Com `ncm_inexistente` = impedir, família nova com NCM que não
+  existe ou está inativo não é aprovada.
+- Preço de venda do Varejo Fácil na proposta, enviado ao Consinco como preço base logo depois do produto.
+- Botão "Completar o cadastro" para os passos que ficaram faltando (ajustes da família, código no fornecedor, preço),
+  sempre conferindo no Consinco antes.
+- Cadastro do fornecedor (pessoa + fornecedor) quando ele ainda não existe no Consinco.
+
+#### Notas dos fornecedores (NF-e)
+
+- Índice dos XMLs das NF-e de entrada da pasta do servidor, montada só para leitura. O botão "Ler a pasta de XMLs"
+  lê só os arquivos novos ou alterados.
+- Na proposta, um bloco por fornecedor com a nota mais recente em que o produto aparece, achada pela nota de entrada
+  do Varejo Fácil, pela referência do fornecedor ou pelo código de barras. Os blocos vêm pela data de emissão, a mais
+  recente primeiro, com avisos de diferença de NCM, CEST, código de barras e referência. Só para conferência.
+
+#### Preços
+
+- Sincronização de preços por lista de códigos: compara o preço do Consinco com o do Varejo Fácil e grava os
+  aprovados como preço base. O mesmo preço não é reenviado durante `precos_aguardar_horas`, enquanto espera a geração
+  e a validação no Consinco.
+- Produto fora do segmento do preço recebe um aviso para ativar na tela do Consinco e tentar de novo.
+
+#### Listagem
+
+- Tela de listagem com a cópia das famílias e dos produtos do Consinco (tributação, marca, fornecedores, códigos e
+  preço), atualizada pelo botão "Sincronizar com o Consinco", com busca, filtros, ordenação e páginas.
+
+#### Geral
+
+- Toda escrita no Consinco fica na auditoria, com usuário, o que foi enviado e o que voltou, e tem tela própria.
+- Decisões de negócio em parâmetros e equivalências. O ícone "i" de cada campo mostra de que campo do Varejo Fácil
+  ele vem e para que campo do Consinco vai.
+- Docker Compose com o app e o PostgreSQL, usando o fuso horário do host nos containers e nas telas.
+- Especificações das APIs, testes reais do Postman e pendências em `docs/`.
+
+### Limitações conhecidas
+
+- O PATCH do IPI conforme NCM (`atualizNcmIpi`) dá sempre 400 no Consinco 26.01.37: o ajuste fica pendente e é feito
+  pela tela do Consinco.
+- A API não ativa o produto de família nova no segmento ECOMMERCE: o preço é recusado até ativar pela tela do
+  Consinco.
+- O status da lista de venda não muda pela API, só pela tela do Consinco.
+- A categoria (árvore mercadológica) não é importada: a equipe classifica na tela do Consinco.
+- A natureza da receita ainda não foi conferida numa família gravada pelo C5Facil no Consinco de verdade.
+- As dúvidas que dependem de testes no Postman estão em `docs/pendencias.md`.
