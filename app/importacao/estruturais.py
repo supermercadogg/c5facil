@@ -19,6 +19,9 @@ from app.conectores.consinco import ROTAS_CADASTRO, SessaoConsinco
 from app.conectores.erros import ErroConector, ResultadoIncerto, SessaoExpirada
 
 PROCESSOS_FABRICACAO = {"S", "B", "F", "V", "I", "C", "M"}
+# descricaoGenerica do POST /api/v1/Produto. Vai igual à descrição completa: o SMProdutos preenche assim sozinho
+# (produto 11, docs/testes-postman), e o CadastrosEstruturais, sem o campo, deixa vazio (produto 17).
+DESCRICAO_GENERICA_MAX = 120
 EXPANDIR_FAMILIA = "familiaEmbalagem,familiaDivisao,familiaCategoria,familiaFornecedor,listaVenda"
 
 # Situação de cada passo -> como aparece para o operador
@@ -133,6 +136,7 @@ def montar_passos(chave: str, payload: dict, campos: dict, params: dict, id_forn
     produto = {
         "idFamilia": payload.get("seqFamilia"),
         "descricaoCompleta": payload["descricaoCompleta"],
+        "descricaoGenerica": payload["descricaoCompleta"][:DESCRICAO_GENERICA_MAX],
         "descricaoReduzida": payload["descricaoReduzida"],
         "processoFabricacao": str(params.get("produto_processo_fabricacao") or "").strip().upper(),
     }

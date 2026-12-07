@@ -5,6 +5,13 @@ Todas as mudanças importantes do C5Facil ficam neste arquivo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e as versões seguem o
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## Não lançado
+
+### Corrigido
+
+- No método `estruturais`, o produto ficava sem descrição genérica. Agora vai `descricaoGenerica` igual à
+  descrição completa (até 120 caracteres), como o SMProdutos já preenche sozinho.
+
 ## 0.1.0 - 2026-12-05
 
 Primeira versão. O C5Facil lê os produtos do Varejo Fácil (somente leitura) e grava no Consinco pelas APIs, item a

@@ -57,7 +57,9 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   maiúsculas. O VF não tem esse campo, então a proposta vem vazia e o operador preenche se quiser; vazio não vai.
 - Descrição completa: o Consinco monta com nome da família + complemento e ignora a do POST, por isso não há campo na
   tela. Vai `descricaoCompleta` montada igual (`descricao_completa` em `app/importacao/servico.py`; o
-  CadastrosEstruturais exige, até 50); na família existente, o nome é lido no Consinco ao aprovar.
+  CadastrosEstruturais exige, até 50); na família existente, o nome é lido no Consinco ao aprovar. A descrição
+  genérica do produto fica igual à completa: o SMProdutos preenche sozinho (produto 11), e no `estruturais` vai
+  `descricaoGenerica` no POST do produto (até 120, `DESCRICAO_GENERICA_MAX`; sem ela, fica vazia).
 - Família nova vai com `IndicadorVasilhame = N` (parâmetro `familia_vasilhame`): sem o campo, a API grava `I`.
   O IPI conforme NCM (`atualizNcmIpi`) não cabe no POST: vai `N` (parâmetro `familia_ipi_conforme_ncm`) num
   `PATCH /api/v1/Familia` logo depois, junto com a origem (`AJUSTES_FAMILIA` em `app/importacao/servico.py`).

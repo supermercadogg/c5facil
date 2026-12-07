@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 
 from app import db
 from app import models as m
-from app.importacao import servico
+from app.importacao import estruturais, servico
 from tests.conftest import PARAMS_FAMILIA, configurar
 from tests.test_importacao import campos_basicos, preparar, produto_vf
 
@@ -60,7 +60,8 @@ async def test_familia_nova_vai_em_um_post_por_parte_com_tudo_no_primeiro_envio(
     assert corpo(fake_consinco, "Familia/vinculo-fornecedor") == {"idFamilia": id_familia, "idFornecedor": 1301,
                                                                  "principal": "S"}
     assert corpo(fake_consinco, "Produto") == {
-        "idFamilia": id_familia, "descricaoCompleta": "ARROZ T1 GARRAFA", "descricaoReduzida": "ARROZ T1 5KG",
+        "idFamilia": id_familia, "descricaoCompleta": "ARROZ T1 GARRAFA", "descricaoGenerica": "ARROZ T1 GARRAFA",
+        "descricaoReduzida": "ARROZ T1 5KG",
         "processoFabricacao": "S", "complemento": "GARRAFA", "idProdutoImportacaoERP": 1}
     codigos = [json.loads(r.content) for r in fake_consinco.escritas if r.url.path.endswith("produto-codigo")]
     assert [(c["tipoCodigo"], c["indUtilVenda"], c["idProduto"]) for c in codigos] == [
@@ -219,6 +220,13 @@ async def test_codigo_no_fornecedor_de_outro_produto_no_mesmo_fornecedor(
                                    "varejofacil")
     assert "o código 12520233 (F) já é do produto 77" in proposta.mensagem
     assert rotas(fake_consinco).count("POST Produto/produto-codigo") == 2  # o I e o E
+
+
+def test_descricao_generica_e_a_descricao_completa_ate_120_caracteres():
+    payload = {"seqFamilia": 55, "descricaoCompleta": "A" * 130, "descricaoReduzida": "A", "codigos": []}
+    passos = estruturais.montar_passos("1", payload, {}, {"produto_processo_fabricacao": "S"}, None)
+    produto = next(p["corpo"] for p in passos if p["parte"] == "produto")
+    assert produto["descricaoGenerica"] == "A" * 120 and produto["descricaoCompleta"] == "A" * 130
 
 
 def test_raiz_do_cnpj_com_zeros_na_frente():

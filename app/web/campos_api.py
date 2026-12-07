@@ -79,7 +79,8 @@ CAMPOS: dict[str, dict] = {
         "consinco": _c("descricaoCompleta"),
         "obs": "O Consinco monta a descrição completa com o nome da família + o complemento e ignora a que vem no POST. "
                "O C5Facil manda a mesma (o CadastrosEstruturais exige o campo); na família existente, lê o nome dela "
-               "no Consinco ao aprovar.",
+               "no Consinco ao aprovar. A descrição genérica do produto fica igual: o SMProdutos preenche sozinho, e "
+               "no CadastrosEstruturais o C5Facil manda descricaoGenerica (até 120 caracteres).",
     },
     "descricao_reduzida": {
         "vf": [(VF_PRODUTO, "descricaoReduzida")],
@@ -427,7 +428,7 @@ CAMPOS: dict[str, dict] = {
 _ESTRUTURAIS = {
     "codigos_vf": [(E_PRODUTO_ERP, "idProdutoImportacaoERP")],
     "descricao_completa": [(E_FAMILIA, "nomeFamilia (até 35)")],
-    "descricao_consinco": [(E_PRODUTO, "descricaoCompleta")],
+    "descricao_consinco": [(E_PRODUTO, "descricaoCompleta"), (E_PRODUTO, "descricaoGenerica (a mesma, até 120)")],
     "descricao_reduzida": [(E_PRODUTO, "descricaoReduzida")],
     "complemento": [(E_PRODUTO, "complemento")],
     "eans": [(E_CODIGO, "codigoAcesso"), (E_CODIGO, "tipoCodigo = E"), (E_CODIGO, "indUtilVenda = S")],
