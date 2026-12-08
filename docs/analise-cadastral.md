@@ -1,7 +1,7 @@
 # Análise cadastral
 
 Desenho do módulo que critica o cadastro de produtos e famílias e recomenda correções, combinado com a equipe em
-07 e 08/12/2026. **Ainda não implementado.** As decisões ainda em aberto estão no fim.
+07 e 08/12/2026. **Ainda não implementado.**
 
 ## O que o módulo faz
 
@@ -21,36 +21,100 @@ mesma família) e sugere a correção. Roda em dois lugares:
 - **Mover produto entre famílias só pela tela do Consinco.** A troca exige ajustes que a API não faz (embalagens,
   tributações). O módulo gera a lista do que mover, e a equipe faz na tela.
 - **A família passa a ser sugerida pela análise**: uma família existente ou uma nova, com o nome proposto.
+- **Quanto mais completo o nome do produto, melhor** (ver [Padrão de descrição](#padrão-de-descrição)).
 - **A IA é um complemento liga/desliga, nunca uma dependência.**
   - Sem IA contratada, sem internet ou com o parâmetro desligado, as críticas por regra continuam funcionando.
   - Uma falha da IA nunca trava a importação: a proposta abre sem as sugestões dela e com um aviso.
 - **Só Claude por enquanto.** O ChatGPT vem depois; nenhuma outra IA agora. A integração fica atrás de uma interface
   pequena (tarefa + dados → resposta validada), para a segunda IA entrar sem mexer no resto.
+- **Custo e preço podem ir para o Claude.**
 - **A memória fica no banco do C5Facil**, nunca na IA (ver [Memória](#memória-tabelas)).
 - **As regras da casa são aprendidas do que já existe**, sem tabela de mapeamento de palavras digitada à mão
   ("CERVEJA" → "CERV").
 - **O que já foi analisado não é analisado de novo** enquanto os dados não mudarem (ver
   [Não reprocessar](#não-reprocessar)).
+- **O EAN é conferido na Consulta GTIN da SEFAZ**, com o certificado A1 da empresa (ver [Fases seguintes](#fases-seguintes)).
 
 ## Padrão de descrição
 
-**Tipo + Marca + Gramatura + Complemento**, que é o padrão do Consinco:
+**Tipo + Marca + Linha + Gramatura + Complemento**, que é o padrão do Consinco. A linha, quando existe, vem logo
+depois da marca.
 
-- **família** = Tipo + Marca + Gramatura;
-- **complemento** (até 15 caracteres) = a variação: sabor, cor, versão.
+- **família** = Tipo + Marca + Linha + Gramatura: o que todos os produtos dela têm em comum;
+- **complemento** (até 15 caracteres) = o que varia: sabor, versão, tamanho.
 
 O Consinco monta a descrição completa como família + complemento. Exemplo:
 
 | Família | Complemento | Descrição completa |
 |---|---|---|
 | REFRESCO MARATA 25G | CAJU | REFRESCO MARATA 25G CAJU |
-| SUCO NATURAL ONE 900ML | FRESH UVA | SUCO NATURAL ONE 900ML FRESH UVA |
+| SUCO DEL VALLE KAPO 200ML | UVA | SUCO DEL VALLE KAPO 200ML UVA |
+| SAND HAVA TOP LOGO POP PRETO | 35/36 | SAND HAVA TOP LOGO POP PRETO 35/36 |
 
-O que foge do padrão é criticado. Isso inclui:
+**Quanto mais completo o nome, melhor**: mais informação no nome, e não palavras mais longas.
+- **A marca vai sempre no nome**, mesmo quando a linha já lembra a marca: "SUCO MARATA MARATINHO 200ML", e não "SUCO
+  MARATINHO 200ML". Assim, quem busca por "%MARATA%" acha todos os produtos da marca, inclusive os da linha
+  MARATINHO, mesmo que a família ainda não esteja associada à marca no campo `Marca`.
+- **O tipo diz o que o produto é**: "BARRA CEREAL BANANA SUPINO 24G", e não "BARRA BANANA SUPINO 24G".
+
+O que foge do padrão é criticado. Exemplos do catálogo:
+- **Linha antes da marca**: a família 149 "BARRA PROTEÍNA CAPPUCCINO 3C 50G" ficaria "BARRA PROT 3CORACOES CAPPUCCINO
+  50G".
+- **Linha sem a marca**: a família 151 "SUCO MARATINHO 200ML" ficaria "SUCO MARATA MARATINHO 200ML".
+
+Também foge do padrão:
 - gramatura no complemento;
-- família sem gramatura;
-- marca fora do lugar;
-- tipo que a casa não usa.
+- família sem gramatura, exceto produtos sem medida (abaixo);
+- o que não segue [Como escrever cada parte](#como-escrever-cada-parte).
+
+### Como escrever cada parte
+
+- **Tipo**: na abreviação padrão da casa, mesmo quando a palavra inteira caberia. Exemplo: "REFRI INDAIA 250ML", e não
+  "REFRIGERANTE INDAIA 250ML". O catálogo tem 15 famílias REFRI, 2 REFRIGERANTE e 1 REFRIG.
+- **Marca**: o nome que identifica a marca, sem título. "OETKER" basta, sem o "DR.".
+- **Quando o nome não cabe nos 35 caracteres da família**, nesta ordem:
+  1. abrevia o tipo (PROTEINA → PROT);
+  2. junta as palavras da marca (3 CORACOES → 3CORACOES);
+  3. só então abrevia a marca, do jeito que a casa já usa (HAVA).
+
+  Exemplo: "BARRA PROT 3CORACOES CAPPUCCINO 50G" (35 caracteres, no limite), e não "BARRA PROTEINA CAPPUCCINO 3C 50G".
+- **Sem acento nem cedilha**: PROTEINA, LINHACA.
+- **Um espaço só** entre as palavras.
+
+**Exemplos dados pela equipe (08/12/2026).** São as primeiras decisões: entram como exemplos nas chamadas ao Claude e
+nos testes das regras.
+
+| Família | Hoje | Fica |
+|---|---|---|
+| 240 | GELATINA PO DR.OETKER 24G | GELATINA PO OETKER 24G |
+| 149 | BARRA PROTEÍNA CAPPUCCINO 3C 50G | BARRA PROT 3CORACOES CAPPUCCINO 50G |
+| 270 | BARRA BANANA SUPINO 24G | BARRA CEREAL BANANA SUPINO 24G |
+| 319 | REFRIGERANTE INDAIA&nbsp;&nbsp;250ML (dois espaços) | REFRI INDAIA 250ML |
+| 151 | SUCO MARATINHO 200ML | SUCO MARATA MARATINHO 200ML |
+
+### Produtos sem gramatura (sandálias)
+
+- **A família leva Tipo + Marca + Linha + cor/estampa, e o tamanho vai no complemento.** Os tamanhos da mesma cor e
+  estampa são da mesma família e têm o mesmo custo e o mesmo preço.
+- **Um produto por EAN.** O fabricante decide quantos EANs há:
+  - **Um EAN por tamanho** (um para 35/36, outro para 37/38): um produto por tamanho, com o tamanho no complemento.
+  - **O mesmo EAN para todos os tamanhos**: um produto só, com a grade no complemento (36/42).
+- **Fora do padrão no catálogo:**
+  - **Cor no complemento**: a família 352 "SAND RIDER CORE AD DEDO" tem BRANCO e PRETO no complemento; a 147 tem
+    VIO/LILAS.
+  - **Preço diferente na família**: 147.
+  - **Descrição repetida**: a família 148 tem dois produtos "SAND RIDER STREET AD 38/46".
+  - **Produto sem tamanho**: a família 142 "SAND IPANEMA CLASSICA" tem um produto sem complemento.
+
+### Descrição reduzida
+
+- Até 24 caracteres. É a que sai no cupom impresso.
+- **Segue a mesma ordem da completa, abreviada** com o vocabulário da casa.
+- **Se abreviar compromete a leitura no cupom, uma característica é sacrificada** para ganhar caracteres.
+  - O Claude sugere a reduzida e diz o que tirou.
+  - As escolhas da equipe ensinam o que a casa costuma tirar primeiro.
+- **Exemplo fora da ordem**: na família 215, a reduzida de "SUCO DEL VALLE KAPO 200ML UVA" é "SUCO KAPO UVA 200ML".
+  Ficaria "SUCO KAPO 200ML UVA": a marca é sacrificada, e a ordem continua a mesma.
 
 ## Marca
 
@@ -63,16 +127,21 @@ O Varejo Fácil não tem marca, então ela vem na descrição. A equipe cria as 
   - A prova vem das famílias que já têm marca: a família 126 "SAND HAVA KIDS..." tem a marca HAVAIANAS.
   - Cada apelido fica no banco com o número de vezes em que apareceu e a situação: sugerido, confirmado ou rejeitado.
   - A equipe confirma ou rejeita numa tela.
-- **Linha ou sub-marca** indica a marca. Exemplos: MARATINHO é da MARATA (família 151); KAPO é da DEL VALLE (215);
-  LOLLO é da NESTLE (53). Onde a linha entra no padrão ainda está em aberto.
+  - O apelido serve para reconhecer a marca no que já existe. A sugestão escreve a marca como em
+    [Como escrever cada parte](#como-escrever-cada-parte).
+- **A linha não substitui a marca: vem logo depois dela**, mesmo quando o nome da linha lembra a marca. Exemplos:
+  MARATINHO é da MARATA (família 151); KAPO é da DEL VALLE (215); LOLLO é da NESTLE (53).
+  - Linha sem a marca no nome é crítica.
+  - A linha ajuda a reconhecer a marca, mas não dispensa a marca no nome.
 
 ## Regras da casa aprendidas
 
 O vocabulário da casa é contado a partir das descrições já separadas em partes (ver [Críticas](#críticas)). Ele inclui:
 - os tipos (REFRESCO, SUCO, SAND);
 - as abreviações (SAND = SANDALIA);
-- o jeito de escrever a gramatura (25G, 900ML, 1L);
-- os apelidos de marca.
+- o jeito de escrever a gramatura e o tamanho (25G, 900ML, 1L, 35/36);
+- os apelidos de marca;
+- o que costuma ser sacrificado na descrição reduzida.
 
 A contagem é feita no C5Facil, sem chamar o Claude, e é refeita depois de cada sincronização da listagem.
 
@@ -80,36 +149,69 @@ A contagem é feita no C5Facil, sem chamar o Claude, e é refeita depois de cada
   40 vezes e CERVEJA 3, as 3 são criticadas, e não o contrário. Exemplos do catálogo:
   - "FLESH TANGERINA" ao lado de "FRESH" na família 50;
   - "PROTEÍNA" com acento na família 149, quando a casa escreve sem acento;
-  - OETKER (família 140) e DR.OETKER (240, 391, 392);
-  - HAVA e HAVAIANA (304).
-- **Decisões da equipe ensinam.** Uma crítica rejeitada não volta, e os casos decididos entram como exemplos nas
-  próximas chamadas ao Claude.
+  - HAVA e HAVAIANA (304);
+  - REFRIGERANTE (319, 336) e REFRIG (208), quando a casa usa REFRI (15 famílias).
+- **A decisão da equipe vale mais que a maioria.** Exemplo: DR.OETKER aparece em 3 famílias (240, 391, 392) e OETKER
+  em uma (140), mas a equipe decidiu OETKER.
+  - Uma crítica rejeitada não volta.
+  - Os casos decididos entram como exemplos nas próximas chamadas ao Claude. Os primeiros são os
+    [exemplos dados pela equipe](#como-escrever-cada-parte).
 
 ## Críticas
 
 ### Por regra (funcionam sem IA)
 
 - **Limites de tamanho**: família 35, complemento 15, descrição completa 50, reduzida 24.
-- **Família sem marca** e **marca incorreta** (com os apelidos confirmados).
-- **Fora do padrão**: gramatura no complemento, família sem gramatura, tipo ou grafia fora do vocabulário da casa.
+- **Família sem marca** e **marca incorreta** (com os apelidos confirmados e as linhas conhecidas).
+- **Fora do padrão**:
+  - linha sem a marca, ou antes dela;
+  - marca fora da forma que a casa decidiu (DR.OETKER em vez de OETKER);
+  - marca abreviada quando o nome dela caberia, abreviando o tipo ou juntando as palavras da marca;
+  - tipo fora da abreviação da casa (REFRIGERANTE em vez de REFRI);
+  - gramatura no complemento;
+  - família sem gramatura (exceto produtos sem medida);
+  - nas sandálias, cor no complemento ou tamanho na família;
+  - grafia fora do vocabulário da casa;
+  - acento ou cedilha (famílias 149 e 362);
+  - espaço duplo (famílias 319 e 423).
+- **Reduzida fora da ordem** da completa.
+- **Descrição repetida**: dois produtos com a mesma descrição completa.
+- **Custo ou preço diferente dentro da família**, como aviso. Nas sandálias é regra que sejam iguais.
 - **NCM** inexistente ou inativo (já existe na importação), ou diferente do NCM dos XMLs dos fornecedores.
 - **CST × natureza da receita** (já existe na importação).
 - **Candidatos à mesma família**: produtos em famílias diferentes com os mesmos dados fiscais (NCM, CEST, CSTs,
-  natureza, tributação) e o mesmo Tipo + Marca + Gramatura. No Consinco os dados fiscais ficam na família, então
-  produtos com dados fiscais diferentes nunca são sugeridos juntos.
+  natureza, tributação) e o mesmo Tipo + Marca + Linha + Gramatura. O mesmo preço reforça a sugestão. No Consinco os
+  dados fiscais ficam na família, então produtos com dados fiscais diferentes nunca são sugeridos juntos.
 
 ### Pelo Claude
 
-- **Separar a descrição** em tipo, marca, linha, gramatura e variação, e sugerir a descrição no padrão. O C5Facil confere
-  os limites de caracteres, porque a IA conta mal. A descrição separada fica guardada e alimenta as críticas por regra.
+Recebe também o custo e o preço.
+
+- **Separar a descrição** em tipo, marca, linha, gramatura (ou cor/estampa) e variação, e sugerir a descrição no padrão.
+  O C5Facil confere os limites de caracteres, porque a IA conta mal. A descrição separada fica guardada e alimenta as
+  críticas por regra.
+- **Sugerir a descrição reduzida**, na mesma ordem e abreviada, dizendo o que foi sacrificado.
+- **Tipo genérico demais**: "BARRA" sem dizer de quê (BARRA CEREAL, BARRA PROT).
 - **Sugerir a família** na importação: uma existente ou uma nova, com o nome.
 - **Sugerir famílias para unir** no que já está cadastrado. Isso sai como lista para a equipe mover na tela.
 - **Erros de digitação** e diferenças entre produtos da mesma família.
 - **Marca e apelidos**: achar a marca na descrição, inclusive abreviada.
-- **NCM coerente** com a descrição e com o `xProd` dos fornecedores.
+- **NCM coerente** com a descrição, com o `xProd` dos fornecedores e com o cadastro do GTIN.
 
 ### Fases seguintes
 
+- **EAN pela Consulta GTIN da SEFAZ, com o certificado A1 da empresa** (decidido em 08/12/2026):
+  - **O serviço**: é o web service `ccgConsGTIN` da
+    [NT 2022.001](https://inventti.com.br/wp-content/uploads/2022/05/NT2022.001_v1.00-WS-Consulta-GTIN.pdf), com
+    autenticação mútua pelo certificado de um CNPJ emissor de NF-e ou NFC-e.
+  - **O que devolve**: a descrição, o NCM e o CEST cadastrados pelo dono da marca.
+  - **Críticas**: NCM ou CEST diferente do cadastro do GTIN; EAN que não está no cadastro.
+  - **Só GTIN brasileiro** (prefixo 789 ou 790): o importado é recusado.
+  - **Cada resposta fica guardada no banco** com a data, para não consultar de novo.
+  - **Com o serviço parado** (códigos 108 e 109), a crítica fica para depois.
+  - **O certificado**: o arquivo fica fora do repositório, montado só para leitura, como a pasta de XMLs. A senha vai no
+    `.env`. O C5Facil usa o certificado só para esta consulta.
+  - **Busca na web pelo Claude**: continua servindo só como pista, com a fonte citada. Nunca é base de decisão fiscal.
 - **Fiscal**:
   - **CEST × NCM**: pela tabela oficial.
   - **Tributação por UF**: a sincronização teria que ler `Tributacao/uf` e `RegimeTributacao/uf`.
@@ -120,11 +222,8 @@ A contagem é feita no C5Facil, sem chamar o Claude, e é refeita depois de cada
     pela BrasilAPI.
   - **Indústria ou revenda**: pelo CFOP das notas (5101/6101 é produção própria; 5102/6102 é revenda). O C5Facil
     ainda não lê o CFOP dos XMLs.
-- **EAN**: não há fonte gratuita e completa.
-  - A Consulta GTIN da SEFAZ é oficial, mas exige o certificado A1 da empresa.
-  - O GS1 Brasil Verified exige contrato, e o Cosmos é pago.
-  - A busca na web pelo Claude serve só como pista, com a fonte citada, e nunca como base de decisão fiscal.
-- **Custo e segmentos**: não estão na cópia da listagem. Para usar no agrupamento, a sincronização teria que ler.
+- **Custo e segmentos**: não estão na cópia da listagem (o preço de venda já está). Para usar, a sincronização teria que
+  ler.
 
 ## Não reprocessar
 
@@ -137,7 +236,8 @@ rodada seguinte, calcula de novo e só chama o Claude se ela mudou.
   - o NCM, o CEST, os CSTs e a natureza;
   - as embalagens;
   - na análise da família, também os produtos dela.
-- **Não entram o preço e o custo.** Mudam com frequência e fariam tudo ser analisado de novo.
+- **Não entram o preço e o custo.** Mudam com frequência e fariam tudo ser analisado de novo. As críticas de preço são
+  por regra e rodam sempre.
 - **As marcas ficam em tabela própria**, ligadas ao número do produto ou da família. A cópia da listagem é trocada
   inteira a cada sincronização, e as marcas sobrevivem a isso.
 
@@ -177,8 +277,8 @@ anterior.
   vocabulário da casa e os exemplos de decisões.
 - **Lote**: a revisão do catálogo vai no modo lote, que custa metade. O resultado sai em até 24 horas.
 - **Busca na web**: opcional, só em críticas que pedirem, com a fonte citada no achado.
-- **Cada chamada leva só o necessário**: os dados do item e os vizinhos (mesmo NCM ou descrição parecida), achados no
-  Postgres sem IA. Não há conversa longa com a IA.
+- **Cada chamada leva só o necessário**: os dados do item (inclusive custo e preço) e os vizinhos (mesmo NCM ou
+  descrição parecida), achados no Postgres sem IA. Não há conversa longa com a IA.
 
 **Custo de referência (12/2026)**, por milhão de tokens de entrada / saída:
 
@@ -204,21 +304,12 @@ Os nomes são provisórios.
   - quem decidiu, quando e o motivo.
 - **`analise_resultado`**: o que o Claude devolveu para um alvo (a descrição separada em partes, as sugestões), com a
   impressão digital, a versão da análise e o modelo.
-- **`analise_vocabulario`**: os termos da casa (tipos, abreviações, formatos de gramatura), com as ocorrências e a
-  situação.
-- **`analise_marca_apelido`**: a marca do Consinco, o apelido, as ocorrências e a situação.
+- **`analise_vocabulario`**: os termos da casa (tipos, abreviações, formatos de gramatura e tamanho), com as ocorrências
+  e a situação.
+- **`analise_marca_apelido`**: a marca do Consinco, o apelido ou a linha, as ocorrências e a situação.
+- **`analise_gtin`**: a resposta da Consulta GTIN da SEFAZ para cada EAN (descrição, NCM, CEST, situação), com a data.
 - **`analise_chamada`**: cada chamada ao Claude. Guarda o que foi enviado, o modelo, os tokens (entrada, saída e
   cache), o custo estimado, a resposta, quem pediu e quando.
-
-## Em aberto
-
-- **Linha ou sub-marca**: onde entra no padrão? Exemplos: MARATINHO, KAPO, LOLLO e "CAPPUCCINO 3C" na família 149.
-  Sugestão: Tipo + Marca + Linha + Gramatura, com a linha opcional.
-- **Descrição reduzida (24)**: segue a mesma ordem, abreviada?
-- **Custo e preço**: podem ir para o Claude, que roda na nuvem?
-- **Produtos sem gramatura**: sandálias, utensílios. Exemplo: cada família SAND HAVA... é uma cor, sem medida. A
-  numeração (39/40) conta como gramatura? A cor vai no complemento?
-- **EAN**: vale usar o certificado A1 na Consulta GTIN da SEFAZ?
 
 ## Números do catálogo (08/12/2026)
 
