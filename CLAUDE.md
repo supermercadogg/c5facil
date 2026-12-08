@@ -156,6 +156,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   um parâmetro ou um campo de tela, atualize esse mapa (`tests/test_campos_api.py` cobra as chaves).
 - `docs/apis/` — especificações das APIs (Consinco: autenticação, Cadastros Estruturais, SMProdutos, Precificação; VF).
 - `docs/pendencias.md` — dúvidas abertas que dependem de testes no Postman.
+- `docs/analise-cadastral.md` — desenho do módulo de análise cadastral (críticas por regra e pelo Claude; ainda não
+  implementado). Decisões combinadas com a equipe: parta delas e não reabra o que já foi decidido.
 - `docs/testes-postman/` — requisições e respostas reais do Consinco e do VF; use como referência de formato.
 
 ## Comandos
