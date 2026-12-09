@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.4",
   "info": {
-    "title": "Cadastros Estruturais - API 26.01.037"
+    "title": "Cadastros Estruturais - API 26.07.020"
   },
   "servers": [
     {
@@ -8824,7 +8824,6 @@
       "AdicionarFamiliaDto": {
         "required": [
           "aliquotaIpi",
-          "checaPeso",
           "idFamilia",
           "nomeFamilia",
           "pesavel",
@@ -9189,9 +9188,9 @@
           },
           "checaPeso": {
             "maxLength": 1,
-            "minLength": 1,
             "type": "string",
-            "description": "Compara peso com cadastro: S - Sim, N - Não, produto com peso ou E - Não, produto sem peso - (Padrão: S)"
+            "description": "Compara peso com cadastro: S - Sim, N - Não, produto com peso ou E - Não, produto sem peso - (Padrão: S)",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -13303,8 +13302,7 @@
           "idFamilia": {
             "type": "integer",
             "description": "Código da família",
-            "format": "int64",
-            "readOnly": true
+            "format": "int64"
           },
           "idMarca": {
             "type": "integer",
@@ -13341,15 +13339,13 @@
           "usuarioInclusao": {
             "type": "string",
             "description": "Código de usuário responsável pela inclusão",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "dtaHorInclusao": {
             "type": "string",
             "description": "Data e hora da inclusão",
             "format": "date-time",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "pmtDecimal": {
             "type": "string",
@@ -13370,36 +13366,31 @@
             "type": "number",
             "description": "Percentual base IPI",
             "format": "double",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "perIsentoIpi": {
             "type": "number",
             "description": "Percentual isento IPI",
             "format": "double",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "perOutroIpi": {
             "type": "number",
             "description": "Percentual outro IPI",
             "format": "double",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "perAliquotaIpi": {
             "type": "number",
             "description": "Percentual aliquota IPI",
             "format": "double",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "vlrIpiPauta": {
             "type": "number",
             "description": "Valor pauta IPI",
             "format": "double",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "codTipi": {
             "type": "integer",
@@ -13410,8 +13401,7 @@
           "indComplVlrImp": {
             "type": "string",
             "description": "Complemento de Valores Impostos (Opções: S - Sim / N - Não)",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "codNbmsh": {
             "type": "string",
@@ -13443,15 +13433,13 @@
           "atualizNcmIpi": {
             "type": "string",
             "description": "Atualiza IPI da família conforme NCM (Opções: S - Sim / N - Não)",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "aliqPadraoIcms": {
             "type": "number",
             "description": "Aliq. Padrão ICMS Op. Internas",
             "format": "double",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "codNatRec": {
             "type": "integer",
@@ -13467,8 +13455,7 @@
           "atualizaNcmImpImport": {
             "type": "string",
             "description": "Conforme NCM (Opções: S - Sim / N - Não)",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "perImpostoImport": {
             "type": "number",
@@ -13497,8 +13484,7 @@
           "indBebidaAlcoolica": {
             "type": "string",
             "description": "Bebida Alcoólica (Opções: S - Sim / N - Não)",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "sitPisCofinsSimples": {
             "type": "string",
@@ -13519,52 +13505,44 @@
             "type": "number",
             "description": "Aliq. Padrão ICMS Op. Isentas - PROTEGE GO",
             "format": "double",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "indEscritOutrosEI": {
             "type": "string",
             "description": "Escritura em Outros - Entradas Interestaduais (Opções: S - Sim / N - Não)",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "codProdDacAl": {
             "type": "integer",
             "description": "DAC-AL  Código do Produto",
             "format": "int32",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "codNve": {
             "type": "string",
             "description": "Código NVE",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "classeEnquadramentoIpi": {
             "type": "string",
             "description": "Classe de Enquadramento",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "codigoSeloIpi": {
             "type": "string",
             "description": "Código de Selo",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "codigoEnquadramentoIpi": {
             "type": "string",
             "description": "Código de Enquadramento",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "litrosTabIpiPisCofins": {
             "type": "number",
             "description": "Litros (Tabela Pis / Cofins)",
             "format": "double",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "codCest": {
             "type": "integer",
@@ -13575,15 +13553,13 @@
           "indMaterialApoio": {
             "type": "string",
             "description": "Material de Apoio (Opções: S - Sim / N - Não)",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "perTributadoInt": {
             "type": "number",
             "description": "Percentual Redução",
             "format": "double",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "situacaoNfCofinsSai": {
             "type": "string",
@@ -13593,8 +13569,7 @@
           "indVasilhame": {
             "type": "string",
             "description": "Vasilhame de indicador (Opções: S - Sim / N - Não) - (Padrão: N)",
-            "nullable": true,
-            "readOnly": true
+            "nullable": true
           },
           "tipoCadastro": {
             "type": "string",

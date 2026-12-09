@@ -417,8 +417,9 @@ class SessaoConsinco:
     async def alterar_familia(self, id_familia: int, operacoes: list[dict], *, referencia: str,
                               metodo_cadastro: str | None = None) -> dict:
         """Altera campos da família (JSON Patch): o IPI conforme NCM (atualizNcmIpi) e a natureza da receita
-        (codNatRec e seqNatRec). No Consinco 26.01.37 o PATCH do atualizNcmIpi sempre devolve 400; com a natureza
-        a rota funciona (200 na família 283, veja docs/pendencias.md)."""
+        (codNatRec e seqNatRec). O PATCH do atualizNcmIpi sempre devolve 400; na 26.07.020, "O(s) campo(s)
+        (/atualizNcmIpi) não pode(m) ser atualizado(s)". Com a natureza, a rota funciona (200 na família 283, veja
+        docs/pendencias.md)."""
         url = f"{self._c.cadastros_url}/api/v1/Familia?idFamilia={id_familia}"
         return await self._escrever("PATCH", url, operacoes, referencia, metodo_cadastro)
 

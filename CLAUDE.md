@@ -63,8 +63,10 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - Família nova vai com `IndicadorVasilhame = N` (parâmetro `familia_vasilhame`): sem o campo, a API grava `I`.
   O IPI conforme NCM (`atualizNcmIpi`) não cabe no POST: vai `N` (parâmetro `familia_ipi_conforme_ncm`) num
   `PATCH /api/v1/Familia` logo depois, junto com a origem (`AJUSTES_FAMILIA` em `app/importacao/servico.py`).
-  O PATCH do `atualizNcmIpi` dá sempre 400 (bug da API no Consinco 26.01.37, qualquer `op` e família); a rota em si
-  funciona com outros campos (`codNatRec` e `seqNatRec`, 200 em 02/12/2026). Com o parâmetro vazio, o passo
+  O PATCH do `atualizNcmIpi` dá sempre 400: na 26.01.37 com erro genérico, e na 26.07.020 (09/12/2026) com "O(s)
+  campo(s) (/atualizNcmIpi) não pode(m) ser atualizado(s)". A API não deixa mudar o campo depois do POST. Decisão da
+  equipe (09/12/2026): continua o `smprodutos`, e o IPI é corrigido na tela do Consinco; o "Completar o cadastro" confere
+  e marca o passo como feito. A rota em si funciona com outros campos (`codNatRec` e `seqNatRec`, 200 em 02/12/2026). Com o parâmetro vazio, o passo
   não é feito. Pelo `POST /api/v1/Familia` do CadastrosEstruturais o campo vai direto.
   A lista de venda (obrigatória) vai no mesmo passo, por `POST /api/v1/Familia/lista-venda` (parâmetros
   `familia_lista_venda` = 1 e `familia_lista_venda_status` = A). Para ler a lista, use `Expand=listaVenda`.

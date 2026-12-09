@@ -1,0 +1,39 @@
+Teste de 09/12/2026 no Consinco 26.07.020 (atualizado da 26.01.037 no mesmo dia). PATCH do IPI conforme NCM.
+
+`GET .../CadastrosEstruturaisAPI/api/v1/Familia?idFamilia=112` (trecho):
+```json
+"idFamilia": 112,
+"nomeFamilia": "TESTE C5FACIL SEQUENCIA",
+"usuarioAlteracao": "USUARIO1",
+"dtaHorAlteracao": "2026-12-09T10:46:50",
+"usuarioInclusao": "USUARIO1",
+"dtaHorInclusao": "2026-11-20T13:04:04",
+"atualizNcmIpi": "S",
+"indVasilhame": "N",
+"idFamiliaImportacaoErp": null,
+"checaPeso": "S"
+```
+Os campos da resposta sao os mesmos da 26.01 (comparado com a familia 281).
+
+`PATCH .../CadastrosEstruturaisAPI/api/v1/Familia?idFamilia=112`
+com `[{"op": "replace", "path": "/atualizNcmIpi", "value": "N"}]` retornou 400 Bad Request:
+```json
+{
+    "code": "Zvpebfbsg.NfcArgPber.Zip.GasPbagebyyre+Reebe.5",
+    "message": "Erro ao atualizar '/api/v1/Familia'",
+    "detailedMessage": "AspNetCoreOnPatchError",
+    "helpUrl": "",
+    "details": [
+        {
+            "guid": "0dd9af60-371f-4c47-bc5e-427ded61ef56",
+            "code": "400",
+            "message": "O(s) campo(s) (/atualizNcmIpi) não pode(m) ser atualizado(s).",
+            "detailedMessage": "O(s) campo(s) (/atualizNcmIpi) não pode(m) ser atualizado(s)."
+        }
+    ]
+}
+```
+
+Conclusao: na 26.01 o erro era generico ("Erro ao atualizar a familia. Verifique os logs."); na 26.07 a API diz que o
+campo nao pode ser atualizado. Nao e mais um bug a esperar correcao: o PATCH nao grava o atualizNcmIpi. A especificacao
+26.07 tirou o readOnly do campo no AtualizarFamiliaResDto, mas o servidor continua recusando.

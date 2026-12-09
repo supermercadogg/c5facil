@@ -96,6 +96,10 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
     CadastrosEstruturais ele vai certo no próprio POST da família.
   - O status da lista de venda também só muda pela tela.
   - Vale abrir um chamado na TOTVS sobre o `atualizNcmIpi`, com os `guid` das respostas.
+  - **Na 26.07.020 (09/12/2026), continua recusado, agora com uma mensagem clara**: 400 "O(s) campo(s)
+    (/atualizNcmIpi) não pode(m) ser atualizado(s)." ([teste](testes-postman/consinco_patch_CadastrosEstruturaisAPI_familia112_atualizNcmIpi_v2607.txt)).
+    A especificação 26.07 deixou de marcar o campo como somente leitura, mas o servidor recusa do mesmo jeito. Não é
+    mais um bug a esperar correção: pela API, o IPI conforme NCM só vai no POST da família do CadastrosEstruturais.
 
 - **Família sem categoria** (23/11/2026,
   [testes-postman/consinco_get_CadastrosEstruturaisAPI_familia_sem_categoria.txt](testes-postman/consinco_get_CadastrosEstruturaisAPI_familia_sem_categoria.txt)):
@@ -208,6 +212,35 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
      famílias 288 a 299 foram criadas depois da sincronização: sincronize a listagem e confira a coluna de natureza.
    - `GET .../CadastrosEstruturaisAPI/api/v1/Tributacao/tabela-pis-cofins-itens-ncm?CodigoNCM=22030000`: o Consinco
      liga naturezas ao NCM? Se ligar, a proposta pode avisar quando a natureza do VF não é uma das do NCM.
+8. **EAN que já é de outro produto, no POST do SMProdutos**: mande o `POST .../SMProdutosAPI/api/v4/produtos/produto`
+   de um produto novo com um `E` que já é de outro produto no Consinco. O que acontece?
+   - Se recusar, o produto não é criado (o POST é tudo ou nada), e falta saber a mensagem.
+   - Se aceitar, ficam dois produtos com o mesmo código de barras no PDV.
+
+   Veja "EAN que já é de outro produto no Consinco".
+9. **IPI conforme NCM na versão 26.07** (o Consinco passou da 26.01.037 para a 26.07.020 em 09/12/2026). Testado em
+   09/12/2026: **continua recusado**
+   ([teste](testes-postman/consinco_patch_CadastrosEstruturaisAPI_familia112_atualizNcmIpi_v2607.txt)).
+   - **O que mudou na especificação:** no `AtualizarFamiliaResDto`, o modelo do `PATCH /api/v1/Familia`, a 26.01
+     marcava 24 campos como somente leitura (`readOnly`), entre eles `atualizNcmIpi` e `indVasilhame`. Na 26.07,
+     nenhum campo é somente leitura.
+   - **O que o servidor fez:** o PATCH na família 112 deu 400 "O(s) campo(s) (/atualizNcmIpi) não pode(m) ser
+     atualizado(s).". Na 26.01, o erro era genérico.
+   - **Consequência:** no método `smprodutos`, o passo do IPI (`AJUSTES_FAMILIA`) nunca vai funcionar. A família fica com
+     `S` até alguém mudar na tela.
+     - Em 09/12/2026, eram 229 produtos gravados com esse passo pendente.
+     - O botão "Completar o cadastro" só serve para confirmar, depois de alguém corrigir na tela: ele lê a família e
+       marca o passo como feito se já estiver `N`.
+     - Decisão da equipe: corrigir pela tela (veja "Decisões da equipe").
+   - **A família 112** foi criada com `atualizNcmIpi` = N pelo CadastrosEstruturais (20/11/2026). No GET de 09/12 estava
+     `S`, alterada às 10:46 por USUARIO1. Se foi pela tela para o teste, volte para `N`.
+   - **O resto da comparação entre a 26.01 e a 26.07:**
+     - Fora o modelo do PATCH acima, nada mudou nas rotas que o C5Facil usa.
+     - No `POST /api/v1/Familia`, o `checaPeso` deixou de ser obrigatório. O C5Facil continua mandando o valor do
+       parâmetro `familia_checa_peso`.
+     - O SMProdutos ganhou uma rota de leitura, `GET /api/v4/produtos/indice-sugestao-preco-venda`.
+     - A PrecificacaoAPI não mudou.
+     - As especificações em [apis/](apis/) já são as da 26.07.
 
 ## Dados do fornecedor pelo XML da NF-e (implementado em 30/11/2026)
 
@@ -357,6 +390,34 @@ a tela de revisão avisa e o operador escolhe:
 
 O C5Facil nunca exclui nada. Se aparecer uma rota para isso, ela entra em `app/importacao/fornecedor.py`.
 
+## EAN que já é de outro produto no Consinco (09/12/2026) — a decidir
+
+**O caso:** um produto foi cadastrado à mão na tela do Consinco, sem o código de transição (`I`), mas com o mesmo EAN do
+produto que vai ser importado. O C5Facil acha o produto só pelo `I`, então não reconhece esse produto.
+
+**Como está hoje:**
+- **Ao preparar**, o EAN não é conferido: a proposta abre normalmente, sem aviso.
+- **No método `smprodutos`** (o padrão), os EANs vão dentro do POST do produto, sem conferência antes. Ainda não se
+  sabe o que o Consinco faz com eles (item 8 de "Ainda para testar no Postman").
+- **No método `estruturais`**, cada código é conferido antes do POST (`codigo_no_consinco` em
+  `app/importacao/estruturais.py`). Mas os códigos são o último passo:
+  - quando a conferência acusa "o código X (E) já é do produto N no Consinco", a família e o produto já foram criados;
+  - o produto fica sem aquele EAN, e cada nova tentativa falha de novo até o conflito ser resolvido na tela.
+- **O código no fornecedor (`F`)** já é conferido antes, nos dois métodos, entre os códigos do mesmo fornecedor.
+
+**Correção proposta:** usar a consulta que já existe (`codigos_de_acesso` em `app/conectores/consinco.py`) em mais dois
+momentos.
+1. **Ao preparar:** procurar cada EAN da proposta no Consinco. Se algum já for de outro produto, avisar na proposta:
+   "o EAN X já é do produto N no Consinco, cadastrado sem o código de transição". O operador confere na tela do Consinco
+   se é o mesmo produto.
+2. **Ao aprovar:** conferir de novo e impedir a gravação enquanto o conflito existir. Assim o `estruturais` não deixa
+   família e produto pela metade, e o `smprodutos` não arrisca duplicar o EAN.
+
+**A decidir:**
+- Se é o mesmo produto, como ligar o produto antigo ao C5Facil? O caminho seria incluir o `I` nele, mas isso é uma
+  escrita: teria que passar por aprovação e auditoria, ou ser feito pela tela do Consinco.
+- O conflito sempre impede a aprovação, ou vira um parâmetro, como o `ncm_inexistente` (impedir ou avisar)?
+
 ## Produto 23 com o código de transição errado (24/11/2026) — corrigido
 
 O produto 23 (CHA CAVALINHA ESTAR BEM 15G, VF 245722) foi importado digitando `00000000245722`, como sai no relatório
@@ -399,5 +460,9 @@ antes de gravar de novo.
 - **Código no fornecedor** (30/11/2026): a `referencia` do fornecedor principal no VF vem no campo "Código no
   fornecedor" da proposta e vai como `TipoCodigo F`, pelo `produto-codigo` do CadastrosEstruturais nos dois métodos
   (veja "Ainda para testar no Postman", item 6).
+- **IPI conforme NCM** (09/12/2026): o cadastro continua pelo método `smprodutos`, e a equipe muda o IPI conforme NCM
+  para `N` na tela do Consinco, família por família. Na 26.07, a API recusa o PATCH do campo (item 9 de "Ainda para
+  testar no Postman"), e o método `estruturais` não foi adotado por isso. Depois de corrigir na tela, o botão
+  "Completar o cadastro" confere a família e marca o passo como feito.
 - **Ainda fora da importação**: os códigos de caixa (código auxiliar com fator maior que 1, que pede uma embalagem com
   essa quantidade). Eles aparecem só em "Outros códigos", junto com os códigos que têm letras.
