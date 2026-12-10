@@ -30,8 +30,9 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - Código de transição (`TipoCodigo="I"`) do produto no Consinco = id do produto no VF. É a chave entre os sistemas.
   Na importação, o operador pode digitar o id ou um código auxiliar do VF (EAN, LITERAL). Se o código não é um id,
   o C5Facil procura em `GET /v1/produto/codigos-auxiliares?q=id==...` (o EAN-13 também com o zero na frente, como o
-  VF guarda) e a proposta passa a usar o id achado. Código de mais de um produto não é escolhido sozinho; produto
-  que já está na lista fica "Repetido na lista". O id com zeros na frente, como sai no relatório do VF
+  VF guarda) e a proposta passa a usar o id achado. Código de mais de um produto não é escolhido sozinho. Código de um
+  produto que já está na lista é ignorado: sai dela na preparação e o resto segue (desde 10/12/2026; antes ficava
+  "Repetido na lista"). Vale também para a sincronização de preços. O id com zeros na frente, como sai no relatório do VF
   ("00000000029554"), também vira o id que o VF devolve ("29554"), na importação e na sincronização de preços. O código
   de transição é sempre o id sem zeros. A consulta pelo `I` também tenta o id com zeros até 14 dígitos, como proteção
   (o produto 23 foi gravado assim em 24/11/2026 e corrigido pela tela).

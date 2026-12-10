@@ -221,6 +221,9 @@ async def aprovar(request: Request, proposta_id: int, cred: Credencial = Depends
     except importacao.ErroValidacao as e:
         return JSONResponse({**_linha_json(p), "tipo": "erro", "erros": e.erros,
                              "mensagem": "Corrija o que está marcado na linha. Nada foi gravado."}, status_code=422)
+    except importacao.JaNaLista as e:  # o item saiu da lista: o produto dele já estava em outra linha
+        return JSONResponse({"tipo": "erro", "erros": {}, "mensagem": e.mensagem.replace(", aberto agora", "")},
+                            status_code=409)
     except SessaoExpirada as e:
         return _sessao_expirada(request, e)
     except ErroConector as e:

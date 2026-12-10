@@ -97,15 +97,16 @@ async def test_produto_sem_codigo_de_transicao_e_achado_pelo_ean_no_consinco(
     assert "achado pelo código de barras 7891000100103" in p.mensagem
 
 
-async def test_dois_codigos_do_mesmo_produto_ficam_como_repetido(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+async def test_dois_codigos_do_mesmo_produto_um_e_ignorado(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
     cadastrar(fake_consinco, 11, 2, 5.00)
     fake_vf.precos = [{"produtoId": 2, "lojaId": 1, "precoVenda1": 5.49}]
     fake_vf.codigos["2"] = [{"id": "07891000100103", "produtoId": 2}]
 
-    _, propostas = await comparar(s, fabrica, vf, sessao_consinco, ["2", "7891000100103"])
+    lote, propostas = await comparar(s, fabrica, vf, sessao_consinco, ["2", "7891000100103"])
 
-    assert propostas["2"].situacao == m.PENDENTE
-    assert propostas["7891000100103"].situacao == m.REPETIDO and "código 2" in propostas["7891000100103"].mensagem
+    assert set(propostas) == {"2"} and propostas["2"].situacao == m.PENDENTE
+    assert lote.situacao == "pronto" and lote.total == 1 and lote.processados == 1
+    assert lote.mensagem == "1 com preço diferente, 0 com preço igual."
 
 
 async def test_produto_sem_preco_no_vf(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):

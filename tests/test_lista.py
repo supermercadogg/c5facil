@@ -59,6 +59,19 @@ async def test_adicionar_nao_repete_e_confere_no_consinco(s, fabrica, vf, fake_v
     assert fake_consinco.escritas == []
 
 
+async def test_ean_de_produto_que_ja_esta_na_lista_e_ignorado(s, fabrica, vf, fake_vf, sessao_consinco):
+    produto_vf(fake_vf, 1, "ARROZ")
+    fake_vf.codigos["1"] = [{"id": "07896006716112", "tipo": "EAN", "fator": 1.0, "produtoId": 1}]
+    await montar_lista(s, fabrica, vf, sessao_consinco, ["1"])
+    lote = await lista.lote_da_lista(s, "varejofacil", "fulano")
+    assert await lista.adicionar(s, lote, ["7896006716112"], "fulano") == (1, 0)  # pelo código colado, é novo
+
+    itens = await montar_lista(s, fabrica, vf, sessao_consinco, [])
+    assert set(itens) == {"1"}  # o EAN é do 1, que já estava: saiu da lista, sem "Repetido na lista"
+    lote = await lista.lote_da_lista(s, "varejofacil", "fulano")
+    assert lote.total == 1 and lote.situacao == "pronto"
+
+
 async def test_conferir_marca_o_que_foi_cadastrado_por_fora(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
     produto_vf(fake_vf, 1, "ARROZ")
     itens = await montar_lista(s, fabrica, vf, sessao_consinco, ["1"])

@@ -63,6 +63,13 @@ class ErroValidacao(Exception):
         self.erros = erros
 
 
+class JaNaLista(Exception):
+    """O código levou a um produto que já está na mesma lista: o item saiu dela, e a proposta `outra` cuida dele."""
+    def __init__(self, outra: int, mensagem: str):
+        super().__init__(mensagem)
+        self.outra, self.mensagem = outra, mensagem
+
+
 def ler_chaves(texto: str) -> list[str]:
     """Um código por linha. Aceita colagem de planilha: usa só a primeira coluna e ignora linhas vazias e repetidas."""
     chaves = []
@@ -239,21 +246,38 @@ async def _examinar(chave: str, fonte: FonteProdutos, consinco: SessaoConsinco) 
         return {"situacao": m.PENDENTE, "mensagem": e.mensagem}
 
 
-async def _aplicar(s: AsyncSession, proposta: m.Proposta, resultado: dict) -> None:
-    """Põe o resultado de _examinar na proposta. Se o código auxiliar levou a um produto que já está na lista,
-    a proposta fica como repetida (a outra cuida dele)."""
+async def _aplicar(s: AsyncSession, proposta: m.Proposta, resultado: dict) -> int | None:
+    """Põe o resultado de _examinar na proposta. Se o código levou a um produto que já está na lista (ex.: o EAN de
+    um produto colado também pelo id), o item é ignorado: sai da lista, e a proposta que já estava cuida dele. Nesse
+    caso devolve o id dela."""
     nova = resultado.get("chave_fonte")
     if nova and nova != proposta.chave_fonte:
-        outra = await s.scalar(select(m.Proposta.chave_fonte).where(
+        outra = await s.scalar(select(m.Proposta.id).where(
             m.Proposta.lote_id == proposta.lote_id, m.Proposta.chave_fonte == nova, m.Proposta.id != proposta.id))
         if outra is not None:
-            proposta.situacao = m.REPETIDO
-            proposta.mensagem = f"O código {proposta.chave_fonte} é do produto {nova}, que já está nesta lista."
-            return
+            await ignorar(s, proposta)
+            return outra
     for campo, valor in resultado.items():
         setattr(proposta, campo, valor)
     if resultado.get("dados_fonte") is not None:
         proposta.lido_em = m.agora()
+    return None
+
+
+async def ignorar(s: AsyncSession, proposta: m.Proposta) -> None:
+    """Tira da lista um item de um produto que já está nela (só no C5Facil; nada foi gravado por ele)."""
+    lote = await s.get(m.Lote, proposta.lote_id)
+    await s.delete(proposta)
+    lote.total = max(0, (lote.total or 0) - 1)
+
+
+async def _aplicar_ou_avisar(s: AsyncSession, proposta: m.Proposta, resultado: dict) -> None:
+    """_aplicar com o operador olhando o item: se ele saiu da lista, avisa e diz qual item cuida do produto."""
+    codigo = proposta.chave_fonte
+    if (outra := await _aplicar(s, proposta, resultado)) is not None:
+        await s.commit()
+        raise JaNaLista(outra, f"O código {codigo} é do produto {resultado['chave_fonte']}, que já está nesta lista. "
+                               "Este item saiu da lista; o produto continua no item dele, aberto agora.")
 
 
 async def preparar_lote(
@@ -276,9 +300,11 @@ async def preparar_lote(
             for i in range(0, len(pendentes), PARALELO):
                 grupo = pendentes[i:i + PARALELO]
                 resultados = await asyncio.gather(*(_examinar(p.chave_fonte, fonte, consinco) for p in grupo))
+                ignorados = 0
                 for proposta, r in zip(grupo, resultados):
-                    await _aplicar(s, proposta, r)
-                lote.processados += len(grupo)
+                    if await _aplicar(s, proposta, r) is not None:
+                        ignorados += 1  # produto que já está na lista: saiu dela (e do total)
+                lote.processados += len(grupo) - ignorados
                 await s.commit()
             lote.situacao = "pronto"
         except (SessaoExpirada, FalhaGeral) as e:
@@ -295,14 +321,14 @@ async def preparar_lote(
 async def corrigir_chave(s: AsyncSession, proposta: m.Proposta) -> None:
     """Propostas preparadas antes de 25/11/2026 guardavam o código como foi digitado. Se ele não é o id do produto na
     origem (ex.: "00000000245722" para o 245722), passa a usar o id, que é o código de transição. Obrigatório antes de
-    consultar o Consinco ou gravar: com o código digitado, o C5Facil não acharia o produto e criaria outro."""
+    consultar o Consinco ou gravar: com o código digitado, o C5Facil não acharia o produto e criaria outro. Se o id
+    já está em outro item da lista, este sai dela (JaNaLista)."""
     chave = str((proposta.dados_fonte or {}).get("chave") or "")
     if not chave or chave == proposta.chave_fonte or proposta.situacao not in PODE_GRAVAR:
         return
     digitado = proposta.chave_fonte
-    await _aplicar(s, proposta, {"chave_fonte": chave})
-    if proposta.situacao != m.REPETIDO:
-        proposta.mensagem = f"O código {digitado} é o produto {chave} da origem."
+    await _aplicar_ou_avisar(s, proposta, {"chave_fonte": chave})
+    proposta.mensagem = f"O código {digitado} é o produto {chave} da origem."
     await s.commit()
 
 
@@ -403,7 +429,7 @@ async def montar_campos(s: AsyncSession, proposta: m.Proposta, fonte: FonteProdu
     """Campos editáveis do formulário. Volta com o rascunho ou com o que o operador aprovou na tentativa anterior."""
     if proposta.dados_fonte is None:
         # A preparação não chegou a ler este item (falha de conexão): lê agora, do mesmo jeito.
-        await _aplicar(s, proposta, await _examinar(proposta.chave_fonte, fonte, consinco))
+        await _aplicar_ou_avisar(s, proposta, await _examinar(proposta.chave_fonte, fonte, consinco))
         await s.commit()
         if proposta.situacao != m.PENDENTE or proposta.dados_fonte is None:
             return {}

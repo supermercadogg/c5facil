@@ -287,26 +287,28 @@ async def comparar(lote_id: int, fonte: FontePrecos, consinco: SessaoConsinco,
             lote.processados = lote.total - len(pendentes)
             await s.commit()
 
+            ignorados = set()
             for i in range(0, len(pendentes), PARALELO):
                 grupo = pendentes[i:i + PARALELO]
                 for proposta, r in zip(grupo, await asyncio.gather(*(_examinar(p.chave_fonte, fonte, consinco, cfg)
                                                                      for p in grupo))):
                     id_produto = (r.get("comparacao") or {}).get("id_produto")
                     if id_produto and id_produto in vistos:
-                        proposta.situacao, proposta.comparacao = m.REPETIDO, r["comparacao"]
-                        proposta.resumo = r.get("resumo", "")
-                        proposta.mensagem = (f"O código {proposta.chave_fonte} é do mesmo produto que o código "
-                                             f"{vistos[id_produto]}, que já está nesta lista.")
+                        # Outro código do mesmo produto, que já está na lista: este sai dela (e do total).
+                        ignorados.add(proposta.id)
+                        await s.delete(proposta)
+                        lote.total = max(0, (lote.total or 0) - 1)
                         continue
                     if id_produto:
                         vistos[id_produto] = proposta.chave_fonte
                     for campo, valor in r.items():
                         setattr(proposta, campo, valor)
-                lote.processados += len(grupo)
+                    lote.processados += 1
                 await s.commit()
             contagem = {}
             for p in todas:
-                contagem[p.situacao] = contagem.get(p.situacao, 0) + 1
+                if p.id not in ignorados:
+                    contagem[p.situacao] = contagem.get(p.situacao, 0) + 1
             lote.situacao = "pronto"
             lote.mensagem = (f"{contagem.get(m.PENDENTE, 0)} com preço diferente, "
                              f"{contagem.get(m.SEM_DIVERGENCIA, 0)} com preço igual.")

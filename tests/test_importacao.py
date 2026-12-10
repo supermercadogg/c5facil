@@ -789,14 +789,17 @@ async def test_codigo_que_nao_e_do_produto_e_procurado_como_codigo_auxiliar(
     assert "nem como código do produto nem como código auxiliar" in propostas["999999"].mensagem
 
 
-async def test_codigo_auxiliar_de_produto_que_ja_esta_na_lista_fica_repetido(
+async def test_codigo_auxiliar_de_produto_que_ja_esta_na_lista_e_ignorado(
         s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
     produto_vf(fake_vf, 7681, "PRESTIGIO 33G")
+    produto_vf(fake_vf, 50, "BIS 126G")
     fake_vf.codigos["7681"] = [{"id": "07891000364918", "tipo": "EAN", "fator": 1.0, "produtoId": 7681}]
-    propostas = await preparar(s, fabrica, vf, sessao_consinco, ["7891000364918", "7681"])
-    assert propostas["7681"].situacao == m.PENDENTE
-    repetida = propostas["7891000364918"]
-    assert repetida.situacao == m.REPETIDO and "já está nesta lista" in repetida.mensagem
+    propostas = await preparar(s, fabrica, vf, sessao_consinco, ["7891000364918", "7681", "50"])
+    # O EAN é do 7681, que já está na lista: sai dela, e a preparação segue com os outros.
+    assert set(propostas) == {"7681", "50"}
+    assert propostas["7681"].situacao == m.PENDENTE and propostas["50"].situacao == m.PENDENTE
+    lote = await s.get(m.Lote, propostas["7681"].lote_id)
+    assert lote.situacao == "pronto" and lote.total == 2 and lote.processados == 2
 
 
 async def test_codigo_auxiliar_de_mais_de_um_produto_pede_o_codigo_do_produto(
@@ -822,8 +825,7 @@ async def test_codigo_com_zeros_vira_o_id_do_vf(s, fabrica, vf, fake_vf, sessao_
     assert nova.situacao == m.PENDENTE and "O código 00000000245722 é o produto 245722" in nova.mensagem
     assert propostas["29554"].situacao == m.JA_CADASTRADO  # já migrado com o código 29554
     assert propostas["29554"].id_consinco == 20 and "00000000029554 é o produto 29554" in propostas["29554"].mensagem
-    repetida = [p for p in propostas.values() if p.situacao == m.REPETIDO]
-    assert len(repetida) == 1 and "que já está nesta lista" in repetida[0].mensagem
+    assert set(propostas) == {"245722", "29554"}  # o 0245722 é o mesmo 245722: saiu da lista
 
     await servico.aprovar_e_gravar(s, nova, campos_basicos(), sessao_consinco, "varejofacil")
     produto = json.loads(fake_consinco.escritas[0].content)
@@ -844,6 +846,35 @@ async def test_proposta_antiga_com_zeros_confere_pelo_id_e_nao_duplica(
 
     assert proposta.chave_fonte == "29554" and proposta.situacao == m.JA_CADASTRADO and proposta.id_consinco == 20
     assert fake_consinco.escritas == []
+
+
+async def test_item_que_se_mostra_repetido_ao_abrir_sai_da_lista(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    """A preparação não leu o item (queda de conexão) e, ao abrir, ele é de um produto que já está na lista."""
+    produto_vf(fake_vf, 7681, "PRESTIGIO 33G")
+    fake_vf.codigos["7681"] = [{"id": "07891000364918", "tipo": "EAN", "fator": 1.0, "produtoId": 7681}]
+    fica = (await preparar(s, fabrica, vf, sessao_consinco, ["7681"]))["7681"]
+    lote = await s.get(m.Lote, fica.lote_id)
+    nao_lido = m.Proposta(lote_id=lote.id, chave_fonte="7891000364918")
+    s.add(nao_lido)
+    lote.total += 1
+    await s.commit()
+    lote_id, fica_id, nao_lido_id, dados = lote.id, fica.id, nao_lido.id, dict(fica.dados_fonte)
+
+    with pytest.raises(servico.JaNaLista) as e:
+        await servico.montar_campos(s, nao_lido, FonteVarejoFacil(vf), sessao_consinco)
+    assert e.value.outra == fica_id and "7891000364918 é do produto 7681, que já está nesta lista" in e.value.mensagem
+    s.expire_all()
+    assert await s.get(m.Proposta, nao_lido_id) is None and (await s.get(m.Lote, lote_id)).total == 1
+
+    # Proposta antiga (código digitado com zeros) do mesmo produto: sai da lista ao aprovar, sem gravar nada.
+    antiga = m.Proposta(lote_id=lote_id, chave_fonte="00000000007681", dados_fonte=dados)
+    s.add(antiga)
+    await s.commit()
+    antiga_id = antiga.id
+    with pytest.raises(servico.JaNaLista):
+        await servico.aprovar_e_gravar(s, antiga, campos_basicos(), sessao_consinco, "varejofacil")
+    s.expire_all()
+    assert await s.get(m.Proposta, antiga_id) is None and fake_consinco.escritas == []
 
 
 async def test_produto_gravado_antes_com_zeros_e_achado(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):

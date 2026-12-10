@@ -226,7 +226,7 @@ class NfeItem(Base):
 PENDENTE = "pendente"  # aguardando o operador
 JA_CADASTRADO = "ja_cadastrado"  # o Consinco já tem o item (achado pelo código de transição)
 NAO_ENCONTRADO = "nao_encontrado"  # a fonte não tem o item
-REPETIDO = "repetido"  # o código levou a um produto que já está na mesma lista
+REPETIDO = "repetido"  # antes de 10/12/2026: o código levou a um produto que já está na lista (hoje ele sai dela)
 # Não está no Consinco pelo código de transição, mas um EAN dele já é de outro produto de lá (cadastrado sem o I).
 # O operador resolve na tela do Consinco; o C5Facil confere de novo e o item volta a pendente ou fica migrado.
 INCONSISTENTE = "inconsistente"

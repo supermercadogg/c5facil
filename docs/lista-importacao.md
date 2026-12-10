@@ -60,7 +60,6 @@ perde o que editou. É também onde fica o grupo de família e onde a Análise c
 | Migrado | `gravado` (pelo C5Facil) ou `ja_cadastrado` (já estava no Consinco), com o número do produto e da família |
 | Migrado, falta completar | `gravado`, com ajuste pendente (origem, IPI, natureza, lista de venda, código F ou preço) |
 | Não está no VF | `nao_encontrado` |
-| Repetido na lista | `repetido` (o EAN colado é de um produto que já está na lista) |
 | Inconsistente | `inconsistente` (não está no Consinco pelo `I`, mas um EAN dele já é de outro produto de lá; o operador resolve na tela do Consinco e clica em "Conferir no Consinco"). Desde 10/12/2026 |
 | Gravando…, Recusado pelo Consinco, Conferir antes de tentar de novo | como hoje |
 | Não migrar | `rejeitado`, com "Reabrir" |
@@ -83,8 +82,8 @@ A lista fica em dia com o Consinco de três formas:
 
 - **"Adicionar códigos":** a mesma caixa de hoje, com a mesma leitura (`ler_chaves`).
   - Um código que já está na lista não entra de novo, e a tela avisa quantos eram.
-  - O que só se mostra repetido depois da leitura do VF (um EAN de um produto que já está na lista) fica como
-    "Repetido na lista", para o operador deletar.
+  - O que só se mostra repetido depois da leitura do VF (um EAN de um produto que já está na lista) é ignorado: sai
+    da lista na preparação, e o resto segue (desde 10/12/2026; antes ficava "Repetido na lista").
 - **"Deletar":** tira os itens marcados da lista, só no C5Facil. Nunca mexe no Consinco nem no VF. Pede confirmação com
   a quantidade. Fica bloqueado para:
   - item Migrado;

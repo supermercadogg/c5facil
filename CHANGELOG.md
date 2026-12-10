@@ -26,6 +26,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ### Mudado
 
+- Código de um produto que já está na lista (ex.: o EAN de um produto colado também pelo id) é ignorado: sai da lista
+  na preparação, e os outros itens seguem. Antes ficava como "Repetido na lista". Vale para a Lista de importação, a
+  Importação manual e a sincronização de preços. Se isso só aparece ao abrir o item, a tela abre o item que já estava.
 - A tela de antes virou Importação › Varejo Fácil › Importação manual (`/importacao/varejo-facil/manual`); o endereço
   antigo leva para ela. O quadro das notas fiscais de entrada (XML) foi para a Lista de importação.
 - O código no fornecedor (tipo `F`) também vai com família existente, se o fornecedor é da família no Consinco.

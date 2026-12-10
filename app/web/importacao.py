@@ -150,6 +150,12 @@ async def _situacao_fornecedor(s, proposta, consinco, documento, params, campos_
     return situacao, campos_forn
 
 
+def _para_o_outro(request: Request, e: "servico.JaNaLista") -> RedirectResponse:
+    """O item saiu da lista porque o produto dele já estava nela: abre o item que cuida do produto."""
+    avisar(request, e.mensagem)
+    return RedirectResponse(f"/importacao/propostas/{e.outra}", status_code=303)
+
+
 async def _formulario(request, s, proposta, cred, campos=None, erros=None, status_code=200,
                       campos_forn=None, erros_forn=None):
     consinco = consinco_de(request, cred)
@@ -159,12 +165,16 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
     if (proposta.situacao in servico.PODE_GRAVAR or proposta.situacao == m.INCONSISTENTE) and campos is None:
         # O Consinco é a verdade: confere antes de mostrar a proposta (pelo id da origem, não pelo código digitado),
         # primeiro pelo código de transição e depois pelos EANs (Inconsistente enquanto um for de outro produto).
-        await servico.corrigir_chave(s, proposta)
-        if (proposta.situacao in servico.CONFERE_EAN + servico.PODE_GRAVAR
-                and not await servico.conferir_no_consinco(s, proposta, consinco, cred.usuario)):
-            await servico.conferir_eans(s, proposta, consinco, cred.usuario)
-            if proposta.situacao in servico.PODE_GRAVAR:
-                campos = await servico.montar_campos(s, proposta, fonte(request, proposta.lote.fonte, params), consinco)
+        try:
+            await servico.corrigir_chave(s, proposta)
+            if (proposta.situacao in servico.CONFERE_EAN + servico.PODE_GRAVAR
+                    and not await servico.conferir_no_consinco(s, proposta, consinco, cred.usuario)):
+                await servico.conferir_eans(s, proposta, consinco, cred.usuario)
+                if proposta.situacao in servico.PODE_GRAVAR:
+                    campos = await servico.montar_campos(s, proposta, fonte(request, proposta.lote.fonte, params),
+                                                         consinco)
+        except servico.JaNaLista as e:
+            return _para_o_outro(request, e)
     if campos and proposta.situacao in servico.PODE_GRAVAR:
         situacao_forn, campos_forn = await _situacao_fornecedor(
             s, proposta, consinco, campos.get("fornecedor_cnpj", ""), params, campos_forn)
@@ -238,6 +248,8 @@ async def aprovar(request: Request, proposta_id: int, cred: Credencial = Depends
             await lista.aprovar(s, proposta, campos, consinco_de(request, cred), proposta.lote.fonte)
     except servico.ErroValidacao as e:
         return await _formulario(request, s, proposta, cred, campos=campos, erros=e.erros, status_code=422)
+    except servico.JaNaLista as e:
+        return _para_o_outro(request, e)
     tipo = "ok" if proposta.situacao in (m.GRAVADO, m.JA_CADASTRADO) and not servico.ajustes_pendentes(proposta) else "erro"
     avisar(request, f"{proposta.chave_fonte}: {proposta.mensagem}", tipo)
     if tipo == "erro":

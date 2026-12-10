@@ -45,7 +45,7 @@ ROTULOS = {
     "migrado": "Migrado",
     "falta_completar": "Migrado, falta completar",
     "nao_esta_no_vf": "Não está no VF",
-    "repetido": "Repetido na lista",
+    "repetido": "Repetido na lista",  # só itens de antes de 10/12/2026: hoje o repetido sai da lista
     "inconsistente": "Inconsistente",
     "gravando": "Gravando…",
     "recusado": "Recusado pelo Consinco",
@@ -97,7 +97,7 @@ async def propostas(s: AsyncSession, lote: m.Lote) -> list[m.Proposta]:
 
 async def adicionar(s: AsyncSession, lote: m.Lote, chaves: list[str], usuario: str) -> tuple[int, int]:
     """Põe na lista os códigos que ainda não estão (pelo código como foi colado). Devolve (novos, já estavam). O que
-    só se mostra repetido depois da leitura da origem (EAN de um produto que já está) fica como Repetido na lista."""
+    só se mostra repetido depois da leitura da origem (EAN de um produto que já está) sai da lista na preparação."""
     existentes = set((await s.scalars(select(m.Proposta.chave_fonte).where(m.Proposta.lote_id == lote.id))).all())
     novas = [c for c in chaves if c not in existentes]
     agora = m.agora()
