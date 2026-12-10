@@ -46,6 +46,7 @@ ROTULOS = {
     "falta_completar": "Migrado, falta completar",
     "nao_esta_no_vf": "Não está no VF",
     "repetido": "Repetido na lista",
+    "inconsistente": "Inconsistente",
     "gravando": "Gravando…",
     "recusado": "Recusado pelo Consinco",
     "verificar": "Conferir antes de tentar de novo",
@@ -62,8 +63,8 @@ def situacao(p: m.Proposta, preparando: bool = False) -> str:
     if p.situacao == m.GRAVADO:
         return "falta_completar" if importacao.ajustes_pendentes(p) else "migrado"
     return {m.PENDENTE: "a_migrar", m.JA_CADASTRADO: "migrado", m.NAO_ENCONTRADO: "nao_esta_no_vf",
-            m.REPETIDO: "repetido", m.GRAVANDO: "gravando", m.FALHA: "recusado", m.VERIFICAR: "verificar",
-            m.REJEITADO: "nao_migrar"}.get(p.situacao, "a_migrar")
+            m.REPETIDO: "repetido", m.INCONSISTENTE: "inconsistente", m.GRAVANDO: "gravando", m.FALHA: "recusado",
+            m.VERIFICAR: "verificar", m.REJEITADO: "nao_migrar"}.get(p.situacao, "a_migrar")
 
 
 def lider_de(p: m.Proposta) -> str:
@@ -211,9 +212,10 @@ def nova_tarefa(tarefas: dict[str, Tarefa], tipo: str, total: int) -> Tarefa:
     return tarefa
 
 
-async def _consultar(chave: str, situacao_atual: str, lida: bool, reler: bool, fonte: FonteProdutos,
-                     consinco: SessaoConsinco) -> dict:
-    """Só leituras (Consinco primeiro, depois a origem). Nada é gravado aqui."""
+async def _consultar(chave: str, situacao_atual: str, lida: bool, reler: bool, eans: list[str] | None,
+                     fonte: FonteProdutos, consinco: SessaoConsinco) -> dict:
+    """Só leituras (Consinco primeiro, depois a origem). Nada é gravado aqui. `eans`: os do produto, para conferir se
+    algum já é de outro produto no Consinco (None: não confere)."""
     if situacao_atual in MIGRADOS and reler:
         return {"item": await fonte.ler_item(chave), "releu": True}  # só os dados da origem, para mostrar
     if situacao_atual in (m.GRAVANDO, m.VERIFICAR, m.GRAVADO, m.JA_CADASTRADO, m.REPETIDO):
@@ -223,9 +225,14 @@ async def _consultar(chave: str, situacao_atual: str, lida: bool, reler: bool, f
     existente = await consinco.produto_por_transicao(chave)
     if existente:
         return {"existente": existente}
+    resultado = {}
     if reler:
-        return {"item": await fonte.ler_item(chave), "releu": True}
-    return {}
+        resultado = {"item": await fonte.ler_item(chave), "releu": True}
+        if resultado["item"] is not None and eans is not None:
+            eans = resultado["item"].eans
+    if eans is not None:
+        resultado["causa"] = await importacao.ean_em_outro_produto(consinco, eans, chave)
+    return resultado
 
 
 async def atualizar(ids: list[int], reler: bool, tarefa: Tarefa, fonte: FonteProdutos, consinco: SessaoConsinco,
@@ -260,7 +267,8 @@ async def atualizar(ids: list[int], reler: bool, tarefa: Tarefa, fonte: FontePro
 
 async def _um(p: m.Proposta, reler: bool, fonte: FonteProdutos, consinco: SessaoConsinco) -> dict:
     try:
-        return await _consultar(p.chave_fonte, p.situacao, p.dados_fonte is not None, reler, fonte, consinco)
+        eans = ((p.dados_fonte or {}).get("eans") or []) if importacao.confere_ean(p) else None
+        return await _consultar(p.chave_fonte, p.situacao, p.dados_fonte is not None, reler, eans, fonte, consinco)
     except (SessaoExpirada, FalhaGeral):
         raise
     except ErroConector as e:
@@ -275,12 +283,15 @@ async def _aplicar(s: AsyncSession, p: m.Proposta, r: dict, usuario: str) -> Non
         p.id_consinco, p.id_familia = existente.get("idProduto"), existente.get("idFamilia")
         p.mensagem = f"Está no Consinco como {no_consinco(p.id_consinco, p.id_familia)}. Nada foi gravado agora."
         p.atualizado_por = usuario
-    elif r.get("releu"):
-        item = r.get("item")
-        if item is None:
-            p.mensagem = "O produto não abriu no Varejo Fácil agora. Os dados são os da leitura anterior."
-        else:
-            p.dados_fonte, p.resumo, p.lido_em = asdict(item), item.descricao[:300], m.agora()
+    else:
+        if r.get("releu"):
+            item = r.get("item")
+            if item is None:
+                p.mensagem = "O produto não abriu no Varejo Fácil agora. Os dados são os da leitura anterior."
+            else:
+                p.dados_fonte, p.resumo, p.lido_em = asdict(item), item.descricao[:300], m.agora()
+        if "causa" in r:
+            importacao.aplicar_conferencia_ean(p, r["causa"], usuario)
 
 
 # --- grupo de família ---
@@ -538,7 +549,8 @@ async def aprovar(s: AsyncSession, p: m.Proposta, campos: dict, consinco: Sessao
 # --- linhas da tela da lista ---
 
 def _texto_familia(p: m.Proposta, por_chave: dict[str, m.Proposta], membros: dict[str, list[m.Proposta]]) -> str:
-    if p.situacao in (m.NAO_ENCONTRADO, m.REPETIDO) or (p.situacao == m.PENDENTE and p.dados_fonte is None):
+    if (p.situacao in (m.NAO_ENCONTRADO, m.REPETIDO, m.INCONSISTENTE)
+            or (p.situacao == m.PENDENTE and p.dados_fonte is None)):
         return ""
     if p.situacao in MIGRADOS:
         familia = familia_no_consinco(p)

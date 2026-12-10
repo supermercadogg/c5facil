@@ -40,7 +40,7 @@
   {% if proxima %}<a href="/importacao/propostas/{{ proxima }}">próximo ›</a>{% endif %}
 </p>
 <h1>Código VF {{ proposta.chave_fonte }} <span class="selo {{ proposta.situacao }}">{{ ROTULOS[proposta.situacao] }}</span></h1>
-{% if proposta.mensagem %}<div class="aviso {{ 'erro' if proposta.situacao in ('falha', 'verificar') else '' }}">{{ proposta.mensagem }}</div>{% endif %}
+{% if proposta.mensagem %}<div class="aviso {{ 'erro' if proposta.situacao in ('falha', 'verificar', 'inconsistente') else '' }}">{{ proposta.mensagem }}</div>{% endif %}
 
 <div class="duas-colunas">
   <section class="cartao origem">
@@ -195,6 +195,11 @@
       <div id="familias-achadas" aria-live="polite"></div>
       <div class="acoes"><button type="button" class="secundario" id="fechar-busca-familia">Cancelar</button></div>
     </dialog>
+    {% elif proposta.situacao == 'inconsistente' %}
+      <h2>Resolva na tela do Consinco</h2>{{ info('inconsistente') }}
+      <p>Este produto não está no Consinco pelo código de transição, mas um EAN dele já é de outro produto de lá.
+        Depois de resolver, abra esta proposta de novo: o C5Facil confere outra vez e libera a revisão.</p>
+      <form method="post" action="/importacao/propostas/{{ proposta.id }}/rejeitar"><button type="submit" class="secundario">Rejeitar</button></form>
     {% elif proposta.situacao == 'rejeitado' %}
       <form method="post" action="/importacao/propostas/{{ proposta.id }}/reabrir"><button type="submit" class="secundario">Reabrir para revisão</button></form>
     {% elif proposta.situacao == 'gravando' %}

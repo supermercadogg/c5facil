@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app import models as m
 from app.conectores.consinco import SessaoConsinco
 from app.conectores.erros import ErroConector, FalhaGeral, ResultadoIncerto, SessaoExpirada
-from app.fontes.base import FonteProdutos, item_de
+from app.fontes.base import FonteProdutos, ItemFonte, item_de
 from app.importacao import estruturais, natureza
 from app.parametros import carregar, equivalente
 from app.precos import servico as precos
@@ -89,6 +89,106 @@ def no_consinco(id_produto, id_familia=None) -> str:
     return f"{texto}, família {id_familia}" if id_familia else texto
 
 
+# O EAN é conferido no Consinco enquanto o produto ainda não foi para lá (nem começou pelo CadastrosEstruturais).
+CONFERE_EAN = (m.PENDENTE, m.FALHA, m.INCONSISTENTE)
+
+
+async def ean_em_outro_produto(consinco: SessaoConsinco, eans, chave: str) -> str:
+    """O produto não está no Consinco pelo código de transição. Se algum EAN dele já é de outro produto de lá (ex.:
+    cadastrado na tela sem o I), devolve a causa para o operador; senão, vazio. Só leitura: quem resolve é o operador,
+    na tela do Consinco."""
+    achados = []
+    for ean in dict.fromkeys(str(e).strip() for e in (eans or []) if str(e).strip()):
+        achados += [(ean, c.get("idProduto"), c.get("idFamilia")) for c in await consinco.codigos_de_acesso(ean, "E")]
+    if not achados:
+        return ""
+    if len(achados) == 1:
+        ean, produto, familia = achados[0]
+        causa = (f"O EAN {ean} já está no Consinco, no {no_consinco(produto, familia)}, que não tem o código de "
+                 f"transição {chave}.")
+    else:
+        causa = (f"Estes EANs já estão no Consinco, em produtos que não têm o código de transição {chave}: "
+                 + "; ".join(f"{ean} no {no_consinco(produto, familia)}" for ean, produto, familia in achados) + ".")
+    return (f"{causa} Resolva na tela do Consinco: se for este mesmo produto, inclua nele o código de transição {chave} "
+            "(tipo I); se não for, tire o EAN do produto errado. Depois confira de novo no C5Facil (“Conferir no "
+            "Consinco” na lista, ou abrindo a proposta). Nada foi gravado.")
+
+
+def confere_ean(proposta: m.Proposta) -> bool:
+    return (proposta.situacao in CONFERE_EAN and proposta.dados_fonte is not None
+            and not estruturais.iniciado(proposta.aprovada))
+
+
+def aplicar_conferencia_ean(proposta: m.Proposta, causa: str, usuario: str | None) -> bool:
+    """Põe na proposta o resultado de ean_em_outro_produto. Devolve True se ela mudou."""
+    if causa:
+        if proposta.situacao == m.INCONSISTENTE and proposta.mensagem == causa:
+            return False
+        proposta.situacao, proposta.mensagem = m.INCONSISTENTE, causa
+    elif proposta.situacao == m.INCONSISTENTE:
+        proposta.situacao = m.PENDENTE
+        proposta.mensagem = "Conferido: os EANs não estão mais em outro produto do Consinco. Revise e aprove."
+    else:
+        return False
+    proposta.atualizado_por = usuario
+    return True
+
+
+async def conferir_eans(s: AsyncSession, proposta: m.Proposta, consinco: SessaoConsinco, usuario: str) -> None:
+    """Depois de conferir pelo código de transição (conferir_no_consinco): o item fica Inconsistente enquanto um EAN
+    dele for de outro produto no Consinco, e volta a pendente quando o operador resolve na tela de lá."""
+    if not confere_ean(proposta):
+        return
+    causa = await ean_em_outro_produto(consinco, proposta.dados_fonte.get("eans"), proposta.chave_fonte)
+    if aplicar_conferencia_ean(proposta, causa, usuario):
+        await s.commit()
+
+
+# Recusa do Consinco a um código que já existe (ORA-00001 na chave da tabela de códigos). Testado em 10/12/2026
+# (docs/testes-postman/consinco_post_SMProdutosAPI_produto_ean_repetido.txt): o POST do SMProdutos é desfeito inteiro
+# e o produto não é criado.
+CODIGO_REPETIDO = "MAP_PRODCODIGOPK"
+
+
+async def _codigo_repetido(consinco: SessaoConsinco, payload: dict, chave: str) -> tuple[str, str]:
+    """O Consinco recusou o produto por um código repetido. Descobre qual (só leituras) e devolve a situação e a
+    mensagem: Inconsistente se for um EAN; senão, recusado, com o código."""
+    desfeito = "O Consinco recusou o produto porque um código dele já existe lá, e desfez o cadastro inteiro"
+    achados = []
+    try:
+        eans = [c["CodigoAcesso"] for c in payload["codigos"] if c["TipoCodigo"] == "E"]
+        if causa := await ean_em_outro_produto(consinco, eans, chave):
+            return m.INCONSISTENTE, causa
+        for c in payload["codigos"]:
+            if c["TipoCodigo"] != "E":
+                achados += [f"o código {c['CodigoAcesso']} (tipo {c['TipoCodigo']}) é do "
+                            f"{no_consinco(a.get('idProduto'), a.get('idFamilia'))}"
+                            for a in await consinco.codigos_de_acesso(c["CodigoAcesso"], c["TipoCodigo"])]
+    except ErroConector:
+        pass  # a mensagem abaixo pede a conferência na tela
+    if achados:
+        return m.FALHA, (f"{desfeito}: {'; '.join(achados)}. Confira na tela do Consinco e corrija lá ou nos códigos "
+                         "da proposta; depois aprove de novo. Nada foi gravado.")
+    return m.FALHA, (f"{desfeito}. O C5Facil não achou qual é: confira os códigos da proposta na tela do Consinco e "
+                     "aprove de novo. Nada foi gravado.")
+
+
+async def _sem_ean_de_outro(resultado: dict, item: ItemFonte, consinco: SessaoConsinco) -> dict:
+    """O produto vai ficar pendente: antes, confere se algum EAN dele já é de outro produto no Consinco."""
+    try:
+        causa = await ean_em_outro_produto(consinco, item.eans, item.chave)
+    except (SessaoExpirada, FalhaGeral):
+        raise
+    except ErroConector as e:  # a aprovação confere de novo
+        causa = ""
+        resultado["mensagem"] = " ".join(
+            x for x in (resultado.get("mensagem"), f"Os EANs não foram conferidos no Consinco: {e.mensagem}") if x)
+    if causa:
+        resultado.update(situacao=m.INCONSISTENTE,
+                         mensagem=" ".join(x for x in (resultado.get("mensagem"), causa) if x))
+    return resultado
+
+
 async def _examinar(chave: str, fonte: FonteProdutos, consinco: SessaoConsinco) -> dict:
     """Consulta o Consinco primeiro (é a verdade); só lê a origem se o item ainda não existe lá.
     Se o código não é a chave de um produto na origem, procura como código auxiliar (EAN etc.). Achando, a proposta
@@ -107,10 +207,11 @@ async def _examinar(chave: str, fonte: FonteProdutos, consinco: SessaoConsinco) 
                 return {"chave_fonte": item.chave, "situacao": m.JA_CADASTRADO, "id_consinco": existente.get("idProduto"),
                         "id_familia": existente.get("idFamilia"), "mensagem": f"{nota} Já existe no Consinco como "
                                     f"{no_consinco(existente.get('idProduto'), existente.get('idFamilia'))}."}
-            return {"chave_fonte": item.chave, "situacao": m.PENDENTE, "dados_fonte": asdict(item),
-                    "resumo": item.descricao[:300], "mensagem": nota}
+            return await _sem_ean_de_outro({"chave_fonte": item.chave, "situacao": m.PENDENTE, "dados_fonte": asdict(item),
+                                            "resumo": item.descricao[:300], "mensagem": nota}, item, consinco)
         if item is not None:
-            return {"situacao": m.PENDENTE, "dados_fonte": asdict(item), "resumo": item.descricao[:300], "mensagem": ""}
+            return await _sem_ean_de_outro({"situacao": m.PENDENTE, "dados_fonte": asdict(item),
+                                            "resumo": item.descricao[:300], "mensagem": ""}, item, consinco)
 
         donos = await fonte.chaves_por_codigo(chave)
         if not donos:
@@ -130,8 +231,8 @@ async def _examinar(chave: str, fonte: FonteProdutos, consinco: SessaoConsinco) 
         item = await fonte.ler_item(dono)
         if item is None:
             return {"situacao": m.NAO_ENCONTRADO, "mensagem": f"{nota} Mas o produto {dono} não abriu no {fonte.rotulo}."}
-        return {"chave_fonte": dono, "situacao": m.PENDENTE, "dados_fonte": asdict(item),
-                "resumo": item.descricao[:300], "mensagem": nota}
+        return await _sem_ean_de_outro({"chave_fonte": dono, "situacao": m.PENDENTE, "dados_fonte": asdict(item),
+                                        "resumo": item.descricao[:300], "mensagem": nota}, item, consinco)
     except (SessaoExpirada, FalhaGeral):
         raise  # vale para todos os itens: para a preparação inteira
     except ErroConector as e:
@@ -233,7 +334,7 @@ async def marcar_na_lista(s: AsyncSession, proposta: m.Proposta) -> None:
     await s.execute(
         update(m.Proposta)
         .where(m.Proposta.lote_id.in_(listas), m.Proposta.chave_fonte == proposta.chave_fonte,
-               m.Proposta.situacao.in_((m.PENDENTE, m.FALHA, m.REJEITADO)))
+               m.Proposta.situacao.in_((m.PENDENTE, m.FALHA, m.REJEITADO, m.INCONSISTENTE)))
         .values(situacao=m.JA_CADASTRADO, id_consinco=proposta.id_consinco, id_familia=proposta.id_familia,
                 mensagem=(f"Gravado {como} (lista {proposta.lote_id}) como "
                           f"{no_consinco(proposta.id_consinco, proposta.id_familia)}."))
@@ -634,6 +735,10 @@ async def aprovar_e_gravar(
 
     if await conferir_no_consinco(s, proposta, consinco, consinco.usuario):
         return
+    if not estruturais.iniciado(proposta.aprovada):  # começado, cada código é conferido antes do POST dele
+        eans = [c["CodigoAcesso"] for c in payload["codigos"] if c["TipoCodigo"] == "E"]
+        if causa := await ean_em_outro_produto(consinco, eans, proposta.chave_fonte):
+            raise ErroValidacao({"eans": causa})
     if "seqFamilia" in payload:
         familia = await consinco.familia(payload["seqFamilia"], expandir="familiaFornecedor,familiaDivisao")
         if not familia:
@@ -718,6 +823,8 @@ async def aprovar_e_gravar(
         proposta.situacao, proposta.mensagem = m.VERIFICAR, e.mensagem
     except ErroConector as e:
         proposta.situacao, proposta.mensagem = m.FALHA, e.mensagem
+        if CODIGO_REPETIDO in e.mensagem:
+            proposta.situacao, proposta.mensagem = await _codigo_repetido(consinco, payload, proposta.chave_fonte)
     else:
         resposta = resposta if isinstance(resposta, dict) else {}
         proposta.situacao = m.GRAVADO
@@ -993,7 +1100,7 @@ async def conferir_travada(s: AsyncSession, proposta: m.Proposta, consinco: Sess
 
 
 async def rejeitar(s: AsyncSession, proposta: m.Proposta, usuario: str) -> None:
-    if proposta.situacao not in (m.PENDENTE, m.FALHA):
+    if proposta.situacao not in (m.PENDENTE, m.FALHA, m.INCONSISTENTE):
         raise ErroConector(f"Este item está como “{m.ROTULOS[proposta.situacao]}” e não pode ser rejeitado.")
     proposta.situacao, proposta.atualizado_por, proposta.mensagem = m.REJEITADO, usuario, "Rejeitado pelo operador."
     await s.commit()

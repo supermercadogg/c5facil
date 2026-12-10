@@ -156,11 +156,15 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
     params = await carregar(s)
     situacao_forn = aviso_ncm = notas_fornecedores = None
     natureza = {}
-    if proposta.situacao in servico.PODE_GRAVAR and campos is None:
-        # O Consinco é a verdade: confere antes de mostrar a proposta (pelo id da origem, não pelo código digitado).
+    if (proposta.situacao in servico.PODE_GRAVAR or proposta.situacao == m.INCONSISTENTE) and campos is None:
+        # O Consinco é a verdade: confere antes de mostrar a proposta (pelo id da origem, não pelo código digitado),
+        # primeiro pelo código de transição e depois pelos EANs (Inconsistente enquanto um for de outro produto).
         await servico.corrigir_chave(s, proposta)
-        if proposta.situacao in servico.PODE_GRAVAR and not await servico.conferir_no_consinco(s, proposta, consinco, cred.usuario):
-            campos = await servico.montar_campos(s, proposta, fonte(request, proposta.lote.fonte, params), consinco)
+        if (proposta.situacao in servico.CONFERE_EAN + servico.PODE_GRAVAR
+                and not await servico.conferir_no_consinco(s, proposta, consinco, cred.usuario)):
+            await servico.conferir_eans(s, proposta, consinco, cred.usuario)
+            if proposta.situacao in servico.PODE_GRAVAR:
+                campos = await servico.montar_campos(s, proposta, fonte(request, proposta.lote.fonte, params), consinco)
     if campos and proposta.situacao in servico.PODE_GRAVAR:
         situacao_forn, campos_forn = await _situacao_fornecedor(
             s, proposta, consinco, campos.get("fornecedor_cnpj", ""), params, campos_forn)

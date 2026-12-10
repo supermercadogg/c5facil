@@ -227,6 +227,9 @@ PENDENTE = "pendente"  # aguardando o operador
 JA_CADASTRADO = "ja_cadastrado"  # o Consinco já tem o item (achado pelo código de transição)
 NAO_ENCONTRADO = "nao_encontrado"  # a fonte não tem o item
 REPETIDO = "repetido"  # o código levou a um produto que já está na mesma lista
+# Não está no Consinco pelo código de transição, mas um EAN dele já é de outro produto de lá (cadastrado sem o I).
+# O operador resolve na tela do Consinco; o C5Facil confere de novo e o item volta a pendente ou fica migrado.
+INCONSISTENTE = "inconsistente"
 GRAVANDO = "gravando"  # escrita enviada, sem resposta ainda
 GRAVADO = "gravado"
 FALHA = "falha"  # o Consinco recusou; dá para corrigir e aprovar de novo
@@ -244,6 +247,7 @@ ROTULOS = {
     JA_CADASTRADO: "Já está no Consinco",
     NAO_ENCONTRADO: "Não encontrado na origem",
     REPETIDO: "Repetido na lista",
+    INCONSISTENTE: "Inconsistente",
     GRAVANDO: "Gravando…",
     GRAVADO: "Gravado",
     FALHA: "Recusado pelo Consinco",

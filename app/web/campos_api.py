@@ -277,6 +277,14 @@ CAMPOS: dict[str, dict] = {
         "obs": "Vêm das Configurações, não da tela.",
     },
     "id_consinco": {"vf": [], "consinco": [(C_PRODUTO, "resposta: seqProduto"), (C_CODIGO, "idProduto")]},
+    "inconsistente": {
+        "vf": [(VF_CODIGOS, "id (fator = 1)")],
+        "consinco": [(C_CODIGO, "codigoAcesso (tipoCodigo = E), idProduto, idFamilia")],
+        "obs": "O produto não está no Consinco pelo código de transição (tipo I), mas um EAN dele já é de outro produto "
+               "de lá. O C5Facil não grava nem corrige: o operador resolve na tela do Consinco (inclui o I no produto, "
+               "se for o mesmo, ou tira o EAN do produto errado). Conferido ao preparar, no Conferir no Consinco da "
+               "lista, ao abrir a proposta e ao aprovar.",
+    },
     "metodo_cadastro": {
         "vf": [],
         "consinco": [(C_PRODUTO, "(smprodutos: um POST)"), (E_FAMILIA, "(estruturais: um POST por parte)"),
@@ -547,9 +555,10 @@ for _k, (_pares, _obs) in _LISTA.items():
 _LISTA_IMP = {
     "lista": ([], [], "Lote permanente do C5Facil: cada produto entra uma vez só. Migrado = achado no Consinco pelo "
                       "código de transição (tipo I)."),
-    "situacao": ([], [(C_CODIGO, "codigoAcesso (tipoCodigo = I)")],
+    "situacao": ([], [(C_CODIGO, "codigoAcesso (tipoCodigo = I)"), (C_CODIGO, "idProduto (tipoCodigo = E)")],
                  "Situação no C5Facil. Migrado vem do Consinco, pelo código de transição; falta completar = algum "
-                 "ajuste depois do produto não gravou."),
+                 "ajuste depois do produto não gravou; Inconsistente = um EAN dele já é de outro produto no "
+                 "Consinco, sem o código de transição."),
     "familia": ([], [(C_CODIGO, "idFamilia (do líder, pelo código de transição dele)")],
                 "nova = cria a sua família; num grupo, o líder cria e os outros entram na família dele."),
     "produto_consinco": ([], [(C_CODIGO, "idProduto (tipoCodigo = I)")], ""),

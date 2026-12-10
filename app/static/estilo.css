@@ -75,7 +75,7 @@ dd { margin: 0; }
 
 .selo { display: inline-block; font-size: .8rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--fundo); color: var(--suave); white-space: nowrap; }
 .selo.gravado, .selo.ja_cadastrado, .selo.sem_divergencia { background: var(--ok-fundo); color: var(--ok); }
-.selo.falha, .selo.verificar { background: var(--erro-fundo); color: var(--erro); }
+.selo.falha, .selo.verificar, .selo.inconsistente { background: var(--erro-fundo); color: var(--erro); }
 .selo.pendente, .selo.gravando { background: var(--alerta-fundo); color: var(--alerta); }
 
 /* Ícone "i" com os campos JSON das APIs (templates/_info.html) */
@@ -176,7 +176,7 @@ table.listagem td.quebra-linha { white-space: normal; min-width: 220px; }
 table.listagem td.grupo { border-left: 3px solid var(--primaria); }
 .selo.l-migrado { background: var(--ok-fundo); color: var(--ok); }
 .selo.l-a_migrar, .selo.l-gravando, .selo.l-lendo, .selo.l-falta_completar { background: var(--alerta-fundo); color: var(--alerta); }
-.selo.l-recusado, .selo.l-verificar, .selo.l-nao_lido { background: var(--erro-fundo); color: var(--erro); }
+.selo.l-recusado, .selo.l-verificar, .selo.l-nao_lido, .selo.l-inconsistente { background: var(--erro-fundo); color: var(--erro); }
 
 /* Planilha de revisão (vários itens) */
 .planilha-rolagem { overflow: auto; max-height: calc(100vh - 230px); min-height: 360px; border: 1px solid var(--borda);

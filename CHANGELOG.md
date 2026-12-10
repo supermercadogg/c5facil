@@ -17,6 +17,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
   sozinha, no botão Aprovar dela, e o que foi editado fica salvo como rascunho.
 - Grupo de família: vários produtos na mesma família nova. O primeiro cria a família, e os outros entram nela depois,
   com o número lido no Consinco. A planilha sugere o nome da família e os complementos.
+- Situação "Inconsistente": o produto não está no Consinco pelo código de transição, mas um EAN dele já é de outro
+  produto de lá (cadastrado na tela sem o código de transição). A causa aparece no item, e o operador resolve na tela do
+  Consinco. Conferido ao preparar, no "Conferir no Consinco", ao abrir a proposta e ao aprovar (a aprovação é recusada
+  enquanto o conflito existir; no método `estruturais`, isso evita criar a família e o produto sem o EAN).
+- Quando o Consinco recusa o produto por código repetido (`ORA-00001` em `MAP_PRODCODIGOPK`), a mensagem diz qual é o
+  código e de que produto ele é, no lugar do erro do banco de dados. Se for um EAN, o item fica Inconsistente.
 
 ### Mudado
 

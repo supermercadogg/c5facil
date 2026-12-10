@@ -128,6 +128,16 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
   Família com NCM que não existe no cadastro (21/11/2026): o Consinco grava assim mesmo, sem erro, mas isso atrapalha
   outras funções da tela do Consinco. Por isso, com o parâmetro `ncm_inexistente` = impedir (padrão), o C5Facil não
   aprova família nova com NCM que não existe ou está inativo.
+- **EAN que já é de outro produto, no POST do SMProdutos** (10/12/2026, Consinco 26.07.020,
+  [testes-postman/consinco_post_SMProdutosAPI_produto_ean_repetido.txt](testes-postman/consinco_post_SMProdutosAPI_produto_ean_repetido.txt)):
+  o Consinco **recusa** com 400 e `ORA-00001: unique constraint (CONSINCO.MAP_PRODCODIGOPK) violated`, e desfaz o POST
+  inteiro ("Transação desfeita"): o produto não é criado. Testado com dois EANs que já existiam (7896090703630, do
+  produto 17, e 7898110850409, do produto 614). Não ficam dois produtos com o mesmo código de barras no PDV.
+  O C5Facil já não manda esse POST (o item fica Inconsistente). Se a recusa vier assim mesmo (o código apareceu entre a
+  conferência e o POST, ou é outro código, como o interno `B`), o C5Facil procura qual é o código repetido: EAN vira
+  Inconsistente; outro código fica Recusado, com o código e o produto dono dele.
+  O produto 17 (família 112), criado como teste em 20/11/2026, foi reaproveitado pela tela para o ALCOOL COPERALCOOL
+  BACFREE EUCALIPTO 500ML (VF 161879): não é mais produto de teste.
 
 ## Ainda para testar no Postman
 
@@ -212,12 +222,7 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
      famílias 288 a 299 foram criadas depois da sincronização: sincronize a listagem e confira a coluna de natureza.
    - `GET .../CadastrosEstruturaisAPI/api/v1/Tributacao/tabela-pis-cofins-itens-ncm?CodigoNCM=22030000`: o Consinco
      liga naturezas ao NCM? Se ligar, a proposta pode avisar quando a natureza do VF não é uma das do NCM.
-8. **EAN que já é de outro produto, no POST do SMProdutos**: mande o `POST .../SMProdutosAPI/api/v4/produtos/produto`
-   de um produto novo com um `E` que já é de outro produto no Consinco. O que acontece?
-   - Se recusar, o produto não é criado (o POST é tudo ou nada), e falta saber a mensagem.
-   - Se aceitar, ficam dois produtos com o mesmo código de barras no PDV.
-
-   Veja "EAN que já é de outro produto no Consinco".
+8. Resolvido em 10/12/2026: EAN que já é de outro produto, no POST do SMProdutos (veja "Confirmado no Postman").
 9. **IPI conforme NCM na versão 26.07** (o Consinco passou da 26.01.037 para a 26.07.020 em 09/12/2026). Testado em
    09/12/2026: **continua recusado**
    ([teste](testes-postman/consinco_patch_CadastrosEstruturaisAPI_familia112_atualizNcmIpi_v2607.txt)).
@@ -325,7 +330,9 @@ O método usado fica na coluna `metodo_cadastro` da auditoria. A ordem e as regr
 
 1. Na tela do Consinco, comparar o produto 17 (família 112, só CadastrosEstruturais) com o 16 (SMProdutos):
    o SMProdutos pode gravar mais coisas (produto por empresa, situação de compra e venda, segmento). Ver também se o
-   PDV acha o produto 17 pelo código 900000017.
+   PDV acha o produto 17 pelo código 900000017. Desde 10/12/2026 o produto 17 é o ALCOOL COPERALCOOL BACFREE
+   EUCALIPTO 500ML (VF 161879), reaproveitado pela tela: a comparação precisa de outro produto feito só pelo
+   CadastrosEstruturais (ex.: um novo, com o parâmetro `cadastro_produto_api` = estruturais).
    - Segmento (30/11/2026,
      [testes-postman/consinco_get_SMProdutosAPI_produto16_empresa_segmento.txt](testes-postman/consinco_get_SMProdutosAPI_produto16_empresa_segmento.txt)):
      nenhuma rota de gravação de família ou produto tem campo de segmento (só o POST de preço tem `nroSegmento`).
@@ -396,33 +403,26 @@ a tela de revisão avisa e o operador escolhe:
 
 O C5Facil nunca exclui nada. Se aparecer uma rota para isso, ela entra em `app/importacao/fornecedor.py`.
 
-## EAN que já é de outro produto no Consinco (09/12/2026) — a decidir
+## EAN que já é de outro produto no Consinco (09/12/2026) — decidido em 10/12/2026
 
 **O caso:** um produto foi cadastrado à mão na tela do Consinco, sem o código de transição (`I`), mas com o mesmo EAN do
-produto que vai ser importado. O C5Facil acha o produto só pelo `I`, então não reconhece esse produto.
+produto que vai ser importado. O C5Facil acha o produto só pelo `I`, então não reconhecia esse produto.
 
-**Como está hoje:**
-- **Ao preparar**, o EAN não é conferido: a proposta abre normalmente, sem aviso.
-- **No método `smprodutos`** (o padrão), os EANs vão dentro do POST do produto, sem conferência antes. Ainda não se
-  sabe o que o Consinco faz com eles (item 8 de "Ainda para testar no Postman").
-- **No método `estruturais`**, cada código é conferido antes do POST (`codigo_no_consinco` em
-  `app/importacao/estruturais.py`). Mas os códigos são o último passo:
-  - quando a conferência acusa "o código X (E) já é do produto N no Consinco", a família e o produto já foram criados;
-  - o produto fica sem aquele EAN, e cada nova tentativa falha de novo até o conflito ser resolvido na tela.
-- **O código no fornecedor (`F`)** já é conferido antes, nos dois métodos, entre os códigos do mesmo fornecedor.
+**Decisão da equipe:** o item entra como **Inconsistente**, com a causa, e o operador resolve na tela do Consinco. Não há
+parâmetro: o conflito sempre impede a gravação. O C5Facil não grava nem corrige nada no produto que já está lá.
+- **Se for o mesmo produto:** inclua nele o código de transição (tipo `I`, o id do VF). Na conferência seguinte o item
+  fica Migrado.
+- **Se não for:** tire o EAN do produto errado. Na conferência seguinte o item volta para A migrar.
 
-**Correção proposta:** usar a consulta que já existe (`codigos_de_acesso` em `app/conectores/consinco.py`) em mais dois
-momentos.
-1. **Ao preparar:** procurar cada EAN da proposta no Consinco. Se algum já for de outro produto, avisar na proposta:
-   "o EAN X já é do produto N no Consinco, cadastrado sem o código de transição". O operador confere na tela do Consinco
-   se é o mesmo produto.
-2. **Ao aprovar:** conferir de novo e impedir a gravação enquanto o conflito existir. Assim o `estruturais` não deixa
-   família e produto pela metade, e o `smprodutos` não arrisca duplicar o EAN.
-
-**A decidir:**
-- Se é o mesmo produto, como ligar o produto antigo ao C5Facil? O caminho seria incluir o `I` nele, mas isso é uma
-  escrita: teria que passar por aprovação e auditoria, ou ser feito pela tela do Consinco.
-- O conflito sempre impede a aprovação, ou vira um parâmetro, como o `ncm_inexistente` (impedir ou avisar)?
+**Como ficou** (`ean_em_outro_produto` em `app/importacao/servico.py`, pela consulta `codigos_de_acesso`, código exato):
+1. **Ao preparar** (lista e Importação manual): o produto que não está no Consinco pelo `I` tem cada EAN procurado lá.
+2. **No "Conferir no Consinco" da lista e ao abrir a proposta:** confere de novo, também os itens A migrar.
+3. **Ao aprovar:** confere os EANs da tela e recusa a aprovação. Assim o `estruturais` não cria família e produto sem o
+   EAN, e o `smprodutos` não leva a recusa do Consinco (testado em 10/12/2026: 400 com ORA-00001, POST desfeito; veja
+   "Confirmado no Postman"). Um cadastro pelo `estruturais` já começado continua com a conferência de cada código antes
+   do POST dele.
+4. **Se o Consinco recusar assim mesmo** por código repetido (`MAP_PRODCODIGOPK`): o C5Facil procura qual é. EAN vira
+   Inconsistente; outro código fica Recusado, com o código e o produto dono dele.
 
 ## Produto 23 com o código de transição errado (24/11/2026) — corrigido
 
@@ -463,6 +463,9 @@ antes de gravar de novo.
 - **Marca**: não é usada. Vai sempre a marca do parâmetro `marca_padrao` (1 = SEM MARCA), salvo equivalência cadastrada.
 - **Códigos de venda**: todo código auxiliar do VF da unidade (EAN ou LITERAL) vai como `E` com `IndUtilVenda = S`.
   Sem nenhum, o código do VF vai também como código interno, com `S`, para o produto vender no caixa.
+- **EAN de outro produto** (10/12/2026): o produto que não está no Consinco pelo código de transição, mas tem um EAN
+  que já é de outro produto de lá, fica Inconsistente, com a causa. O operador resolve na tela do Consinco; o conflito
+  sempre impede a gravação (veja "EAN que já é de outro produto no Consinco").
 - **Código no fornecedor** (30/11/2026): a `referencia` do fornecedor principal no VF vem no campo "Código no
   fornecedor" da proposta e vai como `TipoCodigo F`, pelo `produto-codigo` do CadastrosEstruturais nos dois métodos
   (veja "Ainda para testar no Postman", item 6).

@@ -61,6 +61,7 @@ perde o que editou. É também onde fica o grupo de família e onde a Análise c
 | Migrado, falta completar | `gravado`, com ajuste pendente (origem, IPI, natureza, lista de venda, código F ou preço) |
 | Não está no VF | `nao_encontrado` |
 | Repetido na lista | `repetido` (o EAN colado é de um produto que já está na lista) |
+| Inconsistente | `inconsistente` (não está no Consinco pelo `I`, mas um EAN dele já é de outro produto de lá; o operador resolve na tela do Consinco e clica em "Conferir no Consinco"). Desde 10/12/2026 |
 | Gravando…, Recusado pelo Consinco, Conferir antes de tentar de novo | como hoje |
 | Não migrar | `rejeitado`, com "Reabrir" |
 

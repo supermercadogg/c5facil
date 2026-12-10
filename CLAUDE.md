@@ -38,6 +38,16 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - Para vender no PDV o produto precisa de pelo menos um código com `IndUtilVenda="S"`. Todo código auxiliar do VF da
   unidade (fator 1, EAN ou LITERAL numérico) vai como `E` com `S`. Sem nenhum, o id do VF vai também como código
   interno com `S`, do tipo do parâmetro `codigo_interno_tipo` (B = Interno). O `I` vai sempre com `N`.
+- EAN de outro produto (decisão de 10/12/2026): o produto que não está no Consinco pelo `I`, mas tem um EAN que já é de
+  outro produto de lá (cadastrado na tela sem o `I`), fica "Inconsistente" (`m.INCONSISTENTE`), com a causa. O C5Facil
+  não grava nem corrige nada: o operador resolve na tela do Consinco (inclui o `I` no produto, se for o mesmo; senão,
+  tira o EAN do produto errado). A conferência (`ean_em_outro_produto` em `app/importacao/servico.py`, pelo
+  `GET produto-codigo` com `TipoCodigo=E`, código exato) é feita ao preparar, no "Conferir no Consinco" da lista, ao abrir
+  a proposta (o item volta a pendente, ou fica migrado, quando foi resolvido) e de novo ao aprovar, com os EANs da tela
+  (a aprovação é recusada). Cadastro pelo `estruturais` já começado não passa por ela: cada código é conferido antes do
+  POST dele. O Consinco também recusa código repetido (testado em 10/12/2026: 400 com `ORA-00001 ... MAP_PRODCODIGOPK`, e
+  o POST do SMProdutos é desfeito inteiro). Se a recusa vier, o C5Facil procura qual é o código (`_codigo_repetido`):
+  EAN vira Inconsistente; outro (ex.: o interno `B`) fica Recusado, com o código e o produto dono dele.
 - Código no fornecedor (campo da proposta): a `referencia` do fornecedor principal no VF (com mais
   de uma, a de quantidade igual à embalagem de compra). Vai como `F` com `N`, na embalagem de compra (1 sem ela), do CNPJ
   do fornecedor principal, sempre pelo `POST /api/v1/Produto/produto-codigo` do CadastrosEstruturais, com `cgcFornecedor`

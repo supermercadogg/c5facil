@@ -3,6 +3,7 @@
 import json
 
 import httpx
+import pytest
 from sqlalchemy import select, text
 
 from app import db
@@ -184,7 +185,20 @@ async def test_codigo_de_outro_produto_nao_e_enviado(s, fabrica, vf, fake_vf, se
     await configurar(s, **ESTRUTURAIS)
     produto_vf(fake_vf, 1, "AZEITE")
     proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
-    fake_consinco.codigos.append({"idProduto": 77, "idFamilia": 8, "codigoAcesso": "7896006716112", "tipoCodigo": "E"})
+    do_77 = {"idProduto": 77, "idFamilia": 8, "codigoAcesso": "7896006716112", "tipoCodigo": "E"}
+    fake_consinco.codigos.append(do_77)
+    # Antes de começar, a aprovação confere os EANs: nem a família é criada (docs/pendencias.md, EAN de outro produto).
+    with pytest.raises(servico.ErroValidacao) as erro:
+        await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+    assert "produto 77" in erro.value.erros["eans"] and fake_consinco.escritas == []
+
+    # Cadastro já começado (a família foi criada; o produto ficou sem resposta) e o EAN apareceu em outro produto
+    # depois: cada código é conferido antes do POST dele, e o de outro produto não vai.
+    fake_consinco.codigos.remove(do_77)
+    fake_consinco.uma_vez["Produto"] = httpx.ReadTimeout("lento")
+    await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
+    assert proposta.situacao == m.VERIFICAR
+    fake_consinco.codigos.append(do_77)
     await servico.aprovar_e_gravar(s, proposta, campos_basicos(), sessao_consinco, "varejofacil")
     assert proposta.situacao == m.GRAVADO
     assert "já é do produto 77" in proposta.mensagem

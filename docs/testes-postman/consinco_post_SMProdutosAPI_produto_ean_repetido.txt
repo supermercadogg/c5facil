@@ -1,0 +1,76 @@
+Teste de 10/12/2026 no Consinco 26.07.020. POST do SMProdutos com um EAN que ja e de outro produto
+(docs/pendencias.md, item 8 de "Ainda para testar no Postman").
+
+O produto 17 (familia 112) foi criado como teste em 20/11/2026 e foi reaproveitado pela tela para um produto de
+verdade: ALCOOL COPERALCOOL BACFREE EUCALIPTO 500ML (VF 161879), com o codigo de transicao 161879 e o EAN abaixo.
+
+`GET .../CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo?CodigoAcesso=7896090703630&TipoCodigo=E`
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "cgcFornecedor": "0",
+            "tipoCodigo": "E",
+            "idFamilia": 112,
+            "qtdPorEmbalagem": 1.0,
+            "idProduto": 17,
+            "indUtilVenda": "S",
+            "codigoAcesso": "7896090703630",
+            "indPrefEdi": null,
+            "indEanTribNfe": null,
+            "indUtilWms": "S",
+            "usuarioAlteracao": "USUARIO1"
+        }
+    ]
+}
+```
+
+1) `POST .../SMProdutosAPI/api/v4/produtos/produto` (corpo do montar_payload do C5Facil, familia existente 112,
+codigo de transicao de teste 900000018):
+```json
+{
+  "descricaoCompleta": "TESTE C5FACIL SEQUENCIA TESTE EAN",
+  "descricaoReduzida": "ALC COP EUCAL 500ML",
+  "codigos": [
+    {"TipoCodigo": "I", "CodigoAcesso": "900000018", "QtdEmbalagem": 1, "IndUtilVenda": "N"},
+    {"TipoCodigo": "E", "CodigoAcesso": "7896090703630", "QtdEmbalagem": 1, "IndUtilVenda": "S"}
+  ],
+  "complemento": "TESTE EAN",
+  "seqFamilia": 112
+}
+```
+retornou 400 Bad Request:
+```json
+{
+    "CodigoErro": "400",
+    "Mensagens": [
+        "[Exceção de Negócio] Erro ao adicionar novo produto. Transação desfeita. - [Repository Exception] Erro ao adicionar novo código. - An error occurred while updating the entries. See the inner exception for details...",
+        "[Business Exception] Erro ao adicionar novo código de acesso. Transação desfeita. - [Repository Exception] Erro ao adicionar novo código. - An error occurred while updating the entries. See the inner exception for details..   >> An error occurred while updating the entries. See the inner exception for details.   >> An error occurred while updating the entries. See the inner exception for details.   >> ORA-00001: unique constraint (CONSINCO.MAP_PRODCODIGOPK) violated.",
+        "[Repository Exception] Erro ao adicionar novo código. - An error occurred while updating the entries. See the inner exception for details..",
+        "An error occurred while updating the entries. See the inner exception for details.",
+        "An error occurred while updating the entries. See the inner exception for details.",
+        "ORA-00001: unique constraint (CONSINCO.MAP_PRODCODIGOPK) violated"
+    ],
+    "statusCode": 400
+}
+```
+
+2) O mesmo POST com outro EAN que ja existe, 7898110850409 (produto 614, familia 490, ACIDO MURIATICO LIMPA FACIL 1L,
+VF 76289, pela copia da listagem das 09:55 de 10/12/2026), na familia 41:
+```json
+{
+  "descricaoCompleta": "TESTE C5FACIL SEQUENCIA TESTE EAN",
+  "descricaoReduzida": "ALC COP EUCAL 500ML",
+  "codigos": [
+    {"TipoCodigo": "I", "CodigoAcesso": "900000018", "QtdEmbalagem": 1, "IndUtilVenda": "N"},
+    {"TipoCodigo": "E", "CodigoAcesso": "7898110850409", "QtdEmbalagem": 1, "IndUtilVenda": "S"}
+  ],
+  "complemento": "TESTE EAN",
+  "seqFamilia": 41
+}
+```
+retornou o mesmo 400 Bad Request, com `ORA-00001: unique constraint (CONSINCO.MAP_PRODCODIGOPK) violated`.
+
+Conclusao: o Consinco nao aceita um EAN que ja e de outro produto. A recusa desfaz o POST inteiro ("Transacao
+desfeita"): o produto nao e criado. Nao ficam dois produtos com o mesmo codigo de barras no PDV.
