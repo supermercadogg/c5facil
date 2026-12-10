@@ -7,6 +7,24 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ## Não lançado
 
+### Adicionado
+
+- Lista de importação (Importação › Varejo Fácil › Listagem): guarda no C5Facil o que migrar do Varejo Fácil e o que já
+  foi, cada produto uma vez só, com os dados do Varejo Fácil em colunas, busca, filtros e seleção de vários itens.
+  "Migrado" vem do Consinco, pelo código de transição. Botões para conferir no Consinco, ler de novo no Varejo Fácil e
+  deletar (só no C5Facil; item migrado não sai).
+- Planilha de revisão: os itens marcados numa tabela editável, com o valor do Varejo Fácil ao lado. Cada linha grava
+  sozinha, no botão Aprovar dela, e o que foi editado fica salvo como rascunho.
+- Grupo de família: vários produtos na mesma família nova. O primeiro cria a família, e os outros entram nela depois,
+  com o número lido no Consinco. A planilha sugere o nome da família e os complementos.
+
+### Mudado
+
+- A tela de antes virou Importação › Varejo Fácil › Importação manual (`/importacao/varejo-facil/manual`); o endereço
+  antigo leva para ela. O quadro das notas fiscais de entrada (XML) foi para a Lista de importação.
+- O código no fornecedor (tipo `F`) também vai com família existente, se o fornecedor é da família no Consinco.
+- As telas usam a largura toda (o `main` não tem mais `max-width`).
+
 ### Corrigido
 
 - No método `estruturais`, o produto ficava sem descrição genérica. Agora vai `descricaoGenerica` igual à

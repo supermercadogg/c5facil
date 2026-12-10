@@ -374,7 +374,7 @@ def test_proposta_mostra_os_dados_do_fornecedor(cliente, fake_vf, fake_consinco,
 
     r = cliente.post("/importacao/varejo-facil", data={"codigos": "401401"}, follow_redirects=False)
     esperar(cliente, r.headers["location"], "Preparando")
-    esperar(cliente, "/importacao/varejo-facil", 'id="situacao-nfe"')  # a pasta foi lida junto com a lista
+    esperar(cliente, "/importacao/varejo-facil/lista", 'id="situacao-nfe"')  # a pasta foi lida junto com a lista
     proposta = cliente.get(r.headers["location"]).text.split('href="/importacao/propostas/')[1].split('"')[0]
 
     tela = cliente.get(f"/importacao/propostas/{proposta}").text
@@ -391,9 +391,9 @@ def test_proposta_mostra_os_dados_do_fornecedor(cliente, fake_vf, fake_consinco,
 def test_tela_de_importacao_le_a_pasta(cliente, tmp_path):
     (tmp_path / "nota.xml").write_bytes(nfe_xml(CHAVE))
     (tmp_path / "estragado.xml").write_bytes(b"<x>")
-    assert "A pasta ainda não foi lida" in cliente.get("/importacao/varejo-facil").text
+    assert "A pasta ainda não foi lida" in cliente.get("/importacao/varejo-facil/lista").text
 
     r = cliente.post("/importacao/nfe/ler", follow_redirects=False)
     assert r.status_code == 303
-    tela = esperar(cliente, "/importacao/varejo-facil", 'id="situacao-nfe"').text
+    tela = esperar(cliente, "/importacao/varejo-facil/lista", 'id="situacao-nfe"').text
     assert "1 nota(s) no índice, de 2 arquivo(s)" in tela and "estragado.xml" in tela and "Não é um XML válido" in tela

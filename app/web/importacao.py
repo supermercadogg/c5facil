@@ -9,11 +9,15 @@ from app.conectores.consinco import Credencial
 from app.conectores.erros import ErroConector, SessaoExpirada
 from app.fontes.base import item_de
 from app.importacao import fornecedor, servico
+from app.lista import servico as lista
 from app.nfe import repositorio as nfe
 from app.parametros import carregar
 from app.web.base import avisar, consinco_de, em_segundo_plano, fonte, operador, tela, templates
 
 rotas = APIRouter(prefix="/importacao")
+
+MANUAL = "/importacao/varejo-facil/manual"  # Importação › Varejo Fácil › Importação manual
+LISTA = "/importacao/varejo-facil/lista"  # Importação › Varejo Fácil › Listagem (app/web/lista.py)
 
 BUSCA_FAMILIA_MIN = 3  # letras mínimas para procurar família pelo nome
 BUSCA_FAMILIA_MAX = 30  # famílias mostradas de uma vez
@@ -33,13 +37,18 @@ async def _proposta(s: AsyncSession, proposta_id: int) -> m.Proposta:
 
 
 @rotas.get("/varejo-facil")
+async def endereco_antigo(_=Depends(operador)):
+    """A Importação manual saiu deste endereço em 10/12/2026 (a Lista de importação entrou ao lado)."""
+    return RedirectResponse(MANUAL, status_code=303)
+
+
+@rotas.get("/varejo-facil/manual")
 async def inicio(request: Request, _=Depends(operador), s: AsyncSession = Depends(db.sessao)):
     lotes = (await s.scalars(
         select(m.Lote).where(m.Lote.tipo == "importacao", m.Lote.fonte == "varejofacil")
         .order_by(m.Lote.id.desc()).limit(20)
     )).all()
-    return tela(request, "importacao/inicio.html", lotes=lotes, leitura_nfe=await nfe.ultima(s),
-                indice_nfe=await nfe.resumo(s), pasta_nfe=request.app.state.pasta_nfe)
+    return tela(request, "importacao/inicio.html", lotes=lotes)
 
 
 async def _ler_pasta_nfe(request: Request, s: AsyncSession, usuario: str) -> bool:
@@ -55,7 +64,7 @@ async def _ler_pasta_nfe(request: Request, s: AsyncSession, usuario: str) -> boo
 async def ler_pasta_nfe(request: Request, cred: Credencial = Depends(operador), s: AsyncSession = Depends(db.sessao)):
     if not await _ler_pasta_nfe(request, s, cred.usuario):
         avisar(request, "A pasta de XMLs já está sendo lida. Espere terminar.", "erro")
-    return RedirectResponse("/importacao/varejo-facil", status_code=303)
+    return RedirectResponse(LISTA, status_code=303)
 
 
 @rotas.get("/nfe/situacao")
@@ -67,12 +76,13 @@ async def situacao_nfe(_=Depends(operador), s: AsyncSession = Depends(db.sessao)
 
 
 @rotas.post("/varejo-facil")
+@rotas.post("/varejo-facil/manual")
 async def criar(request: Request, codigos: str = Form(""), cred: Credencial = Depends(operador),
                 s: AsyncSession = Depends(db.sessao)):
     chaves = servico.ler_chaves(codigos)
     if not chaves:
         avisar(request, "Cole pelo menos um código do Varejo Fácil, um por linha.", "erro")
-        return RedirectResponse("/importacao/varejo-facil", status_code=303)
+        return RedirectResponse(MANUAL, status_code=303)
     lote = await servico.criar_lote(s, fonte="varejofacil", chaves=chaves, usuario=cred.usuario)
     params = await carregar(s)
     preparar = servico.preparar_lote(
@@ -81,11 +91,11 @@ async def criar(request: Request, codigos: str = Form(""), cred: Credencial = De
     if leitura is None:
         em_segundo_plano(request, preparar)
     else:
-        em_segundo_plano(request, _preparar_e_ler(preparar, leitura.id, request))
+        em_segundo_plano(request, preparar_e_ler(preparar, leitura.id, request))
     return RedirectResponse(f"/importacao/lotes/{lote.id}", status_code=303)
 
 
-async def _preparar_e_ler(preparar, leitura_id: int, request: Request) -> None:
+async def preparar_e_ler(preparar, leitura_id: int, request: Request) -> None:
     """Prepara a lista e depois lê os XMLs novos da pasta (um de cada vez; as propostas consultam o índice ao abrir)."""
     await preparar
     await nfe.ler_pasta(leitura_id, request.app.state.pasta_nfe, request.app.state.fabrica)
@@ -95,9 +105,11 @@ async def _preparar_e_ler(preparar, leitura_id: int, request: Request) -> None:
 async def lote(request: Request, lote_id: int, situacao: str = "", _=Depends(operador),
                s: AsyncSession = Depends(db.sessao)):
     lote = await s.get(m.Lote, lote_id)
+    if lote is not None and lote.tipo == lista.TIPO:
+        return RedirectResponse(LISTA, status_code=303)
     if lote is None or lote.tipo != "importacao":
         avisar(request, "Lote não encontrado.", "erro")
-        return RedirectResponse("/importacao/varejo-facil", status_code=303)
+        return RedirectResponse(MANUAL, status_code=303)
     contagem = dict((await s.execute(
         select(m.Proposta.situacao, func.count()).where(m.Proposta.lote_id == lote_id).group_by(m.Proposta.situacao)
     )).all())
@@ -114,6 +126,8 @@ async def lote(request: Request, lote_id: int, situacao: str = "", _=Depends(ope
 async def continuar(request: Request, lote_id: int, cred: Credencial = Depends(operador),
                     s: AsyncSession = Depends(db.sessao)):
     lote = await s.get(m.Lote, lote_id)
+    if lote and lote.tipo == lista.TIPO:
+        return RedirectResponse(LISTA, status_code=303)
     if lote and lote.situacao != "preparando":
         params = await carregar(s)
         em_segundo_plano(request, servico.preparar_lote(
@@ -152,6 +166,8 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
             s, proposta, consinco, campos.get("fornecedor_cnpj", ""), params, campos_forn)
         aviso_ncm = await servico.aviso_ncm(consinco, campos.get("ncm", ""), params)
         natureza = await servico.natureza.para_tela(consinco, campos, proposta.dados_fonte)
+    na_lista = proposta.lote.tipo == lista.TIPO
+    grupo_de = lista.lider_de(proposta) if na_lista and proposta.situacao in servico.PODE_GRAVAR else ""
     if proposta.dados_fonte:
         notas_fornecedores = await nfe.dos_fornecedores(s, item_de(proposta.dados_fonte))
     anterior = await s.scalar(select(m.Proposta.id).where(
@@ -166,7 +182,8 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
                 referencia_preco=servico.precos.referencia_preco(proposta.chave_fonte),
                 metodo_cadastro=("estruturais" if servico.estruturais.iniciado(proposta.aprovada)
                                  else str(params.get("cadastro_produto_api") or "").strip().lower()),
-                travada=servico.gravacao_travada(proposta, request.app.state.timeout * 2))
+                travada=servico.gravacao_travada(proposta, request.app.state.timeout * 2),
+                na_lista=na_lista, grupo_de=grupo_de, url_lista=LISTA)
 
 
 @rotas.get("/familias")
@@ -191,6 +208,9 @@ async def proposta(request: Request, proposta_id: int, cred: Credencial = Depend
 
 
 async def _proxima_pendente(s: AsyncSession, proposta: m.Proposta) -> str:
+    # Pelo banco: depois de gravar, a proposta foi relida e o lote dela não está mais carregado.
+    if await s.scalar(select(m.Lote.tipo).where(m.Lote.id == proposta.lote_id)) == lista.TIPO:
+        return LISTA
     seguinte = await s.scalar(select(m.Proposta.id).where(
         m.Proposta.lote_id == proposta.lote_id, m.Proposta.id > proposta.id, m.Proposta.situacao == m.PENDENTE,
     ).order_by(m.Proposta.id))
@@ -204,7 +224,14 @@ async def aprovar(request: Request, proposta_id: int, cred: Credencial = Depends
     form = await request.form()
     campos = {c: str(form.get(c, "")).strip() for c in CAMPOS}
     try:
-        await servico.aprovar_e_gravar(s, proposta, campos, consinco_de(request, cred), proposta.lote.fonte)
+        if proposta.lote.tipo != lista.TIPO:
+            await servico.aprovar_e_gravar(s, proposta, campos, consinco_de(request, cred), proposta.lote.fonte)
+        elif lista.lider_de(proposta):
+            raise servico.ErroValidacao({"familia_modo": (
+                f"Este produto está num grupo de família (a família do {lista.lider_de(proposta)}). Aprove pela "
+                "planilha da Lista de importação. Nada foi gravado.")})
+        else:  # pela lista: confere o complemento do líder de um grupo e guarda o rascunho
+            await lista.aprovar(s, proposta, campos, consinco_de(request, cred), proposta.lote.fonte)
     except servico.ErroValidacao as e:
         return await _formulario(request, s, proposta, cred, campos=campos, erros=e.erros, status_code=422)
     tipo = "ok" if proposta.situacao in (m.GRAVADO, m.JA_CADASTRADO) and not servico.ajustes_pendentes(proposta) else "erro"

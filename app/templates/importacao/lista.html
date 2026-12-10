@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+{% from "_info.html" import info %}
+{% block titulo %}Lista de importação · C5Facil{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-listagem">
+  <div>
+    <h1>Lista de importação{{ info('lista_imp:lista') }}</h1>
+    <p class="dica">Importação › Varejo Fácil › Listagem. O que migrar do Varejo Fácil e o que já foi. “Migrado” vem
+      sempre do Consinco, pelo código de transição. Nada é gravado sem a sua aprovação, linha a linha.</p>
+  </div>
+  <button type="button" id="abrir-adicionar">Adicionar códigos…</button>
+</div>
+
+{% if preparando %}
+  <div class="aviso" id="situacao-lista" data-andamento="1">Lendo no Varejo Fácil e conferindo no Consinco: faltam
+    <span id="faltam">{{ nao_lidos }}</span> item(ns). A tabela atualiza sozinha quando terminar.</div>
+{% elif nao_lidos %}
+  <div class="aviso erro">{{ nao_lidos }} item(ns) ainda não foram lidos: o Varejo Fácil ou o Consinco não responderam
+    (veja a observação de cada um). Nada foi gravado.
+    <form method="post" action="/importacao/varejo-facil/lista/continuar" class="em-linha"><button type="submit">Ler os que faltam</button></form></div>
+{% endif %}
+{% if tarefa %}
+  {% set nomes = {'conferir': 'Conferindo no Consinco', 'reler': 'Lendo de novo no Varejo Fácil', 'migrar': 'Lendo de novo no Varejo Fácil'} %}
+  {% if tarefa.situacao == 'andamento' %}
+  <div class="aviso" id="situacao-tarefa" data-tarefa="{{ tarefa.id }}">{{ nomes[tarefa.tipo] }}:
+    <span id="feitos">{{ tarefa.feitos }}</span> de {{ tarefa.total }}. A tabela atualiza sozinha quando terminar.</div>
+  {% elif tarefa.mensagem %}
+  <div class="aviso erro">{{ tarefa.mensagem }}</div>
+  {% else %}
+  <div class="aviso ok">{{ nomes[tarefa.tipo] }}: pronto ({{ tarefa.total }} item(ns)). Nada foi gravado.</div>
+  {% endif %}
+{% endif %}
+
+<div class="barra-listagem">
+  <label class="busca-rapida">Busca rápida
+    <input type="search" id="busca-rapida" placeholder="Digite parte de qualquer coluna: código, descrição, NCM, fornecedor…" autocomplete="off">
+  </label>
+  <button type="button" class="secundario" id="limpar-filtros">Limpar filtros</button>
+  <span id="contagem" class="dica" aria-live="polite"></span>
+</div>
+<nav class="filtros" id="filtro-situacao" aria-label="Filtrar pela situação"></nav>
+
+<div class="barra-acoes">
+  <span id="marcados" class="dica" aria-live="polite">Nenhum item marcado.</span>
+  <button type="button" data-acao="migrar" title="Abre a planilha de revisão (até {{ maximo }} itens, com os grupos de família inteiros)">Migrar marcados</button>
+  <button type="button" class="secundario" data-acao="conferir">Conferir no Consinco</button>
+  <button type="button" class="secundario" data-acao="reler">Ler de novo do VF</button>
+  <button type="button" class="secundario perigo" data-acao="deletar">Deletar</button>
+  <button type="button" class="link" id="desmarcar">Desmarcar todos</button>
+</div>
+<form id="form-acao" method="post"><input type="hidden" name="ids"><input type="hidden" name="modo"></form>
+
+<div class="tabela-rolagem">
+  <table class="listagem" id="listagem">
+    <thead>
+      <tr>
+        <th class="marcar"><input type="checkbox" id="marcar-filtrados" title="Marcar todos os filtrados" aria-label="Marcar todos os filtrados"></th>
+        {% for chave, titulo, tipo, chave_info in colunas %}
+        <th data-coluna="{{ chave }}" data-tipo="{{ tipo }}" aria-sort="none"><button type="button" class="ordenar">{{ titulo }}<span class="seta" aria-hidden="true"></span></button>{{ info(chave_info) }}</th>
+        {% endfor %}
+      </tr>
+      <tr class="filtros-coluna">
+        <th></th>
+        {% for chave, titulo, tipo, chave_info in colunas %}
+        <th><input type="search" data-filtro="{{ chave }}" placeholder="Filtrar" aria-label="Filtrar {{ titulo }}" autocomplete="off"></th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody id="linhas"><tr><td colspan="{{ colunas|length + 1 }}">Carregando…</td></tr></tbody>
+  </table>
+</div>
+<div class="paginacao">
+  <button type="button" class="secundario" id="pagina-anterior">‹ Anterior</button>
+  <span id="pagina-atual"></span>
+  <button type="button" class="secundario" id="pagina-seguinte">Próxima ›</button>
+</div>
+
+<dialog id="modal-adicionar" class="modal" aria-labelledby="modal-adicionar-titulo">
+  <h2 id="modal-adicionar-titulo">Adicionar códigos à lista{{ info('codigos_vf') }}</h2>
+  <form method="post" action="/importacao/varejo-facil/lista/adicionar">
+    <label>Códigos dos produtos no Varejo Fácil
+      <textarea name="codigos" rows="12" placeholder="Um código por linha: o código do produto ou um código de barras. Pode colar direto da planilha." required></textarea>
+    </label>
+    <p class="dica">O que já está na lista não entra de novo. Cada código novo é lido no Varejo Fácil e conferido no
+      Consinco: o que já está lá entra como Migrado. Nada é gravado.</p>
+    <div class="acoes">
+      <button type="submit">Adicionar</button>
+      <button type="button" class="secundario" id="fechar-adicionar">Cancelar</button>
+    </div>
+  </form>
+</dialog>
+
+{% include "importacao/_nfe.html" %}
+
+<script>
+(function () {
+  var URL = "/importacao/varejo-facil/lista";
+  var MAXIMO = {{ maximo }};
+  var ROTULOS = {{ rotulos.items() | list | tojson }};  // [[chave, rótulo]], na ordem
+  var POR_PAGINA = 100;
+  var cabecalhos = Array.prototype.slice.call(document.querySelectorAll("#listagem th[data-coluna]"));
+  var colunas = cabecalhos.map(function (th) { return { chave: th.dataset.coluna, tipo: th.dataset.tipo }; });
+  var filtros = Array.prototype.slice.call(document.querySelectorAll("[data-filtro]"));
+  var busca = document.getElementById("busca-rapida");
+  var corpo = document.getElementById("linhas");
+  var ordenador = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
+  var reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  var linhas = [], visiveis = [], pagina = 0, ordem = { chave: null, direcao: 1 };
+  var marcados = new Set(), situacaoEscolhida = "";
+
+  function normal(texto) {
+    return String(texto).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  }
+  function data(valor) {  // "2026-12-10 14:30" -> "10/12/2026 14:30"
+    var m = /^(\d{4})-(\d{2})-(\d{2})(.*)$/.exec(String(valor || ""));
+    return m ? m[3] + "/" + m[2] + "/" + m[1] + m[4] : String(valor || "");
+  }
+  function exibir(coluna, valor) {
+    if (valor === null || valor === undefined) return "";
+    if (coluna.chave === "preco") return reais.format(valor);
+    if (coluna.tipo === "data") return data(valor);
+    return String(valor);
+  }
+
+  function preparar(dados) {
+    linhas = dados.map(function (bruta) {
+      var l = { bruta: bruta, texto: {}, normal: {} };
+      colunas.forEach(function (c) {
+        l.texto[c.chave] = exibir(c, bruta[c.chave]);
+        l.normal[c.chave] = normal(l.texto[c.chave]);
+      });
+      l.tudo = colunas.map(function (c) { return l.normal[c.chave]; }).join("\n");
+      return l;
+    });
+    var existentes = new Set(linhas.map(function (l) { return l.bruta.id; }));
+    marcados.forEach(function (id) { if (!existentes.has(id)) marcados.delete(id); });
+    mostrarSituacoes();
+  }
+
+  function mostrarSituacoes() {
+    var contagem = {};
+    linhas.forEach(function (l) { contagem[l.bruta.situacao_chave] = (contagem[l.bruta.situacao_chave] || 0) + 1; });
+    var nav = document.getElementById("filtro-situacao");
+    nav.replaceChildren();
+    function chip(chave, texto) {
+      var a = document.createElement("a");
+      a.href = "#";
+      a.textContent = texto;
+      if (chave === situacaoEscolhida) a.className = "ativo";
+      a.addEventListener("click", function (e) { e.preventDefault(); situacaoEscolhida = chave; mostrarSituacoes(); aplicar(); });
+      nav.appendChild(a);
+    }
+    chip("", "Todos (" + linhas.length.toLocaleString("pt-BR") + ")");
+    ROTULOS.forEach(function (par) {
+      if (contagem[par[0]]) chip(par[0], par[1] + " (" + contagem[par[0]].toLocaleString("pt-BR") + ")");
+    });
+  }
+
+  function comparar(coluna) {
+    return function (a, b) {
+      var x = a.bruta[coluna.chave], y = b.bruta[coluna.chave];
+      var vazioX = x === null || x === undefined || x === "", vazioY = y === null || y === undefined || y === "";
+      if (vazioX || vazioY) return vazioX === vazioY ? 0 : (vazioX ? 1 : -1);  // vazios sempre no fim
+      var r = coluna.tipo === "numero" ? Number(x) - Number(y)
+        : coluna.tipo === "data" ? (x < y ? -1 : x > y ? 1 : 0)
+        : ordenador.compare(a.texto[coluna.chave], b.texto[coluna.chave]);
+      return r * ordem.direcao;
+    };
+  }
+
+  function aplicar() {
+    var palavras = normal(busca.value).split(/\s+/).filter(Boolean);
+    var ativos = filtros.map(function (f) { return { chave: f.dataset.filtro, valor: normal(f.value) }; })
+      .filter(function (f) { return f.valor; });
+    visiveis = linhas.filter(function (l) {
+      return (!situacaoEscolhida || l.bruta.situacao_chave === situacaoEscolhida)
+        && palavras.every(function (p) { return l.tudo.indexOf(p) >= 0; }) && ativos.every(function (f) {
+          var celula = l.normal[f.chave];
+          return f.valor.charAt(0) === "=" ? celula === f.valor.slice(1).trim() : celula.indexOf(f.valor) >= 0;
+        });
+    });
+    var coluna = colunas.filter(function (c) { return c.chave === ordem.chave; })[0];
+    if (coluna) visiveis.sort(comparar(coluna));
+    pagina = 0;
+    mostrar();
+  }
+
+  function celula(l, c) {
+    var td = document.createElement("td");
+    if (c.chave === "chave") {
+      var a = document.createElement("a");
+      a.href = "/importacao/propostas/" + l.bruta.id;
+      a.textContent = l.texto.chave;
+      td.appendChild(a);
+    } else if (c.chave === "situacao") {
+      var selo = document.createElement("span");
+      selo.className = "selo l-" + l.bruta.situacao_chave;
+      selo.textContent = l.texto.situacao;
+      td.appendChild(selo);
+    } else {
+      td.textContent = l.texto[c.chave];
+    }
+    if (c.tipo === "numero") td.className = "numero";
+    if (c.chave === "mensagem" || c.chave === "descricao") td.className = "quebra-linha";
+    if (c.chave === "familia" && l.bruta.grupo) td.className = "grupo";
+    return td;
+  }
+
+  function mostrar() {
+    var paginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
+    pagina = Math.min(pagina, paginas - 1);
+    var fragmento = document.createDocumentFragment();
+    visiveis.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA).forEach(function (l) {
+      var tr = document.createElement("tr");
+      if (marcados.has(l.bruta.id)) tr.className = "marcada";
+      var td = document.createElement("td"), caixa = document.createElement("input");
+      td.className = "marcar";
+      caixa.type = "checkbox";
+      caixa.checked = marcados.has(l.bruta.id);
+      caixa.setAttribute("aria-label", "Marcar " + l.bruta.chave);
+      caixa.addEventListener("change", function () {
+        if (caixa.checked) marcados.add(l.bruta.id); else marcados.delete(l.bruta.id);
+        tr.classList.toggle("marcada", caixa.checked);
+        contarMarcados();
+      });
+      td.appendChild(caixa);
+      tr.appendChild(td);
+      colunas.forEach(function (c) { tr.appendChild(celula(l, c)); });
+      fragmento.appendChild(tr);
+    });
+    if (!visiveis.length) {
+      var tr = document.createElement("tr"), td = document.createElement("td");
+      td.colSpan = colunas.length + 1;
+      td.textContent = linhas.length ? "Nenhum item com esses filtros." : "A lista está vazia. Clique em “Adicionar códigos…”.";
+      tr.appendChild(td);
+      fragmento.appendChild(tr);
+    }
+    corpo.replaceChildren(fragmento);
+    var total = linhas.length.toLocaleString("pt-BR"), achadas = visiveis.length.toLocaleString("pt-BR");
+    document.getElementById("contagem").textContent =
+      visiveis.length === linhas.length ? total + " item(ns)" : achadas + " de " + total + " item(ns)";
+    document.getElementById("pagina-atual").textContent = "Página " + (pagina + 1) + " de " + paginas;
+    document.getElementById("pagina-anterior").disabled = pagina === 0;
+    document.getElementById("pagina-seguinte").disabled = pagina >= paginas - 1;
+    contarMarcados();
+  }
+
+  function contarMarcados() {
+    var n = marcados.size;
+    document.getElementById("marcados").textContent = n ? n.toLocaleString("pt-BR") + " item(ns) marcado(s)." : "Nenhum item marcado.";
+    document.querySelectorAll("[data-acao]").forEach(function (b) { b.disabled = !n; });
+    var caixa = document.getElementById("marcar-filtrados");
+    caixa.checked = visiveis.length > 0 && visiveis.every(function (l) { return marcados.has(l.bruta.id); });
+  }
+
+  document.getElementById("marcar-filtrados").addEventListener("change", function (e) {
+    visiveis.forEach(function (l) { if (e.target.checked) marcados.add(l.bruta.id); else marcados.delete(l.bruta.id); });
+    mostrar();
+  });
+  document.getElementById("desmarcar").addEventListener("click", function () { marcados.clear(); mostrar(); });
+
+  document.querySelectorAll("[data-acao]").forEach(function (botao) {
+    botao.addEventListener("click", function () {
+      var acao = botao.dataset.acao, n = marcados.size;
+      if (!n) return;
+      if (acao === "migrar" && n > MAXIMO) {
+        alert("A planilha abre no máximo " + MAXIMO + " itens de cada vez. Marque menos.");
+        return;
+      }
+      if (acao === "deletar" && !confirm("Tirar " + n + " item(ns) da lista? Só sai do C5Facil: nada muda no Consinco " +
+          "nem no Varejo Fácil. Os já migrados e os que estão sendo gravados não saem.")) return;
+      var form = document.getElementById("form-acao");
+      form.action = URL + "/" + (acao === "reler" ? "conferir" : acao);
+      form.elements.ids.value = Array.from(marcados).join(",");
+      form.elements.modo.value = acao;
+      form.submit();
+    });
+  });
+
+  var espera;
+  function aoDigitar() { clearTimeout(espera); espera = setTimeout(aplicar, 150); }
+  busca.addEventListener("input", aoDigitar);
+  filtros.forEach(function (f) { f.addEventListener("input", aoDigitar); });
+  document.getElementById("limpar-filtros").addEventListener("click", function () {
+    busca.value = "";
+    situacaoEscolhida = "";
+    filtros.forEach(function (f) { f.value = ""; });
+    mostrarSituacoes();
+    aplicar();
+  });
+  cabecalhos.forEach(function (th) {
+    th.querySelector(".ordenar").addEventListener("click", function () {
+      ordem.direcao = ordem.chave === th.dataset.coluna ? -ordem.direcao : 1;
+      ordem.chave = th.dataset.coluna;
+      cabecalhos.forEach(function (outro) {
+        outro.setAttribute("aria-sort", outro === th ? (ordem.direcao === 1 ? "ascending" : "descending") : "none");
+      });
+      aplicar();
+    });
+  });
+  document.getElementById("pagina-anterior").addEventListener("click", function () { pagina--; mostrar(); });
+  document.getElementById("pagina-seguinte").addEventListener("click", function () { pagina++; mostrar(); });
+
+  var modal = document.getElementById("modal-adicionar");
+  document.getElementById("abrir-adicionar").addEventListener("click", function () {
+    modal.showModal();
+    modal.querySelector("textarea").focus();
+  });
+  document.getElementById("fechar-adicionar").addEventListener("click", function () { modal.close(); });
+
+  function carregar() {
+    return fetch(URL + "/dados", { headers: { Accept: "application/json" } })
+      .then(function (r) { if (!r.ok || r.redirected) throw new Error(r.status); return r.json(); })
+      .then(function (dados) { preparar(dados.linhas); aplicar(); })
+      .catch(function () {
+        var tr = document.createElement("tr"), td = document.createElement("td");
+        td.colSpan = colunas.length + 1;
+        td.textContent = "Não foi possível carregar a lista. Recarregue a página; se repetir, entre de novo no C5Facil.";
+        tr.appendChild(td);
+        corpo.replaceChildren(tr);
+      });
+  }
+  carregar();
+
+  // Preparação (códigos novos) ou conferência em andamento: acompanha e recarrega a tabela no fim.
+  var preparando = document.getElementById("situacao-lista"), conferindo = document.getElementById("situacao-tarefa");
+  if (preparando || conferindo) {
+    var tarefa = conferindo ? conferindo.dataset.tarefa : "";
+    var vez = 0;
+    var relogio = setInterval(function () {
+      fetch(URL + "/situacao?tarefa=" + encodeURIComponent(tarefa)).then(function (r) { return r.json(); }).then(function (s) {
+        var t = s.tarefa;
+        if (preparando) document.getElementById("faltam").textContent = s.nao_lidos;
+        if (conferindo && t) document.getElementById("feitos").textContent = t.feitos;
+        var acabou = (!preparando || !s.preparando) && (!conferindo || !t || t.situacao !== "andamento");
+        if (acabou) { clearInterval(relogio); window.location.reload(); return; }
+        if (++vez % 5 === 0) carregar();  // mostra o que já foi lido
+      }).catch(function () {});
+    }, 3000);
+  }
+})();
+</script>
+{% endblock %}

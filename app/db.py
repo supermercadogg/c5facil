@@ -21,7 +21,10 @@ def iniciar(url: str) -> async_sessionmaker[AsyncSession]:
 
 # Colunas criadas depois da tabela: o create_all não altera tabela que já existe.
 COLUNAS_NOVAS = [("auditoria", "metodo_cadastro", "VARCHAR(30)"), ("catalogo_familia", "tributacoes", "JSON"),
-                 ("catalogo_familia", "marca", "VARCHAR(120)")]
+                 ("catalogo_familia", "marca", "VARCHAR(120)"), ("proposta", "id_familia", "INTEGER"),
+                 ("proposta", "rascunho", "JSON"), ("proposta", "lido_em", "TIMESTAMP WITH TIME ZONE"),
+                 ("proposta", "adicionado_por", "VARCHAR(100)"),
+                 ("proposta", "adicionado_em", "TIMESTAMP WITH TIME ZONE")]
 
 
 def _colunas_que_faltam(conn) -> list[tuple[str, str, str]]:

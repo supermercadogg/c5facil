@@ -149,6 +149,10 @@ class FakeConsinco:
                     "Produto/produto-codigo": self._codigo_novo}[rota_cad](json.loads(req.content))
         if req.method == "POST" and rota_cad in LISTAS_DA_FAMILIA:
             return self._na_familia(LISTAS_DA_FAMILIA[rota_cad], json.loads(req.content))
+        if url == f"{CAD}/api/v1/Produto" and req.method == "GET" and "DescricaoCompleta" in p:
+            # Filtro ainda não testado no Postman: aqui, o pior caso razoável ("contém", sem diferença de maiúscula).
+            achados = [x for x in self.produtos if p["DescricaoCompleta"].upper() in str(x.get("descricaoCompleta")).upper()]
+            return httpx.Response(200, json={"hasNext": False, "items": achados})
         if url == f"{CAD}/api/v1/Produto" and req.method == "GET" and "IdProdutoImportacaoErp" not in p:
             return self._pagina(self.produtos, p)  # lista paginada, sem filtro (listagem)
         if url == f"{CAD}/api/v1/Produto" and req.method == "GET":
@@ -284,11 +288,17 @@ class FakeConsinco:
             familia = corpo.get("seqFamilia") or self.proximo_produto + 5000
             if "dadosFamilia" in corpo:
                 # Como no teste de 01/11/2026 (família 61): sem o PATCH, a API grava atualizNcmIpi = S.
+                ids = {f["pessoa"]["numeroCPFCNPJ"] + f"{f['pessoa']['digitoCPFCNPJ']:02d}": f["idFornecedor"]
+                       for f in self.fornecedores}
                 self.familias[familia] = {"idFamilia": familia, "nomeFamilia": corpo["dadosFamilia"]["familia"],
                                           "atualizNcmIpi": "S",
                                           "familiaDivisao": [{"idFamilia": familia, "idDivisao": d["numeroDivisao"],
-                                                              "codOrigemTrib": None}
-                                                             for d in corpo["dadosFamilia"]["divisoes"]]}
+                                                              "codOrigemTrib": None,
+                                                              "padraoEmbCompra": float(d["embalagemCompraPadrao"])}
+                                                             for d in corpo["dadosFamilia"]["divisoes"]],
+                                          "familiaFornecedor": [{"idFamilia": familia, "idFornecedor": ids.get(f["cnpj"]),
+                                                                 "principal": f["fornecedorPrincipal"]}
+                                                                for f in corpo["dadosFamilia"]["fornecedores"]]}
             for c in corpo["codigos"]:
                 self.codigos.append({"idProduto": self.proximo_produto, "idFamilia": familia,
                                      "codigoAcesso": c["CodigoAcesso"], "tipoCodigo": c["TipoCodigo"]})

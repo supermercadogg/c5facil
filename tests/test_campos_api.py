@@ -33,3 +33,9 @@ def test_mesma_rota_aparece_uma_vez_com_os_campos_juntos():
         ("POST CadastrosEstruturaisAPI/api/v1/Familia/divisao", ["padraoEmbCompra"]),
     ]
 
+
+
+def test_colunas_da_lista_de_importacao_estao_no_mapa():
+    from app.lista.servico import COLUNAS
+
+    assert {c[3] for c in COLUNAS} <= set(CAMPOS), {c[3] for c in COLUNAS} - set(CAMPOS)

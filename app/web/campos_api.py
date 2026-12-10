@@ -91,7 +91,9 @@ CAMPOS: dict[str, dict] = {
         "vf": [],
         "consinco": _c("complemento"),
         "obs": "O VF não tem complemento do produto: vem vazio. Até 15 caracteres; vazio não vai. Vai também no fim "
-               "da descrição completa (nome da família + complemento).",
+               "da descrição completa (nome da família + complemento). Num grupo de família da Lista de importação, é "
+               "obrigatório e diferente entre os produtos; o membro também confere no Consinco se outro produto já tem "
+               "a mesma descrição (GET CadastrosEstruturaisAPI/api/v1/Produto?DescricaoCompleta=).",
     },
     "eans": {
         "vf": [(VF_CODIGOS, "id (fator = 1)")],
@@ -194,6 +196,7 @@ CAMPOS: dict[str, dict] = {
     "fornecedor_cnpj": {
         "vf": [(VF_FORNECEDORES, "fornecedorId"), (VF_FORNECEDOR, "numeroDoDocumento")],
         "consinco": _c("dadosFamilia.fornecedores[0].cnpj", "dadosFamilia.fornecedores[0].fornecedorPrincipal = S"),
+        "obs": "Família nova: o fornecedor principal dela. Família existente: só o do código no fornecedor (F).",
     },
     "codigo_fornecedor": {
         "vf": [(VF_FORNECEDORES, "referencia (nivel = PRINCIPAL; com mais de uma, a de quantidade = itensEmbalagem)")],
@@ -201,8 +204,10 @@ CAMPOS: dict[str, dict] = {
                      *_c("codigoAcesso", "tipoCodigo = F", "indUtilVenda = N", "qtdPorEmbalagem (= embalagem de compra)",
                          "cgcFornecedor (8 primeiros dígitos do CNPJ do principal)",
                          "idProduto, idFamilia (os do produto gravado)", rota=E_CODIGO)],
-        "obs": "Só com família nova e fornecedor com CNPJ; vazio não vai. O Consinco usa para achar o produto na "
-               "nota desse fornecedor. Não vai no POST do SMProdutos: ele grava a raiz do CNPJ com o zero da frente e "
+        "obs": "Só com fornecedor com CNPJ; vazio não vai. Na família existente (e no membro de um grupo da Lista de "
+               "importação), só se o fornecedor é da família no Consinco, na embalagem de compra dela "
+               "(familiaFornecedor, familiaDivisao[].padraoEmbCompra, lidos ao aprovar). O Consinco usa para achar o "
+               "produto na nota desse fornecedor. Não vai no POST do SMProdutos: ele grava a raiz do CNPJ com o zero da frente e "
                "a tela do Consinco não acha o fornecedor. Vai logo depois do produto, pelo CadastrosEstruturais; se "
                "falhar, o botão Completar o cadastro tenta de novo.",
     },
@@ -535,6 +540,28 @@ _LISTA = {
 for _k, (_pares, _obs) in _LISTA.items():
     CAMPOS[f"lista:{_k}"] = {"vf": [], "consinco": _pares,
                              "obs": ("Lido do Consinco na sincronização. " + _obs).strip()}
+
+
+# Lista de importação (app/lista/servico.py, docs/lista-importacao.md). As colunas do Varejo Fácil usam as chaves da
+# proposta (quadro "Como está no Varejo Fácil"); estas são as do C5Facil.
+_LISTA_IMP = {
+    "lista": ([], [], "Lote permanente do C5Facil: cada produto entra uma vez só. Migrado = achado no Consinco pelo "
+                      "código de transição (tipo I)."),
+    "situacao": ([], [(C_CODIGO, "codigoAcesso (tipoCodigo = I)")],
+                 "Situação no C5Facil. Migrado vem do Consinco, pelo código de transição; falta completar = algum "
+                 "ajuste depois do produto não gravou."),
+    "familia": ([], [(C_CODIGO, "idFamilia (do líder, pelo código de transição dele)")],
+                "nova = cria a sua família; num grupo, o líder cria e os outros entram na família dele."),
+    "produto_consinco": ([], [(C_CODIGO, "idProduto (tipoCodigo = I)")], ""),
+    "familia_consinco": ([], [(C_CODIGO, "idFamilia (tipoCodigo = I)")], ""),
+    "lido_em": ([(VF_PRODUTO, "(data da leitura)")], [], "Última leitura do produto no Varejo Fácil."),
+    "adicionado": ([], [], "Quando e por quem o código foi colado na lista."),
+    "mensagem": ([], [], "O que aconteceu na última conferência ou gravação."),
+    "planilha": ([], [(C_PRODUTO, "uma linha por vez, no botão Aprovar")],
+                 "Os mesmos campos da proposta de um item. Edições ficam no C5Facil (rascunho) até aprovar."),
+}
+for _k, (_vf, _consinco, _obs) in _LISTA_IMP.items():
+    CAMPOS[f"lista_imp:{_k}"] = {"vf": _vf, "consinco": _consinco, "obs": _obs}
 
 
 def _agrupar(pares: list[tuple[str, str]]) -> list[tuple[str, list[str]]]:

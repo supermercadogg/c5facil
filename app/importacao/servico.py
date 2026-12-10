@@ -21,6 +21,7 @@ from app.precos import servico as precos
 log = logging.getLogger(__name__)
 
 PARALELO = 8
+TIPO_LISTA = "lista"  # lote permanente da Lista de importação (app/lista)
 PODE_GRAVAR = (m.PENDENTE, m.FALHA, m.VERIFICAR)
 DESCRICAO_REDUZIDA_MAX = 24  # caracteres; o que cabe no cupom e na etiqueta
 NOME_FAMILIA_MAX = 35  # caracteres (nome da família no Consinco)
@@ -96,7 +97,7 @@ async def _examinar(chave: str, fonte: FonteProdutos, consinco: SessaoConsinco) 
         existente = await consinco.produto_por_transicao(chave)
         if existente:
             return {"situacao": m.JA_CADASTRADO, "id_consinco": existente.get("idProduto"),
-                    "mensagem": f"Já existe no Consinco como {no_consinco(existente.get('idProduto'), existente.get('idFamilia'))}."}
+                    "id_familia": existente.get("idFamilia"), "mensagem": f"Já existe no Consinco como {no_consinco(existente.get('idProduto'), existente.get('idFamilia'))}."}
         item = await fonte.ler_item(chave)
         if item is not None and item.chave != chave:
             # Ex.: "00000000029554" (como sai no relatório) é o produto 29554. O código de transição é o 29554.
@@ -104,7 +105,7 @@ async def _examinar(chave: str, fonte: FonteProdutos, consinco: SessaoConsinco) 
             existente = await consinco.produto_por_transicao(item.chave)
             if existente:
                 return {"chave_fonte": item.chave, "situacao": m.JA_CADASTRADO, "id_consinco": existente.get("idProduto"),
-                        "mensagem": f"{nota} Já existe no Consinco como "
+                        "id_familia": existente.get("idFamilia"), "mensagem": f"{nota} Já existe no Consinco como "
                                     f"{no_consinco(existente.get('idProduto'), existente.get('idFamilia'))}."}
             return {"chave_fonte": item.chave, "situacao": m.PENDENTE, "dados_fonte": asdict(item),
                     "resumo": item.descricao[:300], "mensagem": nota}
@@ -124,7 +125,7 @@ async def _examinar(chave: str, fonte: FonteProdutos, consinco: SessaoConsinco) 
         existente = await consinco.produto_por_transicao(dono)
         if existente:
             return {"chave_fonte": dono, "situacao": m.JA_CADASTRADO, "id_consinco": existente.get("idProduto"),
-                    "mensagem": f"{nota} Já existe no Consinco como "
+                    "id_familia": existente.get("idFamilia"), "mensagem": f"{nota} Já existe no Consinco como "
                                 f"{no_consinco(existente.get('idProduto'), existente.get('idFamilia'))}."}
         item = await fonte.ler_item(dono)
         if item is None:
@@ -150,6 +151,8 @@ async def _aplicar(s: AsyncSession, proposta: m.Proposta, resultado: dict) -> No
             return
     for campo, valor in resultado.items():
         setattr(proposta, campo, valor)
+    if resultado.get("dados_fonte") is not None:
+        proposta.lido_em = m.agora()
 
 
 async def preparar_lote(
@@ -210,11 +213,32 @@ async def conferir_no_consinco(s: AsyncSession, proposta: m.Proposta, consinco: 
     if proposta.situacao not in (m.GRAVADO, m.JA_CADASTRADO):
         proposta.situacao = m.GRAVADO if proposta.situacao in (m.VERIFICAR, m.GRAVANDO) else m.JA_CADASTRADO
     proposta.id_consinco = existente.get("idProduto")
+    proposta.id_familia = existente.get("idFamilia") or proposta.id_familia
     proposta.mensagem = (f"Está no Consinco como {no_consinco(proposta.id_consinco, existente.get('idFamilia'))}. "
                          "Nada foi gravado agora.")
     proposta.atualizado_por = usuario
     await s.commit()
+    await marcar_na_lista(s, proposta)
     return True
+
+
+async def marcar_na_lista(s: AsyncSession, proposta: m.Proposta) -> None:
+    """O produto está no Consinco: o mesmo produto na Lista de importação (outro lote) passa a Migrado na hora.
+    Só mexe no que não tem escrita em andamento; o resto é conferido pelo botão da lista."""
+    if proposta.situacao not in (m.GRAVADO, m.JA_CADASTRADO):
+        return
+    listas = select(m.Lote.id).where(m.Lote.tipo == TIPO_LISTA, m.Lote.id != proposta.lote_id)
+    origem = await s.scalar(select(m.Lote.tipo).where(m.Lote.id == proposta.lote_id))
+    como = ("pela Importação manual" if origem == "importacao" else "por outra lista")
+    await s.execute(
+        update(m.Proposta)
+        .where(m.Proposta.lote_id.in_(listas), m.Proposta.chave_fonte == proposta.chave_fonte,
+               m.Proposta.situacao.in_((m.PENDENTE, m.FALHA, m.REJEITADO)))
+        .values(situacao=m.JA_CADASTRADO, id_consinco=proposta.id_consinco, id_familia=proposta.id_familia,
+                mensagem=(f"Gravado {como} (lista {proposta.lote_id}) como "
+                          f"{no_consinco(proposta.id_consinco, proposta.id_familia)}."))
+    )
+    await s.commit()
 
 
 def impede_ncm(params: dict) -> bool:
@@ -264,20 +288,33 @@ def formatar_preco(valor) -> str:
     return f"{valor:.2f}".replace(".", ",") if isinstance(valor, (int, float)) else ""
 
 
+def campos_atuais(proposta: m.Proposta) -> dict:
+    """O que o operador editou por último: o rascunho (planilha da Lista de importação) ou a última versão aprovada.
+    Vazio se nenhum dos dois; aí os campos saem da origem (campos_da_fonte)."""
+    if proposta.rascunho:
+        return dict(proposta.rascunho)
+    if proposta.aprovada:
+        return dict(proposta.aprovada.get("campos") or {})
+    return {}
+
+
 async def montar_campos(s: AsyncSession, proposta: m.Proposta, fonte: FonteProdutos, consinco: SessaoConsinco) -> dict:
-    """Campos editáveis do formulário. Se houve tentativa anterior, volta com o que o operador aprovou."""
-    params = await carregar(s)
+    """Campos editáveis do formulário. Volta com o rascunho ou com o que o operador aprovou na tentativa anterior."""
     if proposta.dados_fonte is None:
         # A preparação não chegou a ler este item (falha de conexão): lê agora, do mesmo jeito.
         await _aplicar(s, proposta, await _examinar(proposta.chave_fonte, fonte, consinco))
         await s.commit()
         if proposta.situacao != m.PENDENTE or proposta.dados_fonte is None:
             return {}
+    if atuais := campos_atuais(proposta):
+        return {"preco": "", **atuais}
+    return await campos_da_fonte(s, proposta, fonte, consinco)
+
+
+async def campos_da_fonte(s: AsyncSession, proposta: m.Proposta, fonte: FonteProdutos, consinco: SessaoConsinco) -> dict:
+    """A proposta como sai da origem, sem o que o operador editou. Precisa de `dados_fonte`."""
+    params = await carregar(s)
     item = item_de(proposta.dados_fonte)
-
-    if proposta.aprovada:
-        return {"preco": "", **proposta.aprovada["campos"]}
-
     unidade = await equivalente(s, "unidade", fonte.nome, item.unidade)
     campos = {
         "descricao_reduzida": (item.descricao_reduzida or item.descricao)[:DESCRICAO_REDUZIDA_MAX].strip(),
@@ -407,6 +444,19 @@ def montar_payload(chave: str, campos: dict, params: dict) -> dict:
         else:
             payload["seqFamilia"] = int(texto("seq_familia"))
             payload["descricaoCompleta"] = descricao_completa("", texto("complemento"))
+        codigo_fornecedor = texto("codigo_fornecedor")
+        if codigo_fornecedor:
+            # Vai na embalagem de compra da família, lida no Consinco ao aprovar (embalagem_compra_da_familia).
+            cnpj = documento_valido(campos.get("fornecedor_cnpj"))
+            if len(codigo_fornecedor) > CODIGO_ACESSO_MAX:
+                erros["codigo_fornecedor"] = (f"O código no fornecedor tem {len(codigo_fornecedor)} caracteres. "
+                                              f"Encurte para no máximo {CODIGO_ACESSO_MAX}.")
+            elif len(cnpj) != 14:
+                erros["codigo_fornecedor"] = ("O código no fornecedor precisa do CNPJ (14 números) do fornecedor. "
+                                              "Informe o CNPJ ou apague o código.")
+            else:
+                payload["codigos"].append({"TipoCodigo": "F", "CodigoAcesso": codigo_fornecedor, "QtdEmbalagem": 1,
+                                           "IndUtilVenda": "N", "CNPJFornecedor": cnpj})
     else:
         faltando = [rotulo for chave_p, rotulo in (
             ("divisao_padrao", "divisão"), ("comprador_padrao", "comprador"),
@@ -495,6 +545,45 @@ def montar_payload(chave: str, campos: dict, params: dict) -> dict:
     return payload
 
 
+async def _codigo_f_na_familia_existente(consinco: SessaoConsinco, payload: dict, familia: dict, params: dict) -> None:
+    """Na família existente, o código no fornecedor (F) só vai se o fornecedor é da família no Consinco. Vai na
+    embalagem de compra da divisão da família (padraoEmbCompra), como o da família nova."""
+    codigo = next((c for c in payload["codigos"] if c["TipoCodigo"] == "F"), None)
+    if codigo is None:
+        return
+    fornecedor = await consinco.fornecedor_por_documento(codigo["CNPJFornecedor"])
+    ids = {f.get("idFornecedor") for f in familia.get("familiaFornecedor") or []}
+    if not fornecedor or fornecedor.get("idFornecedor") not in ids:
+        raise ErroValidacao({"codigo_fornecedor": (
+            f"O fornecedor {codigo['CNPJFornecedor']} não é fornecedor da família {familia.get('idFamilia')} no "
+            "Consinco, então o código no fornecedor não pode ir. Apague o código ou ligue o fornecedor à família na "
+            "tela do Consinco. Nada foi gravado.")})
+    codigo["QtdEmbalagem"] = embalagem_compra_da_familia(familia, params)
+
+
+def embalagem_compra_da_familia(familia: dict, params: dict):
+    """A embalagem de compra da divisão padrão da família (padraoEmbCompra); 1 se não há."""
+    divisoes = familia.get("familiaDivisao") or []
+    divisao = next((d for d in divisoes if str(d.get("idDivisao")) == str(params.get("divisao_padrao") or "").strip()),
+                   divisoes[0] if divisoes else {})
+    try:
+        valor = float(divisao.get("padraoEmbCompra") or 1)
+    except (TypeError, ValueError):
+        valor = 1
+    return _inteiro_se_puder(valor) if valor > 0 else 1
+
+
+async def _descricao_repetida(consinco: SessaoConsinco, descricao: str) -> None:
+    """Outro produto do Consinco já tem esta descrição completa (nome da família + complemento)? Recusa, porque os
+    dois ficariam iguais na tela e no cupom. O filtro do GET ainda não foi testado no Postman (docs/pendencias.md):
+    a comparação é refeita aqui, então um filtro que não funciona só deixa de achar."""
+    for produto in await consinco.produtos_por_descricao(descricao):
+        if str(produto.get("descricaoCompleta") or "").strip().upper() == descricao.strip().upper():
+            raise ErroValidacao({"complemento": (
+                f"O produto {produto.get('idProduto')} do Consinco já tem a descrição “{descricao}”. Use outro "
+                "complemento. Nada foi gravado.")})
+
+
 def separar_codigo_fornecedor(payload: dict) -> tuple[dict, dict | None]:
     """Tira o código no fornecedor (F) do POST do SMProdutos. Ele vai logo depois do produto, pelo produto-codigo
     (AJUSTES_DO_PRODUTO). Devolve (payload sem o F, o F ou None)."""
@@ -546,12 +635,15 @@ async def aprovar_e_gravar(
     if await conferir_no_consinco(s, proposta, consinco, consinco.usuario):
         return
     if "seqFamilia" in payload:
-        familia = await consinco.familia(payload["seqFamilia"])
+        familia = await consinco.familia(payload["seqFamilia"], expandir="familiaFornecedor,familiaDivisao")
         if not familia:
             raise ErroValidacao({"seq_familia": (
                 f"A família {payload['seqFamilia']} não existe no Consinco. Confira o número ou procure pelo nome. "
                 "Nada foi gravado.")})
         payload["descricaoCompleta"] = descricao_completa(familia.get("nomeFamilia") or "", campos.get("complemento"))
+        await _codigo_f_na_familia_existente(consinco, payload, familia, params)
+        if campos.get("familia_de"):  # membro de um grupo de família (Lista de importação)
+            await _descricao_repetida(consinco, payload["descricaoCompleta"])
     fornecedor = None
     if "dadosFamilia" in payload and impede_ncm(params) and not estruturais.iniciado(proposta.aprovada):
         # Cadastro pelo CadastrosEstruturais já começado: a família já está no Consinco; o NCM não vai de novo.
@@ -608,7 +700,7 @@ async def aprovar_e_gravar(
     reservado = await s.execute(
         update(m.Proposta)
         .where(m.Proposta.id == proposta.id, m.Proposta.situacao.in_(PODE_GRAVAR))
-        .values(situacao=m.GRAVANDO, aprovada=aprovada, atualizado_por=consinco.usuario, mensagem="")
+        .values(situacao=m.GRAVANDO, aprovada=aprovada, rascunho=None, atualizado_por=consinco.usuario, mensagem="")
     )
     await s.commit()
     if reservado.rowcount != 1:
@@ -618,6 +710,7 @@ async def aprovar_e_gravar(
     if metodo == m.ESTRUTURAIS:
         await gravar_pelo_estruturais(s, proposta, consinco, fonte_nome)
         await completar_preco(s, proposta, consinco)
+        await marcar_na_lista(s, proposta)
         return
     try:
         resposta = await consinco.criar_produto(payload, referencia=f"{fonte_nome}:{proposta.chave_fonte}")
@@ -630,6 +723,7 @@ async def aprovar_e_gravar(
         proposta.situacao = m.GRAVADO
         proposta.id_consinco = resposta.get("seqProduto")
         familia = resposta.get("seqFamilia") or payload.get("seqFamilia")
+        proposta.id_familia = familia
         proposta.mensagem = f"Gravado no Consinco como {no_consinco(proposta.id_consinco, familia)}."
         if resposta.get("seqFamilia"):
             proposta.aprovada = {**proposta.aprovada, "seq_familia": resposta["seqFamilia"]}
@@ -637,6 +731,7 @@ async def aprovar_e_gravar(
     if proposta.situacao == m.GRAVADO:
         await completar_familia(s, proposta, consinco, fonte_nome)
         await completar_preco(s, proposta, consinco)
+        await marcar_na_lista(s, proposta)
 
 
 def metodo_de_cadastro(proposta: m.Proposta, params: dict) -> str:
@@ -676,6 +771,7 @@ def _situacao_pelo_estruturais(proposta: m.Proposta, estado: dict, erro: str | N
     if estado.get("id_produto"):
         # O produto existe: o que faltar é completado pelo botão, como os ajustes da família.
         proposta.situacao, proposta.id_consinco = m.GRAVADO, estado["id_produto"]
+        proposta.id_familia = estado.get("seq_familia") or proposta.id_familia
         proposta.mensagem = (f"Gravado no Consinco como {no_consinco(estado['id_produto'], estado.get('seq_familia'))}"
                              " (CadastrosEstruturaisAPI).")
         if erro:

@@ -67,12 +67,13 @@ class Equivalencia(Base):
 
 
 class Lote(Base):
-    """Um pedido do operador: uma lista de produtos a importar, ou uma comparação de preços."""
+    """Um pedido do operador: uma lista de produtos a importar, ou uma comparação de preços. A Lista de importação é
+    um lote permanente (tipo "lista"), um por fonte, que guarda o que migrar e o que já foi (docs/lista-importacao.md)."""
 
     __tablename__ = "lote"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    tipo: Mapped[str] = mapped_column(String(30))  # importacao | precos
+    tipo: Mapped[str] = mapped_column(String(30))  # importacao | precos | lista
     fonte: Mapped[str] = mapped_column(String(30))
     criado_por: Mapped[str] = mapped_column(String(100))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
@@ -99,9 +100,18 @@ class Proposta(Base):
     comparacao: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     aprovada: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     id_consinco: Mapped[int | None] = mapped_column(Integer)
+    # Família do produto no Consinco, quando se sabe (gravado ou achado pelo código de transição). Só para mostrar:
+    # a gravação lê a família no Consinco.
+    id_familia: Mapped[int | None] = mapped_column(Integer)
     mensagem: Mapped[str] = mapped_column(Text, default="")
     atualizado_por: Mapped[str | None] = mapped_column(String(100))
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+    # Campos editados e ainda não aprovados (planilha da Lista de importação), no formato de `aprovada["campos"]`.
+    # Guarda também o grupo de família (familia_modo = "grupo" e familia_de = chave do líder). Nunca vai ao Consinco.
+    rascunho: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    lido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # última leitura da origem
+    adicionado_por: Mapped[str | None] = mapped_column(String(100))
+    adicionado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     lote: Mapped[Lote] = relationship(back_populates="propostas")
 

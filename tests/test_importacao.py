@@ -233,9 +233,15 @@ async def test_codigo_no_fornecedor_vai_como_tipo_f_na_embalagem_de_compra(s):
     sem_compra = servico.montar_payload("7681", campos_basicos(codigo_fornecedor="12520233"), params)
     assert sem_compra["codigos"][-1]["QtdEmbalagem"] == 1  # sem embalagem de compra, a de venda
     assert "F" not in [c["TipoCodigo"] for c in servico.montar_payload("7681", campos_basicos(), params)["codigos"]]
+    # Na família existente (e no membro de um grupo, 10/12/2026) também vai; a embalagem é lida na família ao aprovar.
     existente = servico.montar_payload("7681", campos_basicos(codigo_fornecedor="12520233", familia_modo="existente",
                                                               seq_familia="55"), params)
-    assert "F" not in [c["TipoCodigo"] for c in existente["codigos"]]  # o fornecedor da família não vai
+    assert existente["codigos"][-1] == {"TipoCodigo": "F", "CodigoAcesso": "12520233", "QtdEmbalagem": 1,
+                                        "IndUtilVenda": "N", "CNPJFornecedor": "67074924000103"}
+    with pytest.raises(servico.ErroValidacao) as e:
+        servico.montar_payload("7681", campos_basicos(codigo_fornecedor="12520233", familia_modo="existente",
+                                                      seq_familia="55", fornecedor_cnpj=""), params)
+    assert "CNPJ" in e.value.erros["codigo_fornecedor"]
 
 
 async def test_codigo_no_fornecedor_so_com_cnpj_e_ate_60_caracteres(s):

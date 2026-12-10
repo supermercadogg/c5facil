@@ -21,6 +21,7 @@ from app.nfe import repositorio as nfe
 from app.parametros import semear
 from app.web import config as rotas_config
 from app.web import importacao as rotas_importacao
+from app.web import lista as rotas_lista
 from app.web import listagem as rotas_listagem
 from app.web import precos as rotas_precos
 from app.web.base import PrecisaEntrar, avisar, operador, tela
@@ -55,6 +56,8 @@ def criar_app(*, vf: VarejoFacil | None = None, consinco: Consinco | None = None
         app.state.pasta_nfe = pasta_nfe or cfg.nfe_xml_pasta
         app.state.sessoes: dict[str, Credencial] = {}
         app.state.tarefas = set()
+        app.state.travas_lista = {}  # uma preparação de cada vez por lista (app/lista/servico.py)
+        app.state.tarefas_lista = {}  # conferências em segundo plano da Lista de importação
         yield
         await app.state.vf.fechar()
         await app.state.consinco.fechar()
@@ -111,6 +114,7 @@ def criar_app(*, vf: VarejoFacil | None = None, consinco: Consinco | None = None
         return tela(request, "auditoria.html", registros=(await s.scalars(consulta)).all(), ref=ref)
 
     app.include_router(rotas_importacao.rotas)
+    app.include_router(rotas_lista.rotas)
     app.include_router(rotas_precos.rotas)
     app.include_router(rotas_listagem.rotas)
     app.include_router(rotas_config.rotas)

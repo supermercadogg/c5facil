@@ -320,6 +320,11 @@ class SessaoConsinco:
         achados = itens(await self._get(f"{self._c.cadastros_url}/api/v1/Produto", {"IdProdutoImportacaoErp": id_erp}))
         return next((p for p in achados if str(_sem_caixa(p, "idProdutoImportacaoErp")) == str(id_erp)), None)
 
+    async def produtos_por_descricao(self, descricao: str) -> list[dict]:
+        """Produtos pela descrição completa (filtro DescricaoCompleta, ainda não testado no Postman: pode ser exato,
+        por "contém" ou ignorado). Quem chama compara a descrição do lado de cá."""
+        return itens(await self._get(f"{self._c.cadastros_url}/api/v1/Produto", {"DescricaoCompleta": descricao}))
+
     async def ncm(self, codigo: str) -> dict | None:
         """NCM no cadastro do Consinco. O Consinco guarda o codNcm só com dígitos (docs/testes-postman)."""
         digitos = re.sub(r"\D", "", codigo or "")

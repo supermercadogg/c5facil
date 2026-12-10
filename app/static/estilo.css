@@ -5,7 +5,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fundo); color: var(--texto); }
-main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 64px; }
+main { margin: 0 auto; padding: 24px 16px 64px; }
 h1 { font-size: 1.5rem; margin: 0 0 16px; }
 h2 { font-size: 1.1rem; margin: 0 0 12px; }
 a { color: var(--primaria); }
@@ -17,9 +17,14 @@ a { color: var(--primaria); }
 .menu { position: relative; }
 .menu summary { cursor: pointer; list-style: none; }
 .menu[open] { z-index: 10; }
-.menu[open] > a { display: block; position: absolute; left: 0; background: var(--cartao); color: var(--texto); padding: 8px 14px; min-width: 220px; border: 1px solid var(--borda); }
-.menu[open] > a:nth-of-type(1) { top: 28px; }
-.menu[open] > a:nth-of-type(2) { top: 68px; }
+.menu-itens { display: none; }
+.menu[open] .menu-itens { display: block; position: absolute; left: 0; top: 30px; min-width: 240px; padding: 6px 0;
+  background: var(--cartao); border: 1px solid var(--borda); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
+.topo .menu-itens a { display: block; color: var(--texto); padding: 6px 14px; }
+.topo .menu-itens a:hover { background: var(--fundo); }
+.menu-itens a.sub { padding-left: 28px; }
+.menu-grupo { display: block; padding: 6px 14px 2px; font-size: .78rem; font-weight: 700; color: var(--suave);
+  text-transform: uppercase; letter-spacing: .03em; }
 .sair { display: flex; gap: 12px; align-items: center; }
 
 .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 8px; padding: 20px; margin-bottom: 20px; }
@@ -158,3 +163,52 @@ h2.nota-fornecedor { margin-top: 1.4em; padding-top: 0.8em; border-top: 1px soli
 #nfe form { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 #nfe details { margin-top: 10px; }
 .quebra { overflow-wrap: anywhere; }
+
+/* Lista de importação */
+.barra-acoes { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.barra-acoes button { padding: 6px 14px; }
+button.perigo { color: var(--erro); border-color: var(--erro); }
+.em-linha { display: inline; margin-left: 8px; }
+.em-linha button { padding: 4px 12px; }
+table.listagem th.marcar, table.listagem td.marcar { width: 28px; text-align: center; }
+table.listagem tr.marcada { background: #eef4ff; }
+table.listagem td.quebra-linha { white-space: normal; min-width: 220px; }
+table.listagem td.grupo { border-left: 3px solid var(--primaria); }
+.selo.l-migrado { background: var(--ok-fundo); color: var(--ok); }
+.selo.l-a_migrar, .selo.l-gravando, .selo.l-lendo, .selo.l-falta_completar { background: var(--alerta-fundo); color: var(--alerta); }
+.selo.l-recusado, .selo.l-verificar, .selo.l-nao_lido { background: var(--erro-fundo); color: var(--erro); }
+
+/* Planilha de revisão (vários itens) */
+.planilha-rolagem { overflow: auto; max-height: calc(100vh - 230px); min-height: 360px; border: 1px solid var(--borda);
+  border-radius: 8px; background: var(--cartao); }
+table.planilha { font-size: .82rem; background: none; border-collapse: separate; border-spacing: 0; }
+table.planilha thead th { position: sticky; top: 0; z-index: 3; background: #eef1f5; white-space: nowrap; padding: 6px;
+  vertical-align: bottom; }
+table.planilha thead th button.copiar { display: block; margin-top: 4px; padding: 1px 6px; font-size: .72rem; font-weight: 600; }
+table.planilha td { padding: 4px 6px; vertical-align: top; border-bottom: 1px solid var(--borda); background: var(--cartao); }
+table.planilha .fixa { position: sticky; left: 0; z-index: 2; min-width: 250px; max-width: 290px; border-right: 1px solid var(--borda); }
+table.planilha thead .fixa { z-index: 4; }
+table.planilha input, table.planilha select, table.planilha textarea { margin: 0; padding: 3px 5px; font-size: .82rem; min-width: 70px; }
+table.planilha textarea { min-width: 130px; }
+table.planilha .largo input { min-width: 210px; }
+table.planilha .medio input { min-width: 120px; }
+table.planilha .curto input, table.planilha .curto select { min-width: 54px; width: 64px; }
+table.planilha .vf { display: block; color: var(--suave); font-size: .74rem; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; max-width: 240px; }
+table.planilha .vf.difere { color: var(--alerta); }
+table.planilha .erro-campo { font-size: .74rem; max-width: 240px; white-space: normal; }
+table.planilha .com-erro input, table.planilha .com-erro select, table.planilha .com-erro textarea { border-color: var(--erro); }
+table.planilha input[readonly], table.planilha select:disabled { background: var(--fundo); color: var(--suave); }
+table.planilha tr.membro td.fixa { border-left: 4px solid var(--primaria); padding-left: 14px; }
+table.planilha tr.lider td.fixa { border-left: 4px solid var(--primaria); }
+table.planilha tr.feita td { background: #f3faf5; }
+table.planilha .titulo-linha { font-weight: 600; white-space: normal; }
+table.planilha .acoes-linha { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+table.planilha .acoes-linha button { padding: 3px 10px; font-size: .8rem; }
+table.planilha .mensagem-linha { display: block; font-size: .76rem; white-space: normal; margin-top: 3px; }
+table.planilha .mensagem-linha.erro { color: var(--erro); }
+table.planilha .mensagem-linha.ok { color: var(--ok); }
+table.planilha .aviso-linha { display: block; font-size: .74rem; color: var(--alerta); white-space: normal; margin-top: 2px; }
+table.planilha .salvo { font-size: .72rem; color: var(--suave); }
+.painel-origem { width: min(760px, calc(100vw - 32px)); }
+.painel-origem .conteudo { max-height: 70vh; overflow: auto; }

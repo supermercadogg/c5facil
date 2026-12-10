@@ -1,0 +1,370 @@
+{% extends "base.html" %}
+{% from "_info.html" import info %}
+{% block titulo %}Planilha de revisão · Lista de importação · C5Facil{% endblock %}
+
+{# Uma célula editável da planilha. No membro de um grupo, os campos da família mostram os do líder, sem edição. #}
+{% macro celula(l, nome, classe='medio', tipo='texto') %}
+  {% set p = l.p %}
+  {% set valor = l.campos.get(nome, '') %}
+  {% set vf = l.original.get(nome, '') %}
+  <td class="{{ classe }}" data-campo="{{ nome }}">
+  {% if l.editavel and l.papel == 'membro' and nome in campos_familia %}
+    <input type="text" readonly value="{{ l.da_familia.get(nome, '') }}" data-herda="{{ nome }}" data-lider="{{ l.lider }}"
+           title="Campo da família: vem do {{ l.lider }}, que cria a família." aria-label="{{ nome }} (da família)">
+  {% elif l.editavel and tipo == 'sim_nao' %}
+    <select name="{{ nome }}" form="f-{{ p.id }}" {% if l.papel == 'lider' %}data-familia="{{ p.chave_fonte }}"{% endif %} aria-label="{{ nome }}">
+      <option value="N" {{ 'selected' if valor != 'S' }}>Não</option>
+      <option value="S" {{ 'selected' if valor == 'S' }}>Sim</option>
+    </select>
+  {% elif l.editavel and tipo == 'texto_longo' %}
+    <textarea name="{{ nome }}" form="f-{{ p.id }}" rows="2" aria-label="{{ nome }}">{{ valor }}</textarea>
+  {% elif l.editavel %}
+    <input type="text" name="{{ nome }}" form="f-{{ p.id }}" value="{{ valor }}" title="{{ ('No VF: ' ~ (vf or 'vazio')) if vf != valor }}"
+           {% if l.papel == 'lider' and nome in campos_familia %}data-familia="{{ p.chave_fonte }}"{% endif %} aria-label="{{ nome }}">
+  {% else %}
+    <span>{{ valor }}</span>
+  {% endif %}
+  {% if l.editavel and vf != valor and nome != 'complemento' and not (l.papel == 'membro' and nome in campos_familia) %}<span class="vf difere" title="Como veio do Varejo Fácil">VF: {{ vf or 'vazio' }}</span>{% endif %}
+  <span class="erro-campo" data-erro="{{ nome }}"></span>
+  </td>
+{% endmacro %}
+
+{% block conteudo %}
+{% set URL = "/importacao/varejo-facil/lista" %}
+<p class="navegacao"><a href="{{ URL }}">‹ Lista de importação</a></p>
+<h1>Planilha de revisão{{ info('lista_imp:planilha') }}</h1>
+
+{% if aguardando %}
+  <div class="aviso" id="aguardando" data-tarefa="{{ aguardando.id }}">Lendo de novo no Varejo Fácil e conferindo no
+    Consinco: <span id="feitos">{{ aguardando.feitos }}</span> de {{ aguardando.total }}. A planilha abre sozinha quando
+    terminar. Nada é gravado.</div>
+  <script>
+    setInterval(function () {
+      var tarefa = document.getElementById("aguardando").dataset.tarefa;
+      fetch("{{ URL }}/tarefas/" + tarefa).then(function (r) { return r.json(); }).then(function (t) {
+        if (t.situacao !== "andamento") { window.location.reload(); return; }
+        document.getElementById("feitos").textContent = t.feitos;
+      }).catch(function () {});
+    }, 2000);
+  </script>
+{% elif not linhas %}
+  <div class="aviso">Nenhum item para revisar. Volte para a lista e marque os itens que quer migrar.</div>
+{% else %}
+<p class="dica">Cada linha grava sozinha, no botão <strong>Aprovar</strong> dela, com as mesmas conferências da
+  proposta de um item. O que você edita fica salvo no C5Facil ao sair do campo (nada vai ao Consinco). No grupo de
+  família, o primeiro produto cria a família e os outros ficam liberados depois; os campos da família só se editam
+  nele.</p>
+
+<div class="barra-acoes">
+  <span class="dica" id="marcados">{{ linhas | length }} item(ns). Marque linhas para juntar numa família ou copiar valores.</span>
+  <button type="button" class="secundario" id="juntar" title="Os marcados vão para uma família só">Mesma família</button>
+  <button type="button" class="secundario" id="separar" title="Os marcados saem do grupo; marcar quem cria a família desfaz o grupo">Separar</button>
+</div>
+
+<div class="planilha-rolagem">
+<table class="planilha" id="planilha">
+  <thead>
+    <tr>
+      <th class="fixa"><input type="checkbox" id="marcar-todas" aria-label="Marcar todas"> Produto</th>
+      <th>Família{{ info('familia_existente') }}</th>
+      {% set cabecalhos = [('familia_nome', 'Nome da família'), ('complemento', 'Complemento'),
+                           ('descricao_reduzida', 'Descrição reduzida'), ('eans', 'Códigos de barras')]
+                          + ([('preco', 'Preço (R$)')] if gravacao_preco else [])
+                          + [('embalagem_sigla', 'Emb. venda'), ('pesavel', 'Pesável'), ('permite_decimal', 'Fracionado'),
+                             ('embalagem_compra_sigla', 'Emb. compra'), ('embalagem_compra_qtd', 'Unid. compra'),
+                             ('ncm', 'NCM'), ('cest', 'CEST'), ('fornecedor_cnpj', 'CNPJ do fornecedor'),
+                             ('codigo_fornecedor', 'Código no fornecedor'), ('cst_pis_entrada', 'CST PIS entr.'),
+                             ('cst_pis_saida', 'CST PIS saída'), ('cst_cofins_entrada', 'CST COFINS entr.'),
+                             ('cst_cofins_saida', 'CST COFINS saída'), ('natureza_receita', 'Natureza da receita')] %}
+      {% for nome, titulo in cabecalhos %}
+      <th>{{ titulo }}{{ info(nome) }}<button type="button" class="secundario copiar" data-copiar="{{ nome }}" title="Copia o valor da primeira linha marcada para as outras marcadas">copiar ↓</button></th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+  {% for l in linhas %}{% set p = l.p %}
+    <tr id="linha-{{ p.id }}" data-id="{{ p.id }}" data-chave="{{ p.chave_fonte }}" data-papel="{{ l.papel }}"
+        data-lider="{{ l.lider }}" class="{{ l.papel }} {{ 'feita' if not l.editavel }}">
+      <td class="fixa">
+        <form id="f-{{ p.id }}" data-id="{{ p.id }}" onsubmit="return false"></form>
+        <label class="opcao"><input type="checkbox" class="marcar" value="{{ p.id }}" aria-label="Marcar {{ p.chave_fonte }}">
+          <a href="/importacao/propostas/{{ p.id }}" target="_blank" rel="noopener">{{ p.chave_fonte }}</a>
+          <span class="selo l-{{ l.situacao }}" data-selo>{{ l.rotulo }}</span></label>
+        <span class="titulo-linha">{{ (l.item.descricao if l.item else p.resumo) or '—' }}</span>
+        {% if l.papel == 'lider' %}<span class="dica">Cria a família de {{ l.membros + 1 }} produtos.</span>
+        {% elif l.papel == 'membro' %}<span class="dica">Entra na família do {{ l.lider }}.</span>{% endif %}
+        {% for aviso in l.avisos %}<span class="aviso-linha">⚠ {{ aviso }}</span>{% endfor %}
+        {% if l.aviso_ncm %}<span class="aviso-linha">⚠ {{ l.aviso_ncm }}</span>{% endif %}
+        {% if l.fornecedor and l.fornecedor != 'fornecedor' %}<span class="aviso-linha">⚠ {{ {'nenhum': 'O fornecedor ainda não está no Consinco: cadastre na proposta do item (link no código).', 'pessoa': 'O CNPJ do fornecedor é de uma pessoa que não é fornecedor no Consinco: veja na proposta do item.', 'sem_documento': 'Falta o CNPJ do fornecedor, obrigatório para família nova.', 'erro': 'Não foi possível consultar o fornecedor no Consinco.'}.get(l.fornecedor, '') }}</span>{% endif %}
+        <span class="mensagem-linha" data-mensagem>{{ p.mensagem }}</span>
+        <div class="acoes-linha">
+          {% if l.editavel %}
+            <button type="button" class="aprovar" {{ 'disabled' if l.papel == 'membro' and not l.lider_migrado }}
+                    title="{{ 'Espere o ' ~ l.lider ~ ' criar a família' if l.papel == 'membro' and not l.lider_migrado else 'Grava só este produto no Consinco' }}">Aprovar</button>
+            {% if p.situacao in ('pendente', 'falha') %}<button type="button" class="secundario nao-migrar">Não migrar</button>{% endif %}
+            {% if l.papel == 'membro' and not l.lider_migrado %}<button type="button" class="secundario tornar-lider" title="Este produto passa a criar a família do grupo">Tornar líder</button>{% endif %}
+          {% elif p.situacao == 'rejeitado' %}
+            <button type="button" class="secundario reabrir">Reabrir</button>
+          {% endif %}
+          {% if p.dados_fonte %}<button type="button" class="secundario detalhes">Ver no VF</button>{% endif %}
+          <span class="salvo" data-salvo></span>
+        </div>
+      </td>
+      <td class="medio" data-campo="familia_modo">
+        {% if not l.editavel %}
+          <span>{{ ('família ' ~ l.familia) if l.familia else '—' }}</span>
+        {% elif l.papel == 'membro' %}
+          <span data-familia-membro>{{ ('família ' ~ l.familia_do_lider) if l.lider_migrado else 'aguardando' }}</span>
+          <span class="dica">do {{ l.lider }}</span>
+        {% elif l.papel == 'lider' %}
+          <input type="hidden" name="familia_modo" value="nova" form="f-{{ p.id }}">
+          <input type="hidden" name="seq_familia" value="" form="f-{{ p.id }}">
+          <span>nova (líder)</span>
+        {% else %}
+          <select name="familia_modo" form="f-{{ p.id }}" class="modo-familia" aria-label="Família nova ou existente">
+            <option value="nova" {{ 'selected' if l.campos.get('familia_modo') != 'existente' }}>nova</option>
+            <option value="existente" {{ 'selected' if l.campos.get('familia_modo') == 'existente' }}>existente</option>
+          </select>
+          <input type="text" name="seq_familia" form="f-{{ p.id }}" value="{{ l.campos.get('seq_familia', '') }}" placeholder="número"
+                 inputmode="numeric" aria-label="Número da família no Consinco" {{ 'disabled' if l.campos.get('familia_modo') != 'existente' }}>
+        {% endif %}
+        <span class="erro-campo" data-erro="familia_modo"></span><span class="erro-campo" data-erro="seq_familia"></span>
+      </td>
+      {{ celula(l, 'familia_nome', 'largo') }}
+      {{ celula(l, 'complemento') }}
+      {{ celula(l, 'descricao_reduzida', 'largo') }}
+      {{ celula(l, 'eans', 'medio', 'texto_longo') }}
+      {% if gravacao_preco %}{{ celula(l, 'preco', 'curto') }}{% endif %}
+      {{ celula(l, 'embalagem_sigla', 'curto') }}
+      {{ celula(l, 'pesavel', 'curto', 'sim_nao') }}
+      {{ celula(l, 'permite_decimal', 'curto', 'sim_nao') }}
+      {{ celula(l, 'embalagem_compra_sigla', 'curto') }}
+      {{ celula(l, 'embalagem_compra_qtd', 'curto') }}
+      {{ celula(l, 'ncm') }}
+      {{ celula(l, 'cest') }}
+      {{ celula(l, 'fornecedor_cnpj') }}
+      {{ celula(l, 'codigo_fornecedor') }}
+      {{ celula(l, 'cst_pis_entrada', 'curto') }}
+      {{ celula(l, 'cst_pis_saida', 'curto') }}
+      {{ celula(l, 'cst_cofins_entrada', 'curto') }}
+      {{ celula(l, 'cst_cofins_saida', 'curto') }}
+      <td class="largo" data-campo="natureza_receita">
+        {% if l.editavel and l.papel == 'membro' %}
+          <span class="dica">da família</span>
+        {% elif l.editavel and l.natureza.tabelas %}
+          <select name="natureza_receita" form="f-{{ p.id }}" aria-label="Natureza da receita">
+            <option value="">— escolha —</option>
+            {% for t in l.natureza.tabelas %}<optgroup label="{{ t.codigo }} · {{ t.descricao }}">
+              {% for i in t.itens %}<option value="{{ i.id }}" title="{{ i.completa }}" {{ 'selected' if l.campos.get('natureza_receita') == i.id }}>{{ i.codigo }} · {{ i.descricao }}</option>{% endfor %}
+            </optgroup>{% endfor %}
+          </select>
+          {% if l.natureza.aviso %}<span class="aviso-linha">⚠ {{ l.natureza.aviso }}</span>{% endif %}
+        {% elif l.editavel %}
+          <input type="hidden" name="natureza_receita" value="" form="f-{{ p.id }}">
+          <span class="dica">{{ l.natureza.mensagem }}</span>
+        {% endif %}
+        <span class="erro-campo" data-erro="natureza_receita"></span>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<dialog id="painel-origem" class="modal painel-origem" aria-label="Como está no Varejo Fácil">
+  <div class="conteudo" id="conteudo-origem"></div>
+  <div class="acoes"><button type="button" class="secundario" id="fechar-origem">Fechar</button></div>
+</dialog>
+
+<script>
+(function () {
+  var URL = "{{ URL }}";
+  var tabela = document.getElementById("planilha");
+  var esperas = {}, salvando = {};
+
+  function linha(id) { return document.getElementById("linha-" + id); }
+  function form(id) { return document.getElementById("f-" + id); }
+  function marcadas() {
+    return Array.prototype.slice.call(tabela.querySelectorAll("input.marcar:checked")).map(function (c) { return c.value; });
+  }
+  function avisar(tr, texto, tipo) {
+    var span = tr.querySelector("[data-mensagem]");
+    span.textContent = texto || "";
+    span.className = "mensagem-linha " + (tipo || "");
+  }
+  function sessaoTerminou(r) {
+    if (r.redirected || r.status === 401) throw new Error("Sua sessão no Consinco terminou. Entre de novo; o que você editou está salvo.");
+    return r;
+  }
+
+  // Salva o rascunho da linha (só no C5Facil) um pouco depois da última mudança.
+  function salvar(id) {
+    clearTimeout(esperas[id]);
+    delete esperas[id];
+    var tr = linha(id), marca = tr.querySelector("[data-salvo]");
+    marca.textContent = "salvando…";
+    salvando[id] = fetch(URL + "/propostas/" + id + "/rascunho", { method: "POST", body: new FormData(form(id)) })
+      .then(sessaoTerminou)
+      .then(function (r) { return r.json(); })
+      .then(function (r) { marca.textContent = r.ok ? "salvo" : ""; if (!r.ok) avisar(tr, r.mensagem, "erro"); })
+      .catch(function (e) { marca.textContent = ""; avisar(tr, e.message || "Não foi possível salvar agora.", "erro"); })
+      .finally(function () { delete salvando[id]; });
+    return salvando[id];
+  }
+  function agendar(id) {
+    clearTimeout(esperas[id]);
+    esperas[id] = setTimeout(function () { salvar(id); }, 600);
+  }
+  function salvarPendentes() {
+    Object.keys(esperas).forEach(salvar);
+    return Promise.all(Object.keys(salvando).map(function (id) { return salvando[id]; }));
+  }
+
+  // Os campos da família do líder aparecem nos membros (sem edição).
+  function espelhar(campo) {
+    var chave = campo.dataset.familia, nome = campo.name;
+    tabela.querySelectorAll('[data-lider="' + chave + '"][data-herda="' + nome + '"]').forEach(function (copia) {
+      copia.value = campo.tagName === "SELECT" ? campo.options[campo.selectedIndex].text : campo.value;
+    });
+  }
+  tabela.querySelectorAll("select[data-familia]").forEach(espelhar);
+
+  tabela.addEventListener("change", function (e) {
+    var alvo = e.target;
+    if (alvo.classList.contains("marcar")) {
+      alvo.closest("tr").classList.toggle("marcada", alvo.checked);
+      return;
+    }
+    if (alvo.classList.contains("modo-familia")) {
+      var numero = alvo.parentNode.querySelector('input[name="seq_familia"]');
+      numero.disabled = alvo.value !== "existente";
+    }
+    if (alvo.form && alvo.form.dataset.id) agendar(alvo.form.dataset.id);
+  });
+  tabela.addEventListener("input", function (e) {
+    if (e.target.dataset.familia) espelhar(e.target);
+  });
+  document.getElementById("marcar-todas").addEventListener("change", function (e) {
+    tabela.querySelectorAll("input.marcar").forEach(function (c) { c.checked = e.target.checked; c.closest("tr").classList.toggle("marcada", c.checked); });
+  });
+
+  // "copiar ↓": o valor da primeira linha marcada vai para as outras marcadas.
+  tabela.querySelectorAll("[data-copiar]").forEach(function (botao) {
+    botao.addEventListener("click", function () {
+      var nome = botao.dataset.copiar, ids = marcadas();
+      if (ids.length < 2) { alert("Marque pelo menos duas linhas: o valor da primeira vai para as outras."); return; }
+      var origem = form(ids[0]).elements[nome];
+      if (!origem) { alert("A primeira linha marcada não tem este campo para copiar."); return; }
+      ids.slice(1).forEach(function (id) {
+        var destino = form(id).elements[nome];
+        if (!destino || destino.disabled) return;
+        destino.value = origem.value;
+        if (destino.dataset.familia) espelhar(destino);
+        agendar(id);
+      });
+    });
+  });
+
+  function mostrarErros(tr, erros) {
+    tr.querySelectorAll("[data-erro]").forEach(function (s) {
+      s.textContent = (erros || {})[s.dataset.erro] || "";
+      s.closest("td").classList.toggle("com-erro", !!s.textContent);
+    });
+  }
+
+  function migrada(tr, r) {
+    tr.classList.add("feita");
+    tr.querySelectorAll("input:not(.marcar), select, textarea").forEach(function (c) { c.disabled = true; });
+    tr.querySelectorAll(".aprovar, .nao-migrar, .tornar-lider").forEach(function (b) { b.remove(); });
+    if (tr.dataset.papel === "lider") {
+      // A família existe: os membros ficam liberados, na família que o Consinco devolveu.
+      tabela.querySelectorAll('tr[data-lider="' + tr.dataset.chave + '"]').forEach(function (membro) {
+        var botao = membro.querySelector(".aprovar");
+        if (botao) { botao.disabled = false; botao.title = "Grava só este produto no Consinco"; }
+        var texto = membro.querySelector("[data-familia-membro]");
+        if (texto) texto.textContent = "família " + (r.id_familia || "?");
+        var trocar = membro.querySelector(".tornar-lider");
+        if (trocar) trocar.remove();
+      });
+    }
+  }
+
+  function atualizarSelo(tr, r) {
+    var selo = tr.querySelector("[data-selo]");
+    selo.textContent = r.rotulo;
+    selo.className = "selo l-" + r.situacao;
+  }
+
+  tabela.addEventListener("click", function (e) {
+    var botao = e.target.closest("button");
+    if (!botao || !tabela.contains(botao)) return;
+    var tr = botao.closest("tr[data-id]");
+    if (!tr) return;
+    var id = tr.dataset.id;
+    if (botao.classList.contains("aprovar")) {
+      clearTimeout(esperas[id]);
+      delete esperas[id];
+      botao.disabled = true;
+      avisar(tr, "Gravando no Consinco…", "");
+      fetch(URL + "/propostas/" + id + "/aprovar", { method: "POST", body: new FormData(form(id)) })
+        .then(sessaoTerminou)
+        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          mostrarErros(tr, r.erros);
+          if (r.rotulo) atualizarSelo(tr, r);
+          var texto = r.mensagem + (r.pendentes && r.pendentes.length ? " Falta gravar: " + r.pendentes.join(", ") +
+            ". Abra o item (link no código) e clique em Completar o cadastro." : "");
+          avisar(tr, texto, r.tipo === "ok" ? "ok" : "erro");
+          if (r.migrado) migrada(tr, r); else botao.disabled = false;
+        })
+        .catch(function (err) { avisar(tr, err.message || "Não foi possível falar com o C5Facil. Tente de novo.", "erro"); botao.disabled = false; });
+    } else if (botao.classList.contains("nao-migrar") || botao.classList.contains("reabrir")) {
+      var acao = botao.classList.contains("reabrir") ? "reabrir" : "rejeitar";
+      fetch(URL + "/propostas/" + id + "/" + acao, { method: "POST" })
+        .then(sessaoTerminou)
+        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          if (r.tipo !== "ok") { avisar(tr, r.mensagem, "erro"); return; }
+          window.location.reload();
+        })
+        .catch(function (err) { avisar(tr, err.message, "erro"); });
+    } else if (botao.classList.contains("tornar-lider")) {
+      grupo("lider", [id]);
+    } else if (botao.classList.contains("detalhes")) {
+      var painel = document.getElementById("painel-origem"), conteudo = document.getElementById("conteudo-origem");
+      conteudo.textContent = "Carregando…";
+      painel.showModal();
+      fetch(URL + "/propostas/" + id + "/origem").then(function (r) { return r.text(); })
+        .then(function (html) { conteudo.innerHTML = html; })
+        .catch(function () { conteudo.textContent = "Não foi possível carregar agora."; });
+    }
+  });
+  document.getElementById("fechar-origem").addEventListener("click", function () { document.getElementById("painel-origem").close(); });
+
+  function grupo(acao, ids) {
+    salvarPendentes().then(function () {
+      var corpo = new FormData();
+      corpo.append("acao", acao);
+      corpo.append("ids", ids.join(","));
+      return fetch(URL + "/grupo", { method: "POST", body: corpo });
+    })
+      .then(sessaoTerminou)
+      .then(function (r) { return r.json(); })
+      .then(function (r) { if (r.ok) window.location.reload(); else alert(r.mensagem); })
+      .catch(function (err) { alert(err.message || "Não foi possível agora. Tente de novo."); });
+  }
+  document.getElementById("juntar").addEventListener("click", function () {
+    var ids = marcadas();
+    if (ids.length < 2) { alert("Marque pelo menos dois produtos para irem para a mesma família."); return; }
+    grupo("juntar", ids);
+  });
+  document.getElementById("separar").addEventListener("click", function () {
+    var ids = marcadas();
+    if (!ids.length) { alert("Marque os produtos que saem do grupo."); return; }
+    grupo("separar", ids);
+  });
+  window.addEventListener("beforeunload", function () { Object.keys(esperas).forEach(salvar); });
+})();
+</script>
+{% endif %}
+{% endblock %}

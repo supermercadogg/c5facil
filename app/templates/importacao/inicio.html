@@ -1,8 +1,10 @@
 {% extends "base.html" %}
-{% block titulo %}Importação do Varejo Fácil · C5Facil{% endblock %}
+{% block titulo %}Importação manual · C5Facil{% endblock %}
 {% from "_info.html" import info %}
 {% block conteudo %}
-<h1>Importação › Varejo Fácil</h1>
+<h1>Importação › Varejo Fácil › Importação manual</h1>
+<p class="dica">Para guardar o que migrar e o que já foi, use a <a href="/importacao/varejo-facil/lista">Lista de
+  importação</a>. As notas fiscais de entrada (XML) ficam lá.</p>
 <section class="cartao">
   <form method="post">
     <label>Códigos dos produtos no Varejo Fácil{{ info('codigos_vf') }}
@@ -13,50 +15,6 @@
     <button type="submit">Preparar</button>
   </form>
 </section>
-
-<section class="cartao" id="nfe">
-  <h2>Notas fiscais de entrada (XML){{ info('nfe:pasta') }}</h2>
-  <p class="dica">A proposta de cada produto mostra os dados da última nota de entrada dele no Varejo Fácil, lidos do
-    XML da nota na pasta <code>{{ pasta_nfe }}</code> do servidor (pode ter subpastas). O C5Facil só lê os XMLs: não
-    altera nem apaga nenhum. A pasta é lida de novo, só nos arquivos novos ou alterados, a cada lista preparada.</p>
-  {% set lendo = leitura_nfe and leitura_nfe.situacao == 'andamento' %}
-  {% if lendo %}
-    <div class="aviso" id="situacao-nfe" data-andamento="1">Lendo a pasta: <span id="etapa-nfe">{{ leitura_nfe.etapa or 'começando' }}</span>.
-      A página atualiza sozinha quando terminar.</div>
-  {% elif leitura_nfe %}
-    <div class="aviso {{ 'erro' if leitura_nfe.situacao == 'erro' }}">Última leitura em
-      {{ leitura_nfe.concluido_em|data_hora }}: {{ leitura_nfe.mensagem }}</div>
-  {% else %}
-    <p class="dica">A pasta ainda não foi lida.</p>
-  {% endif %}
-  <form method="post" action="/importacao/nfe/ler">
-    <button type="submit" class="secundario" {{ 'disabled' if lendo }}>Ler a pasta de XMLs</button>
-    <span class="dica">{{ indice_nfe.notas }} nota(s) no índice, de {{ indice_nfe.arquivos }} arquivo(s).</span>
-  </form>
-  {% if indice_nfe.problemas %}
-  <details>
-    <summary>Arquivos sem itens para usar ({{ indice_nfe.problemas | length }}{{ '+' if indice_nfe.problemas | length >= 50 }})</summary>
-    <table>
-      <thead><tr><th>Arquivo</th><th>O que houve</th></tr></thead>
-      <tbody>
-      {% for a in indice_nfe.problemas %}
-        <tr><td class="quebra">{{ a.caminho }}</td><td>{{ a.mensagem }}</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </details>
-  {% endif %}
-</section>
-{% if lendo %}
-<script>
-  setInterval(function () {
-    fetch("/importacao/nfe/situacao").then(function (r) { return r.json(); }).then(function (s) {
-      if (s.situacao !== "andamento") { window.location.reload(); return; }
-      document.getElementById("etapa-nfe").textContent = s.etapa || "começando";
-    }).catch(function () {});
-  }, 3000);
-</script>
-{% endif %}
 
 {% if lotes %}
 <h2>Listas anteriores</h2>

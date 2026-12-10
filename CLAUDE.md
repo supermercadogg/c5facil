@@ -38,23 +38,26 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - Para vender no PDV o produto precisa de pelo menos um código com `IndUtilVenda="S"`. Todo código auxiliar do VF da
   unidade (fator 1, EAN ou LITERAL numérico) vai como `E` com `S`. Sem nenhum, o id do VF vai também como código
   interno com `S`, do tipo do parâmetro `codigo_interno_tipo` (B = Interno). O `I` vai sempre com `N`.
-- Código no fornecedor (campo da proposta, só com família nova): a `referencia` do fornecedor principal no VF (com mais
+- Código no fornecedor (campo da proposta): a `referencia` do fornecedor principal no VF (com mais
   de uma, a de quantidade igual à embalagem de compra). Vai como `F` com `N`, na embalagem de compra (1 sem ela), do CNPJ
   do fornecedor principal, sempre pelo `POST /api/v1/Produto/produto-codigo` do CadastrosEstruturais, com `cgcFornecedor`
   = 8 primeiros dígitos. No método `smprodutos`, vai logo depois do produto (`AJUSTES_DO_PRODUTO` em
   `app/importacao/servico.py`); se falhar, o botão "Completar o cadastro" confere e tenta de novo. Não vai pelo
   SMProdutos: o POST do produto e o `codigo-acesso` gravam a raiz com o zero da frente, e a tela do Consinco não acha o
   fornecedor (testado em 01/12/2026). Fornecedor com CPF não leva código F. O Consinco usa esse código para achar o
-  produto na nota do fornecedor.
+  produto na nota do fornecedor. Na família existente (desde 10/12/2026, também no membro de um grupo de família), o F
+  só vai se o fornecedor é da família no Consinco (`familiaFornecedor`, lido ao aprovar), na embalagem de compra dela
+  (`familiaDivisao[].padraoEmbCompra`); se não for, a aprovação é recusada e o operador apaga o código.
 - Tributação dos produtos novos vem do parâmetro `tributacao_padrao` (999, "A DEFINIR"); a Mix Fiscal classifica depois.
 - Origem da mercadoria (Tabela A do CST) é sempre `origem_padrao` = 0 (a loja não trabalha com importados; o `tabelaA`
   do VF não é usado; o campo não aparece na tela). Vai num PATCH da divisão da família logo depois do POST do produto (o POST não aceita).
   Só para família nova.
 - A família do VF é ignorada por completo (nem é lida): ela só agrupa produtos parecidos e não é a família do Consinco.
   Família nova = uma por produto, com o nome igual à descrição do produto no VF, cortada em 35 caracteres (limite do
-  Consinco, conferido nos dois métodos).
+  Consinco, conferido nos dois métodos). A exceção é o grupo de família da Lista de importação (abaixo).
 - Complemento do produto (`complemento` no POST do SMProdutos e do CadastrosEstruturais): até 15 caracteres, em
-  maiúsculas. O VF não tem esse campo, então a proposta vem vazia e o operador preenche se quiser; vazio não vai.
+  maiúsculas. O VF não tem esse campo, então a proposta vem vazia e o operador preenche se quiser; vazio não vai. No
+  grupo de família, é obrigatório e diferente entre os produtos do grupo.
 - Descrição completa: o Consinco monta com nome da família + complemento e ignora a do POST, por isso não há campo na
   tela. Vai `descricaoCompleta` montada igual (`descricao_completa` em `app/importacao/servico.py`; o
   CadastrosEstruturais exige, até 50); na família existente, o nome é lido no Consinco ao aprovar. A descrição
@@ -140,6 +143,21 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   alterados para `nfe_arquivo` e `nfe_item`, e tira do índice os que saíram da pasta. A proposta mostra `xProd`,
   `cProd`, `cEAN`, `cEANTrib`, `NCM` e `CEST`, com avisos de diferença para o VF (também referência ≠ `cProd`). Só para
   conferência: nada é gravado a partir deles.
+- Lista de importação (`app/lista/`, `/importacao/varejo-facil/lista`; desenho em `docs/lista-importacao.md`): o que
+  migrar do VF e o que já foi. É um lote permanente (`lote.tipo = "lista"`), um por fonte, e cada produto é uma proposta
+  dele, uma vez só. Os códigos entram colados, como na Importação manual (`/importacao/varejo-facil/manual`, a tela de
+  antes). "Migrado" vem sempre do Consinco (código `I`): na preparação, no botão "Conferir no Consinco" e quando a
+  Importação manual grava o mesmo produto (`marcar_na_lista` em `app/importacao/servico.py`). O que já está no Consinco
+  também é lido no VF, para a lista mostrar os dados. Item migrado ou com escrita em andamento não sai da lista.
+  - "Migrar marcados" relê no VF e confere no Consinco os marcados e abre a planilha de revisão (até 50 itens, com os
+    grupos inteiros). Cada linha tem o seu "Aprovar", que grava só ela por `aprovar_e_gravar`, como a proposta de um
+    item. O que o operador edita fica em `proposta.rascunho` (só no C5Facil; a tela de um item também usa), e a
+    aprovação limpa o rascunho.
+  - Grupo de família ("Mesma família"): o líder cria a família nova; os membros (`familia_de` = chave do líder no
+    rascunho) entram como família existente, com o número lido no Consinco pelo código `I` do líder ao aprovar, e só
+    depois que ele está lá. Os campos da família só se editam no líder. O membro confere no Consinco se outro produto já
+    tem a mesma descrição completa (`GET /api/v1/Produto?DescricaoCompleta=`, filtro ainda não testado no Postman; a
+    comparação é refeita no C5Facil). O membro não é aprovado pela tela de um item.
 - Novas fontes (CSV, XLS, SysPDV, outro Consinco) implementam o protocolo em `app/fontes/base.py`
   e reaproveitam o mesmo pipeline de propostas.
 
@@ -149,6 +167,7 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - `app/fontes/` — fontes de produtos normalizadas para o pipeline.
 - `app/importacao/` — prepara propostas de cadastro e grava a versão aprovada (`fornecedor.py`: cadastro do fornecedor;
   `estruturais.py`: cadastro do produto pelo CadastrosEstruturais; `natureza.py`: natureza da receita).
+- `app/lista/` — Lista de importação: adicionar, deletar, conferir, grupo de família, planilha e aprovação de uma linha.
 - `app/precos/` — compara preços Consinco × fonte e grava os aprovados.
 - `app/listagem/` — sincroniza a cópia de famílias e produtos do Consinco e monta as linhas da listagem.
 - `app/nfe/` — lê os XMLs das NF-e de entrada (`xml.py`), mantém o índice e cruza com a última entrada do VF
@@ -160,6 +179,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - `docs/pendencias.md` — dúvidas abertas que dependem de testes no Postman.
 - `docs/analise-cadastral.md` — desenho do módulo de análise cadastral (críticas por regra e pelo Claude; ainda não
   implementado). Decisões combinadas com a equipe: parta delas e não reabra o que já foi decidido.
+- `docs/lista-importacao.md` — desenho da Lista de importação (o que migrar e o que já foi, planilha de revisão,
+  grupo de família; implementado em 10/12/2026). Mesmas regras: parta das decisões e não reabra o que já foi decidido.
 - `docs/testes-postman/` — requisições e respostas reais do Consinco e do VF; use como referência de formato.
 
 ## Comandos
