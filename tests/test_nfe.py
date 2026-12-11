@@ -397,3 +397,35 @@ def test_tela_de_importacao_le_a_pasta(cliente, tmp_path):
     assert r.status_code == 303
     tela = esperar(cliente, "/importacao/varejo-facil/lista", 'id="situacao-nfe"').text
     assert "1 nota(s) no índice, de 2 arquivo(s)" in tela and "estragado.xml" in tela and "Não é um XML válido" in tela
+
+
+# --- fornecedor sugerido na proposta: o da nota mais recente ---
+
+async def test_proposta_sugere_o_fornecedor_da_nota_mais_recente(fabrica, s, tmp_path):
+    from app.importacao.servico import fornecedor_proposto
+    from app.parametros import carregar
+
+    params = await carregar(s)
+    principal = {"fornecedor_cnpj": NORSA, "codigo_fornecedor": "777"}  # o principal do VF, como era antes
+    (tmp_path / "nov.xml").write_bytes(nfe_xml(chave_nova(1), det(1, cprod="00777"), emissao="2026-11-20"))
+    (tmp_path / "x.xml").write_bytes(nfe_xml(chave_nova(3), det(7, cprod="X-55"), cnpj=ESTRANHO,
+                                             emitente="DISTRIBUIDORA X", emissao="2026-11-25"))
+    await ler(fabrica, tmp_path)
+    lista = [{**LISTA[0], "referencias": [{"codigo": "777", "unidade": "CX", "quantidade": 12.0}]}]
+
+    # A nota mais recente é a da DISTRIBUIDORA X, que nem está na lista do VF: o código é o do produto na nota.
+    item = produto(nota_vf(1, OUTRA, emissao="2026-10-01"), fornecedores=lista, **principal)
+    assert await fornecedor_proposto(s, item, params) == {"fornecedor_cnpj": ESTRANHO, "codigo_fornecedor": "X-55"}
+
+    # Nota mais recente no VF sem o XML na pasta: o CNPJ dela e a referência do fornecedor na embalagem de compra.
+    lista_at = [*lista, {"id": 20, "documento": ATACADAO, "nome": "ATACADAO SA", "principal": False,
+                         "referencias": [{"codigo": "AT-1", "unidade": "UN", "quantidade": 1.0},
+                                         {"codigo": "AT-6", "unidade": "CX", "quantidade": 6.0}]}]
+    item = produto(nota_vf(9, chave_nova(9), fornecedor=20, documento=ATACADAO, emissao="2026-12-01"),
+                   fornecedores=lista_at, qtd_compra=6.0, **principal)
+    assert await fornecedor_proposto(s, item, params) == {"fornecedor_cnpj": ATACADAO, "codigo_fornecedor": "AT-6"}
+
+    # Sem nota nenhuma (nem no VF nem na pasta): o fornecedor principal do VF.
+    item = ItemFonte(chave="5", descricao="OUTRO", eans=["7890000000005"], entradas={"fornecedores": LISTA, "notas": []},
+                     **principal)
+    assert await fornecedor_proposto(s, item, params) == principal

@@ -11,7 +11,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - **O Consinco é a verdade.** Consulte o Consinco antes de decidir. O banco local guarda só fluxo de trabalho
   (lotes, propostas, auditoria, configuração) e nunca é fonte de cadastro. As exceções são as tabelas `catalogo_*`,
   cópia do Consinco só para a tela de listagem, e `nfe_*`, índice dos XMLs das notas de entrada só para a proposta
-  mostrar os dados do fornecedor: nenhuma decisão de gravação lê delas.
+  mostrar os dados do fornecedor e sugerir o CNPJ e o código no fornecedor (o operador confere na tela): nenhuma
+  decisão de gravação lê delas.
 - **Fontes externas são somente leitura.** O conector do VF bloqueia tudo que não for GET (exceto o login).
   Nunca adicione rota de escrita no VF. A pasta de XMLs das NF-e é montada só para leitura: nunca altere, mova ou
   apague um XML.
@@ -49,9 +50,13 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   POST dele. O Consinco também recusa código repetido (testado em 10/12/2026: 400 com `ORA-00001 ... MAP_PRODCODIGOPK`, e
   o POST do SMProdutos é desfeito inteiro). Se a recusa vier, o C5Facil procura qual é o código (`_codigo_repetido`):
   EAN vira Inconsistente; outro (ex.: o interno `B`) fica Recusado, com o código e o produto dono dele.
-- Código no fornecedor (campo da proposta): a `referencia` do fornecedor principal no VF (com mais
-  de uma, a de quantidade igual à embalagem de compra). Vai como `F` com `N`, na embalagem de compra (1 sem ela), do CNPJ
-  do fornecedor principal, sempre pelo `POST /api/v1/Produto/produto-codigo` do CadastrosEstruturais, com `cgcFornecedor`
+- Fornecedor e código no fornecedor (campos da proposta, desde 11/12/2026): os da nota de entrada mais recente do
+  produto (`fornecedor_proposto` em `app/importacao/servico.py`; o primeiro bloco de "Dados do fornecedor", abaixo), na
+  Lista de importação e na Importação manual. Com o XML na pasta, o código é o `cProd` do item na nota; sem ele (nota só
+  no VF), a `referencia` desse fornecedor no VF (com mais de uma, a de quantidade igual à embalagem de compra). Sem nota
+  nenhuma, o fornecedor principal do VF e a `referencia` dele, como antes. Fornecedor com CPF vai sem código. É só
+  sugestão: a aprovação grava o que está na tela. O código vai como `F` com `N`, na embalagem de compra (1 sem ela), do
+  CNPJ do campo, sempre pelo `POST /api/v1/Produto/produto-codigo` do CadastrosEstruturais, com `cgcFornecedor`
   = 8 primeiros dígitos. No método `smprodutos`, vai logo depois do produto (`AJUSTES_DO_PRODUTO` em
   `app/importacao/servico.py`); se falhar, o botão "Completar o cadastro" confere e tenta de novo. Não vai pelo
   SMProdutos: o POST do produto e o `codigo-acesso` gravam a raiz com o zero da frente, e a tela do Consinco não acha o
@@ -152,8 +157,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   8 dígitos ou mais). Os blocos vêm pela data de emissão da nota, a mais recente primeiro (na mesma data, o principal,
   depois os outros da lista e os de fora dela; sem nota, por último). O botão "Ler a pasta de XMLs" (e cada lista preparada, depois da preparação) lê só os arquivos novos ou
   alterados para `nfe_arquivo` e `nfe_item`, e tira do índice os que saíram da pasta. A proposta mostra `xProd`,
-  `cProd`, `cEAN`, `cEANTrib`, `NCM` e `CEST`, com avisos de diferença para o VF (também referência ≠ `cProd`). Só para
-  conferência: nada é gravado a partir deles.
+  `cProd`, `cEAN`, `cEANTrib`, `NCM` e `CEST`, com avisos de diferença para o VF (também referência ≠ `cProd`). Fora a
+  sugestão do fornecedor e do código no fornecedor (acima), só para conferência: nada é gravado a partir deles.
 - Lista de importação (`app/lista/`, `/importacao/varejo-facil/lista`; desenho em `docs/lista-importacao.md`): o que
   migrar do VF e o que já foi. É um lote permanente (`lote.tipo = "lista"`), um por fonte, e cada produto é uma proposta
   dele, uma vez só. Os códigos entram colados, como na Importação manual (`/importacao/varejo-facil/manual`, a tela de

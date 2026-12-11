@@ -194,12 +194,18 @@ CAMPOS: dict[str, dict] = {
         "consinco": [],
     },
     "fornecedor_cnpj": {
-        "vf": [(VF_FORNECEDORES, "fornecedorId"), (VF_FORNECEDOR, "numeroDoDocumento")],
+        "vf": [(VF_NOTAS, "documentoDaPessoa (da nota mais recente)"),
+               (VF_FORNECEDORES, "fornecedorId (nivel = PRINCIPAL, só sem nota)"), (VF_FORNECEDOR, "numeroDoDocumento")],
+        "xml": [(X_EMITENTE, "CNPJ (da nota mais recente com o produto)")],
         "consinco": _c("dadosFamilia.fornecedores[0].cnpj", "dadosFamilia.fornecedores[0].fornecedorPrincipal = S"),
-        "obs": "Família nova: o fornecedor principal dela. Família existente: só o do código no fornecedor (F).",
+        "obs": "Sugestão: o fornecedor da nota de entrada mais recente do produto (XML da pasta ou entrada do VF, o "
+               "primeiro bloco de Dados do fornecedor); sem nota, o principal do VF. Família nova: o fornecedor "
+               "principal dela. Família existente: só o do código no fornecedor (F).",
     },
     "codigo_fornecedor": {
-        "vf": [(VF_FORNECEDORES, "referencia (nivel = PRINCIPAL; com mais de uma, a de quantidade = itensEmbalagem)")],
+        "vf": [(VF_FORNECEDORES, "referencia do fornecedor da nota mais recente, quando o XML não está na pasta "
+                                 "(sem nota, a do PRINCIPAL; com mais de uma, a de quantidade = itensEmbalagem)")],
+        "xml": [(X_ITEM, "cProd (do item na nota mais recente)")],
         "consinco": [(C_CODIGO + "?CodigoAcesso={codigo}&TipoCodigo=F", "idProduto, cgcFornecedor (confere antes)"),
                      *_c("codigoAcesso", "tipoCodigo = F", "indUtilVenda = N", "qtdPorEmbalagem (= embalagem de compra)",
                          "cgcFornecedor (8 primeiros dígitos do CNPJ do principal)",

@@ -26,6 +26,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ### Mudado
 
+- A proposta sugere o CNPJ e o código no fornecedor da nota de entrada mais recente do produto, e não mais do
+  fornecedor principal do Varejo Fácil (Lista de importação e Importação manual). Com o XML na pasta, o código é o do
+  produto na nota (`cProd`); sem ele, a referência desse fornecedor no Varejo Fácil. Sem nota nenhuma, continua o
+  fornecedor principal.
 - Código de um produto que já está na lista (ex.: o EAN de um produto colado também pelo id) é ignorado: sai da lista
   na preparação, e os outros itens seguem. Antes ficava como "Repetido na lista". Vale para a Lista de importação, a
   Importação manual e a sincronização de preços. Se isso só aparece ao abrir o item, a tela abre o item que já estava.

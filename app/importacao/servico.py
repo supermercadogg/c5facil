@@ -15,6 +15,7 @@ from app.conectores.consinco import SessaoConsinco
 from app.conectores.erros import ErroConector, FalhaGeral, ResultadoIncerto, SessaoExpirada
 from app.fontes.base import FonteProdutos, ItemFonte, item_de
 from app.importacao import estruturais, natureza
+from app.nfe import repositorio as nfe
 from app.parametros import carregar, equivalente
 from app.precos import servico as precos
 
@@ -460,8 +461,7 @@ async def campos_da_fonte(s: AsyncSession, proposta: m.Proposta, fonte: FontePro
         "embalagem_sigla": unidade or params["embalagem_sigla_padrao"],
         "embalagem_compra_sigla": "",
         "embalagem_compra_qtd": "",
-        "fornecedor_cnpj": item.fornecedor_cnpj or params["fornecedor_cnpj_padrao"],
-        "codigo_fornecedor": codigo_fornecedor_proposto(item),
+        **await fornecedor_proposto(s, item, params),
         **csts_da_fonte(item, params),
     }
     # A natureza da receita do VF, na tabela do CST de saída (vazio se o código não decide sozinho).
@@ -473,8 +473,42 @@ async def campos_da_fonte(s: AsyncSession, proposta: m.Proposta, fonte: FontePro
     return campos
 
 
+async def fornecedor_proposto(s: AsyncSession, item: ItemFonte, params: dict) -> dict:
+    """CNPJ e código no fornecedor sugeridos: os da nota de entrada mais recente do produto (a primeira dos blocos de
+    fornecedores da proposta, que vêm pela data de emissão). Com o XML, o código é o do produto na nota (cProd); sem
+    ele, a referência desse fornecedor no VF. Sem nota nenhuma, o fornecedor principal do VF, como antes. É só a
+    sugestão: o operador confere na tela, e a aprovação grava o que está nela (não lê as notas)."""
+    notas = await nfe.dos_fornecedores(s, item)
+    for bloco in notas["fornecedores"]:
+        documento = documento_valido(bloco["documento"])
+        if not bloco["nota"] or not documento:
+            continue
+        codigo = ""
+        if len(documento) == 14:  # o código F só vale com CNPJ
+            if bloco["estado"] == "achado":
+                codigo = str((bloco["item"] or {}).get("codigo") or "").strip()
+            else:
+                codigo = _referencia_da_embalagem(bloco["referencias"], item.qtd_compra)
+        return {"fornecedor_cnpj": documento, "codigo_fornecedor": codigo}
+    return {"fornecedor_cnpj": item.fornecedor_cnpj or params["fornecedor_cnpj_padrao"],
+            "codigo_fornecedor": codigo_fornecedor_proposto(item)}
+
+
+def _referencia_da_embalagem(referencias: list[dict], qtd_compra) -> str:
+    """Com mais de uma referência no fornecedor, a de quantidade igual à embalagem de compra (como no principal)."""
+    def quantidade(r):
+        try:
+            return float(str(r.get("quantidade") or "").replace(",", "."))
+        except ValueError:
+            return None
+    validas = [r for r in referencias if str(r.get("codigo") or "").strip()]
+    escolhida = next((r for r in validas if quantidade(r) == (qtd_compra or 1)), validas[0] if validas else None)
+    return str(escolhida["codigo"]).strip() if escolhida else ""
+
+
 def codigo_fornecedor_proposto(item) -> str:
-    """O código do produto no fornecedor principal, que vai como código tipo F. Só com CNPJ: o Consinco grava o
+    """O código do produto no fornecedor principal do VF (sugestão quando o produto não tem nota de entrada), que vai
+    como código tipo F. Só com CNPJ: o Consinco grava o
     código F com a raiz do CNPJ. As propostas preparadas antes de 30/11/2026 guardam a referência só nos detalhes."""
     if len(item.fornecedor_cnpj or "") != 14:
         return ""
