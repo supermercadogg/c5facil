@@ -187,9 +187,9 @@
 
   var situacao = document.getElementById("situacao-sinc");
   if (situacao) {
-    setInterval(function () {
+    var relogio = setInterval(function () {
       fetch("/listagem/situacao").then(function (r) { return r.json(); }).then(function (s) {
-        if (s.situacao !== "andamento") { window.location.reload(); return; }
+        if (s.situacao !== "andamento") { clearInterval(relogio); window.location.reload(); return; }
         document.getElementById("etapa-sinc").textContent = s.etapa;
       }).catch(function () {});
     }, 3000);

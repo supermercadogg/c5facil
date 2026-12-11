@@ -35,9 +35,9 @@
 </section>
 {% if lendo %}
 <script>
-  setInterval(function () {
+  var relogio = setInterval(function () {
     fetch("/importacao/nfe/situacao").then(function (r) { return r.json(); }).then(function (s) {
-      if (s.situacao !== "andamento") { window.location.reload(); return; }
+      if (s.situacao !== "andamento") { clearInterval(relogio); window.location.reload(); return; }
       document.getElementById("etapa-nfe").textContent = s.etapa || "começando";
     }).catch(function () {});
   }, 3000);

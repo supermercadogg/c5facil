@@ -39,10 +39,11 @@
     Consinco: <span id="feitos">{{ aguardando.feitos }}</span> de {{ aguardando.total }}. A planilha abre sozinha quando
     terminar. Nada é gravado.</div>
   <script>
-    setInterval(function () {
+    // Recarrega uma vez só: a planilha demora para montar, e outro pedido no meio dela prendia o servidor.
+    var relogio = setInterval(function () {
       var tarefa = document.getElementById("aguardando").dataset.tarefa;
       fetch("{{ URL }}/tarefas/" + tarefa).then(function (r) { return r.json(); }).then(function (t) {
-        if (t.situacao !== "andamento") { window.location.reload(); return; }
+        if (t.situacao !== "andamento") { clearInterval(relogio); window.location.reload(); return; }
         document.getElementById("feitos").textContent = t.feitos;
       }).catch(function () {});
     }, 2000);
