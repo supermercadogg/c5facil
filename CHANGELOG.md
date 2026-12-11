@@ -29,6 +29,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ### Mudado
 
+- Lista de importação: a coluna "Família" virou "Grupo de família" e fica vazia no item migrado, que já mostra a
+  família em "Família no Consinco".
 - A proposta sugere o CNPJ e o código no fornecedor da nota de entrada mais recente do produto, e não mais do
   fornecedor principal do Varejo Fácil (Lista de importação e Importação manual). Com o XML na pasta, o código é o do
   produto na nota (`cProd`); sem ele, a referência desse fornecedor no Varejo Fácil. Sem nota nenhuma, continua o

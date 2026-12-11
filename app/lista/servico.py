@@ -552,9 +552,8 @@ def _texto_familia(p: m.Proposta, por_chave: dict[str, m.Proposta], membros: dic
     if (p.situacao in (m.NAO_ENCONTRADO, m.REPETIDO, m.INCONSISTENTE)
             or (p.situacao == m.PENDENTE and p.dados_fonte is None)):
         return ""
-    if p.situacao in MIGRADOS:
-        familia = familia_no_consinco(p)
-        return f"família {familia}" if familia else "no Consinco"
+    if p.situacao in MIGRADOS:  # a família dele está na coluna "Família no Consinco"
+        return ""
     if lider := lider_de(p):
         do_lider = por_chave.get(lider)
         if do_lider is not None and do_lider.situacao in MIGRADOS:
@@ -632,7 +631,7 @@ COLUNAS = [
     ("fora_de_linha", "Fora de linha", "texto", "vf:foraDeLinha"),
     ("data_inclusao", "Inclusão no VF", "data", "vf:dataInclusao"),
     ("data_alteracao", "Alteração no VF", "data", "vf:dataAlteracao"),
-    ("familia", "Família", "texto", "lista_imp:familia"),
+    ("familia", "Grupo de família", "texto", "lista_imp:familia"),
     ("produto_consinco", "Produto no Consinco", "numero", "lista_imp:produto_consinco"),
     ("familia_consinco", "Família no Consinco", "numero", "lista_imp:familia_consinco"),
     ("lido_em", "Lido do VF em", "data", "lista_imp:lido_em"),

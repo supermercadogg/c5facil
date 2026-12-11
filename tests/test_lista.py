@@ -54,6 +54,7 @@ async def test_adicionar_nao_repete_e_confere_no_consinco(s, fabrica, vf, fake_v
     assert lista.situacao(itens["2"]) == "migrado" and itens["2"].id_familia == 8
     linhas = {l["chave"]: l for l in lista.linhas(await lista.propostas(s, lote), False)}
     assert linhas["2"]["situacao"] == "Migrado" and linhas["2"]["familia_consinco"] == 8
+    assert linhas["2"]["familia"] == "" and linhas["1"]["familia"] == "nova"  # migrado: só em "Família no Consinco"
     assert linhas["1"]["descricao"] == "ARROZ" and linhas["3"]["situacao"] == "Não lido"
     assert linhas["2"]["descricao"] == "FEIJAO"  # o que já está no Consinco também mostra os dados do VF
     assert fake_consinco.escritas == []

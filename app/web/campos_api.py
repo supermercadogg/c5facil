@@ -566,7 +566,9 @@ _LISTA_IMP = {
                  "ajuste depois do produto não gravou; Inconsistente = um EAN dele já é de outro produto no "
                  "Consinco, sem o código de transição."),
     "familia": ([], [(C_CODIGO, "idFamilia (do líder, pelo código de transição dele)")],
-                "nova = cria a sua família; num grupo, o líder cria e os outros entram na família dele."),
+                "Para onde vai o produto ainda não migrado. nova = cria a sua família; num grupo, o líder cria e os "
+                "outros entram na família dele; família N = família existente escolhida na proposta. Vazio no "
+                "migrado: a família dele está em \"Família no Consinco\"."),
     "produto_consinco": ([], [(C_CODIGO, "idProduto (tipoCodigo = I)")], ""),
     "familia_consinco": ([], [(C_CODIGO, "idFamilia (tipoCodigo = I)")], ""),
     "lido_em": ([(VF_PRODUTO, "(data da leitura)")], [], "Última leitura do produto no Varejo Fácil."),

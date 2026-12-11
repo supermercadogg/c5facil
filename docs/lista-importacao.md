@@ -99,7 +99,7 @@ A lista fica em dia com o Consinco de três formas:
 - **Colunas do quadro "Como está no Varejo Fácil":** código, descrição, descrição reduzida, códigos de barras, unidade,
   balança, NCM, CEST, PIS, COFINS, natureza da receita, fornecedor, preço, código interno, fora de linha, data de
   inclusão e data de alteração.
-- **Colunas a mais:** situação, família (ver [Grupo de família](#grupo-de-família)), produto e família no Consinco,
+- **Colunas a mais:** situação, grupo de família (ver [Grupo de família](#grupo-de-família)), produto e família no Consinco,
   quando foi lido do VF, e quem adicionou e quando.
 - **Seleção:** uma caixa por linha e "marcar todos os filtrados" (por exemplo, todos de um fornecedor).
 - **Botões para os marcados:** Migrar, Deletar, Conferir no Consinco e Ler de novo do VF.
@@ -144,8 +144,8 @@ Produtos que vão para a mesma família nova, como os tamanhos de uma sandália 
 
 ### Na lista
 
-- **Coluna "Família":** "nova", "cria a família de 4 produtos", "na família do VF 2810 (aguardando)", "família 112" e,
-  depois de migrado, o número da família no Consinco.
+- **Coluna "Grupo de família":** "nova", "cria a família de 4 produtos", "na família do VF 2810 (aguardando)" ou
+  "família 112". Fica vazia no item migrado, porque a família dele já está em "Família no Consinco" (desde 11/12/2026).
 - **Ordem:** os produtos do grupo ficam juntos, o líder primeiro.
 - **Ao migrar:** se um membro for marcado, o grupo inteiro vai para a planilha. Nunca aparece membro sem o líder.
 
