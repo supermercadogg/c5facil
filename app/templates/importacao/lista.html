@@ -36,6 +36,7 @@
     <input type="search" id="busca-rapida" placeholder="Digite parte de qualquer coluna: código, descrição, NCM, fornecedor…" autocomplete="off">
   </label>
   <button type="button" class="secundario" id="limpar-filtros">Limpar filtros</button>
+  <button type="button" class="secundario" id="botao-colunas">Colunas…</button>
   <span id="contagem" class="dica" aria-live="polite"></span>
 </div>
 <nav class="filtros" id="filtro-situacao" aria-label="Filtrar pela situação"></nav>
@@ -92,6 +93,7 @@
 
 {% include "importacao/_nfe.html" %}
 
+<script src="/static/colunas.js"></script>
 <script>
 (function () {
   var URL = "/importacao/varejo-facil/lista";
@@ -107,6 +109,20 @@
   var reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   var linhas = [], visiveis = [], pagina = 0, ordem = { chave: null, direcao: 1 };
   var marcados = new Set(), situacaoEscolhida = "";
+  var arranjo = ArranjoDeColunas({
+    tabela: document.getElementById("listagem"),
+    chave: "c5facil.colunas.lista",
+    fixas: ["chave"],
+    botao: document.getElementById("botao-colunas"),
+    aoMudar: function (escondidasAgora) {
+      if (!escondidasAgora.length) { mostrar(); return; }
+      if (escondidasAgora.indexOf(ordem.chave) >= 0) {  // ordenada por uma coluna que sumiu: volta à ordem padrão
+        ordem = { chave: null, direcao: 1 };
+        cabecalhos.forEach(function (th) { th.setAttribute("aria-sort", "none"); });
+      }
+      aplicar();  // o filtro da coluna escondida foi limpo
+    }
+  });
 
   function normal(texto) {
     return String(texto).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -209,7 +225,7 @@
   function mostrar() {
     var paginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
     pagina = Math.min(pagina, paginas - 1);
-    var fragmento = document.createDocumentFragment();
+    var fragmento = document.createDocumentFragment(), naTela = arranjo.visiveis(colunas);
     visiveis.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA).forEach(function (l) {
       var tr = document.createElement("tr");
       if (marcados.has(l.bruta.id)) tr.className = "marcada";
@@ -225,12 +241,12 @@
       });
       td.appendChild(caixa);
       tr.appendChild(td);
-      colunas.forEach(function (c) { tr.appendChild(celula(l, c)); });
+      naTela.forEach(function (c) { tr.appendChild(celula(l, c)); });
       fragmento.appendChild(tr);
     });
     if (!visiveis.length) {
       var tr = document.createElement("tr"), td = document.createElement("td");
-      td.colSpan = colunas.length + 1;
+      td.colSpan = naTela.length + 1;
       td.textContent = linhas.length ? "Nenhum item com esses filtros." : "A lista está vazia. Clique em “Adicionar códigos…”.";
       tr.appendChild(td);
       fragmento.appendChild(tr);

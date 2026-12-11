@@ -212,3 +212,14 @@ table.planilha .aviso-linha { display: block; font-size: .74rem; color: var(--al
 table.planilha .salvo { font-size: .72rem; color: var(--suave); }
 .painel-origem { width: min(760px, calc(100vw - 32px)); }
 .painel-origem .conteudo { max-height: 70vh; overflow: auto; }
+/* Colunas da Lista de importacao e da Listagem: esconder, arrastar e painel (app/static/colunas.js) */
+table.listagem th[hidden] { display: none; }
+table.listagem .alca { cursor: grab; color: var(--suave); padding-right: 4px; user-select: none; font-weight: normal; }
+table.listagem th.arrastando { opacity: .5; }
+table.listagem th.soltar-antes { box-shadow: inset 3px 0 0 var(--primaria); }
+table.listagem th.soltar-depois { box-shadow: inset -3px 0 0 var(--primaria); }
+.painel-colunas { width: min(440px, calc(100vw - 32px)); }
+.lista-colunas { list-style: none; padding: 0; margin: 8px 0; max-height: 55vh; overflow-y: auto; }
+.lista-colunas li { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid var(--borda); }
+.lista-colunas label.opcao { flex: 1; margin: 0; }
+.lista-colunas button { padding: 1px 9px; }

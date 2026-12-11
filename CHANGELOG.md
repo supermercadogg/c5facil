@@ -9,6 +9,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ### Adicionado
 
+- Colunas da Lista de importação e da Listagem de produtos e famílias: o botão "Colunas…" escolhe quais aparecem e
+  muda a ordem pelas setas, e também dá para arrastar a coluna pelo ⋮⋮ do título. A escolha fica no navegador de cada
+  pessoa. Ao esconder uma coluna, o filtro dela é limpo; a busca rápida continua procurando nas colunas escondidas.
 - Lista de importação (Importação › Varejo Fácil › Listagem): guarda no C5Facil o que migrar do Varejo Fácil e o que já
   foi, cada produto uma vez só, com os dados do Varejo Fácil em colunas, busca, filtros e seleção de vários itens.
   "Migrado" vem do Consinco, pelo código de transição. Botões para conferir no Consinco, ler de novo no Varejo Fácil e

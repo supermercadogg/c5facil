@@ -34,6 +34,7 @@
     <input type="search" id="busca-rapida" placeholder="Digite parte de qualquer coluna: nome, código, NCM, fornecedor…" autocomplete="off">
   </label>
   <button type="button" class="secundario" id="limpar-filtros">Limpar filtros</button>
+  <button type="button" class="secundario" id="botao-colunas">Colunas…</button>
   <span id="contagem" class="dica" aria-live="polite"></span>
 </div>
 <p class="dica">Clique no título de uma coluna para ordenar (de novo, inverte). Nos filtros das colunas, comece com
@@ -62,6 +63,7 @@
   <button type="button" class="secundario" id="pagina-seguinte">Próxima ›</button>
 </div>
 
+<script src="/static/colunas.js"></script>
 <script>
 (function () {
   var POR_PAGINA = 100;
@@ -73,6 +75,20 @@
   var ordenador = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
   var reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   var linhas = [], visiveis = [], pagina = 0, ordem = { chave: null, direcao: 1 };
+  var arranjo = ArranjoDeColunas({
+    tabela: document.getElementById("listagem"),
+    chave: "c5facil.colunas.listagem",
+    fixas: ["produto"],
+    botao: document.getElementById("botao-colunas"),
+    aoMudar: function (escondidasAgora) {
+      if (!escondidasAgora.length) { mostrar(); return; }
+      if (escondidasAgora.indexOf(ordem.chave) >= 0) {  // ordenada por uma coluna que sumiu: volta à ordem padrão
+        ordem = { chave: null, direcao: 1 };
+        cabecalhos.forEach(function (th) { th.setAttribute("aria-sort", "none"); });
+      }
+      aplicar();  // o filtro da coluna escondida foi limpo
+    }
+  });
 
   function normal(texto) {
     return String(texto).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -124,10 +140,10 @@
   function mostrar() {
     var paginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
     pagina = Math.min(pagina, paginas - 1);
-    var fragmento = document.createDocumentFragment();
+    var fragmento = document.createDocumentFragment(), naTela = arranjo.visiveis(colunas);
     visiveis.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA).forEach(function (l) {
       var tr = document.createElement("tr");
-      colunas.forEach(function (c) {
+      naTela.forEach(function (c) {
         var td = document.createElement("td");
         td.textContent = l.texto[c.chave];
         if (c.tipo === "numero") td.className = "numero";
@@ -137,7 +153,7 @@
     });
     if (!visiveis.length) {
       var tr = document.createElement("tr"), td = document.createElement("td");
-      td.colSpan = colunas.length;
+      td.colSpan = naTela.length;
       td.textContent = linhas.length ? "Nenhuma linha com esses filtros." : "Nada sincronizado ainda.";
       tr.appendChild(td);
       fragmento.appendChild(tr);
