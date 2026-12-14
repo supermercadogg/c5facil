@@ -7,11 +7,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ## Não lançado
 
+## 0.2.0 - 2026-12-14
+
+A Lista de importação guarda no C5Facil o que migrar do Varejo Fácil e o que já foi, com a planilha de revisão para
+vários itens e o grupo de família. Continua valendo: nada é gravado no Consinco sem a aprovação do operador, linha a
+linha.
+
 ### Adicionado
 
-- Colunas da Lista de importação e da Listagem de produtos e famílias: o botão "Colunas…" escolhe quais aparecem e
-  muda a ordem pelas setas, e também dá para arrastar a coluna pelo ⋮⋮ do título. A escolha fica no navegador de cada
-  pessoa. Ao esconder uma coluna, o filtro dela é limpo; a busca rápida continua procurando nas colunas escondidas.
 - Lista de importação (Importação › Varejo Fácil › Listagem): guarda no C5Facil o que migrar do Varejo Fácil e o que já
   foi, cada produto uma vez só, com os dados do Varejo Fácil em colunas, busca, filtros e seleção de vários itens.
   "Migrado" vem do Consinco, pelo código de transição. Botões para conferir no Consinco, ler de novo no Varejo Fácil e
@@ -20,38 +23,55 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
   sozinha, no botão Aprovar dela, e o que foi editado fica salvo como rascunho.
 - Grupo de família: vários produtos na mesma família nova. O primeiro cria a família, e os outros entram nela depois,
   com o número lido no Consinco. A planilha sugere o nome da família e os complementos.
+- Colunas da Lista de importação e da Listagem de produtos e famílias: o botão "Colunas…" escolhe quais aparecem e
+  muda a ordem pelas setas, e também dá para arrastar a coluna pelo ⋮⋮ do título. A escolha fica no navegador de cada
+  pessoa. Ao esconder uma coluna, o filtro dela é limpo; a busca rápida continua procurando nas colunas escondidas.
 - Situação "Inconsistente": o produto não está no Consinco pelo código de transição, mas um EAN dele já é de outro
   produto de lá (cadastrado na tela sem o código de transição). A causa aparece no item, e o operador resolve na tela do
   Consinco. Conferido ao preparar, no "Conferir no Consinco", ao abrir a proposta e ao aprovar (a aprovação é recusada
   enquanto o conflito existir; no método `estruturais`, isso evita criar a família e o produto sem o EAN).
 - Quando o Consinco recusa o produto por código repetido (`ORA-00001` em `MAP_PRODCODIGOPK`), a mensagem diz qual é o
   código e de que produto ele é, no lugar do erro do banco de dados. Se for um EAN, o item fica Inconsistente.
+- Desenho do módulo de Análise cadastral (`docs/analise-cadastral.md`), com as decisões da equipe. Ainda não
+  implementado.
 
 ### Mudado
 
-- Lista de importação: a coluna "Família no Consinco" mostra o nome da família embaixo do número, em letra pequena.
-  A busca rápida também acha pelo nome.
+- A tela de antes virou Importação › Varejo Fácil › Importação manual (`/importacao/varejo-facil/manual`); o endereço
+  antigo leva para ela. O quadro das notas fiscais de entrada (XML) foi para a Lista de importação.
 - Item migrado também é conferido de novo no Consinco, no "Conferir no Consinco" da lista e ao abrir a proposta.
   Se o código de transição saiu do produto na tela do Consinco, o item volta a pendente (ou fica Inconsistente, se um
   EAN dele ainda está noutro produto); se foi para outro produto, passa a apontar para ele.
-- Lista de importação: a coluna "Família" virou "Grupo de família" e fica vazia no item migrado, que já mostra a
-  família em "Família no Consinco".
 - A proposta sugere o CNPJ e o código no fornecedor da nota de entrada mais recente do produto, e não mais do
   fornecedor principal do Varejo Fácil (Lista de importação e Importação manual). Com o XML na pasta, o código é o do
   produto na nota (`cProd`); sem ele, a referência desse fornecedor no Varejo Fácil. Sem nota nenhuma, continua o
   fornecedor principal.
+- O código no fornecedor (tipo `F`) também vai com família existente, se o fornecedor é da família no Consinco.
 - Código de um produto que já está na lista (ex.: o EAN de um produto colado também pelo id) é ignorado: sai da lista
   na preparação, e os outros itens seguem. Antes ficava como "Repetido na lista". Vale para a Lista de importação, a
   Importação manual e a sincronização de preços. Se isso só aparece ao abrir o item, a tela abre o item que já estava.
-- A tela de antes virou Importação › Varejo Fácil › Importação manual (`/importacao/varejo-facil/manual`); o endereço
-  antigo leva para ela. O quadro das notas fiscais de entrada (XML) foi para a Lista de importação.
-- O código no fornecedor (tipo `F`) também vai com família existente, se o fornecedor é da família no Consinco.
+- Lista de importação: a coluna "Família" virou "Grupo de família" e fica vazia no item migrado; a coluna "Família no
+  Consinco" mostra o nome da família embaixo do número, em letra pequena, e a busca rápida também acha por ele.
 - As telas usam a largura toda (o `main` não tem mais `max-width`).
+- Especificações das APIs do Consinco atualizadas para a versão 26.07 (`docs/apis/`).
 
 ### Corrigido
 
+- A tela de espera do "Migrar marcados" (e da sincronização da Listagem e da leitura da pasta de XMLs) recarregava a
+  página a cada 2 segundos depois de terminar, até esgotar as conexões do banco e travar o app. Agora recarrega uma
+  vez só.
 - No método `estruturais`, o produto ficava sem descrição genérica. Agora vai `descricaoGenerica` igual à
   descrição completa (até 120 caracteres), como o SMProdutos já preenche sozinho.
+
+### Limitações conhecidas
+
+- O PATCH do IPI conforme NCM (`atualizNcmIpi`) continua recusado no Consinco 26.07.020 ("não pode ser atualizado").
+  Decisão da equipe: o IPI é corrigido na tela do Consinco, e o "Completar o cadastro" confere e marca o passo como
+  feito.
+- A conferência de descrição completa repetida no grupo de família usa o filtro `DescricaoCompleta` do
+  `GET /api/v1/Produto`, ainda não testado no Postman (item 10 de `docs/pendencias.md`).
+- O nome da família na Lista de importação vem da cópia da Listagem: família criada pela tela do Consinco depois da
+  última sincronização aparece só com o número até a próxima.
 
 ## 0.1.0 - 2026-12-05
 
