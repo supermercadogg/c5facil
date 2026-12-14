@@ -63,7 +63,9 @@ async def inicio(request: Request, tarefa: str = "", cred: Credencial = Depends(
 @rotas.get("/dados")
 async def dados(request: Request, cred: Credencial = Depends(operador), s: AsyncSession = Depends(db.sessao)):
     lote = await _lote(s, cred)
-    return JSONResponse({"linhas": lista.linhas(await lista.propostas(s, lote), _trava(request, lote.id).locked())})
+    todas = await lista.propostas(s, lote)
+    return JSONResponse({"linhas": lista.linhas(todas, _trava(request, lote.id).locked(),
+                                                await lista.nomes_das_familias(s, todas))})
 
 
 @rotas.get("/situacao")

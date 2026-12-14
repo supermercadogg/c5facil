@@ -145,7 +145,8 @@
         l.texto[c.chave] = exibir(c, bruta[c.chave]);
         l.normal[c.chave] = normal(l.texto[c.chave]);
       });
-      l.tudo = colunas.map(function (c) { return l.normal[c.chave]; }).join("\n");
+      l.tudo = colunas.map(function (c) { return l.normal[c.chave]; }).join("\n")
+        + "\n" + normal(bruta.familia_consinco_nome || "");  // a busca rápida acha também pelo nome da família
       return l;
     });
     var existentes = new Set(linhas.map(function (l) { return l.bruta.id; }));
@@ -208,6 +209,12 @@
       a.href = "/importacao/propostas/" + l.bruta.id;
       a.textContent = l.texto.chave;
       td.appendChild(a);
+    } else if (c.chave === "familia_consinco" && l.bruta.familia_consinco_nome) {
+      td.textContent = l.texto[c.chave];
+      var nome = document.createElement("small");
+      nome.className = "sob";
+      nome.textContent = l.bruta.familia_consinco_nome;
+      td.appendChild(nome);
     } else if (c.chave === "situacao") {
       var selo = document.createElement("span");
       selo.className = "selo l-" + l.bruta.situacao_chave;

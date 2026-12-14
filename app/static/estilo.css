@@ -174,6 +174,7 @@ table.listagem th.marcar, table.listagem td.marcar { width: 28px; text-align: ce
 table.listagem tr.marcada { background: #eef4ff; }
 table.listagem td.quebra-linha { white-space: normal; min-width: 220px; }
 table.listagem td.grupo { border-left: 3px solid var(--primaria); }
+table.listagem td small.sob { display: block; color: var(--suave); font-size: .72rem; }  /* ex.: nome da família */
 .selo.l-migrado { background: var(--ok-fundo); color: var(--ok); }
 .selo.l-a_migrar, .selo.l-gravando, .selo.l-lendo, .selo.l-falta_completar { background: var(--alerta-fundo); color: var(--alerta); }
 .selo.l-recusado, .selo.l-verificar, .selo.l-nao_lido, .selo.l-inconsistente { background: var(--erro-fundo); color: var(--erro); }

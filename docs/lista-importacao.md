@@ -148,6 +148,8 @@ Produtos que vão para a mesma família nova, como os tamanhos de uma sandália 
 
 - **Coluna "Grupo de família":** "nova", "cria a família de 4 produtos", "na família do VF 2810 (aguardando)" ou
   "família 112". Fica vazia no item migrado, porque a família dele já está em "Família no Consinco" (desde 11/12/2026).
+- **Coluna "Família no Consinco":** o número e, embaixo, em letra pequena, o nome (desde 14/12/2026). O nome vem da
+  cópia do Consinco da Listagem; a família criada depois da última sincronização mostra o nome que o C5Facil mandou.
 - **Ordem:** os produtos do grupo ficam juntos, o líder primeiro.
 - **Ao migrar:** se um membro for marcado, o grupo inteiro vai para a planilha. Nunca aparece membro sem o líder.
 

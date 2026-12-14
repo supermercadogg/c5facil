@@ -125,6 +125,25 @@ def test_conferir_migrado_no_mesmo_produto_nao_muda_nada():
     assert not importacao.aplicar_conferencia_migrado(pendente, None, "fulano")  # só item migrado
 
 
+async def test_linha_migrada_mostra_o_nome_da_familia(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    for id_, nome in ((1, "ARROZ"), (2, "FEIJAO"), (3, "MILHO")):
+        produto_vf(fake_vf, id_, nome)
+        fake_consinco.codigos.append({"idProduto": 70 + id_, "idFamilia": 7 + id_, "codigoAcesso": str(id_),
+                                      "tipoCodigo": "I"})
+    itens = await montar_lista(s, fabrica, vf, sessao_consinco, ["1", "2", "3", "4"])
+    s.add(m.CatalogoFamilia(id_familia=8, nome="ARROZ TIPO 1"))  # da sincronização da Listagem
+    itens["2"].situacao = m.GRAVADO  # família 9 criada depois da sincronização: o nome que o C5Facil mandou
+    itens["2"].aprovada = {"campos": {"familia_modo": "nova", "familia_nome": "FEIJAO CARIOCA"}}
+    await s.commit()
+
+    todas = await lista.propostas(s, await lista.lote_da_lista(s, "varejofacil", "fulano"))
+    linhas = {l["chave"]: l for l in lista.linhas(todas, False, await lista.nomes_das_familias(s, todas))}
+    assert (linhas["1"]["familia_consinco"], linhas["1"]["familia_consinco_nome"]) == (8, "ARROZ TIPO 1")
+    assert linhas["2"]["familia_consinco_nome"] == "FEIJAO CARIOCA"
+    assert linhas["3"]["familia_consinco_nome"] == ""  # família 10: nem na cópia nem criada pelo C5Facil
+    assert linhas["4"]["familia_consinco_nome"] == ""  # não migrado
+
+
 async def test_reler_atualiza_os_dados_do_vf(s, fabrica, vf, fake_vf, sessao_consinco):
     produto_vf(fake_vf, 1, "ARROZ")
     itens = await montar_lista(s, fabrica, vf, sessao_consinco, ["1"])

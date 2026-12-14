@@ -591,7 +591,32 @@ def _data(valor) -> str:
     return m.no_fuso_local(valor).strftime("%Y-%m-%d %H:%M") if valor else ""
 
 
-def linhas(todas: list[m.Proposta], preparando: bool) -> list[dict]:
+def _numero(valor) -> int | None:
+    texto = str(valor or "").strip()
+    return int(texto) if texto.isdigit() else None
+
+
+async def nomes_das_familias(s: AsyncSession, todas: list[m.Proposta]) -> dict[int, str]:
+    """Nome da família no Consinco de cada item migrado, só para mostrar na lista (desde 14/12/2026). Vem da cópia do
+    Consinco da Listagem (`catalogo_familia`, da última sincronização); a família criada depois dela, pelo nome que o
+    C5Facil mandou ao criá-la. Nenhuma decisão de gravação lê daqui."""
+    ids = {n for p in todas if p.situacao in MIGRADOS and (n := _numero(familia_no_consinco(p)))}
+    if not ids:
+        return {}
+    nomes = dict((await s.execute(select(m.CatalogoFamilia.id_familia, m.CatalogoFamilia.nome)
+                                  .where(m.CatalogoFamilia.id_familia.in_(ids)))).all())
+    if faltam := ids - {k for k, v in nomes.items() if v}:
+        criadas = await s.execute(select(m.Proposta.id_familia, m.Proposta.aprovada).where(
+            m.Proposta.situacao == m.GRAVADO, m.Proposta.id_familia.in_(faltam)))
+        for id_familia, aprovada in criadas.all():
+            campos = (aprovada or {}).get("campos") or {}
+            if campos.get("familia_modo") == "nova" and campos.get("familia_nome"):
+                nomes[id_familia] = nomes.get(id_familia) or campos["familia_nome"]
+    return {k: v for k, v in nomes.items() if v}
+
+
+def linhas(todas: list[m.Proposta], preparando: bool, nomes_familia: dict[int, str] | None = None) -> list[dict]:
+    nomes_familia = nomes_familia or {}
     por_chave = {p.chave_fonte: p for p in todas}
     membros = _membros_por_lider(todas)
     resultado = []
@@ -604,6 +629,8 @@ def linhas(todas: list[m.Proposta], preparando: bool) -> list[dict]:
                  "grupo": lider_de(p) or (p.chave_fonte if p.chave_fonte in membros else ""),
                  "produto_consinco": p.id_consinco if p.situacao in MIGRADOS else None,
                  "familia_consinco": familia_no_consinco(p) if p.situacao in MIGRADOS else None,
+                 "familia_consinco_nome": (nomes_familia.get(_numero(familia_no_consinco(p)), "")
+                                           if p.situacao in MIGRADOS else ""),
                  "lido_em": _data(p.lido_em),
                  "adicionado": " ".join(x for x in (_data(p.adicionado_em), p.adicionado_por or "") if x)}
         if item is not None:

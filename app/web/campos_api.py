@@ -570,7 +570,9 @@ _LISTA_IMP = {
                 "outros entram na família dele; família N = família existente escolhida na proposta. Vazio no "
                 "migrado: a família dele está em \"Família no Consinco\"."),
     "produto_consinco": ([], [(C_CODIGO, "idProduto (tipoCodigo = I)")], ""),
-    "familia_consinco": ([], [(C_CODIGO, "idFamilia (tipoCodigo = I)")], ""),
+    "familia_consinco": ([], [(C_CODIGO, "idFamilia (tipoCodigo = I)"), (L_FAMILIA, "nomeFamilia")],
+                         "Embaixo, o nome da família: da cópia do Consinco da Listagem (última sincronização); a "
+                         "família criada depois dela, pelo nome que o C5Facil mandou ao criá-la."),
     "lido_em": ([(VF_PRODUTO, "(data da leitura)")], [], "Última leitura do produto no Varejo Fácil."),
     "adicionado": ([], [], "Quando e por quem o código foi colado na lista."),
     "mensagem": ([], [], "O que aconteceu na última conferência ou gravação."),
