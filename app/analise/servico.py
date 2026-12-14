@@ -33,27 +33,48 @@ def _ean(codigo) -> str:
     return str(codigo or "").strip().lstrip("0")
 
 
-async def _dados(s: AsyncSession) -> tuple[list[regras.Familia], list[regras.Produto], dict[str, Counter]]:
+def _codigo_fornecedor(c: dict) -> regras.CodigoFornecedor:
+    # A cópia de antes de 14/12/2026 não tem o CNPJ do código F: raiz None (desconhecida).
+    raiz = regras.raiz_do_codigo(c["fornecedor"]) if "fornecedor" in c else None
+    return regras.CodigoFornecedor(codigo=str(c.get("codigo") or ""), raiz=raiz, embalagem=str(c.get("embalagem") or "1"))
+
+
+async def _dados(s: AsyncSession):
     familias = [
         regras.Familia(id=f.id_familia, nome=f.nome or "", marca=f.marca or "", ncm=f.ncm or "", cest=f.cest or "",
                        csts=(f.cst_pis_entrada, f.cst_cofins_entrada, f.cst_pis_saida, f.cst_cofins_saida),
                        natureza=f.natureza_receita or "",
                        tributacoes=tuple(sorted(str(t.get("id") if isinstance(t, dict) else t)
-                                                for t in (f.tributacoes or []))))
+                                                for t in (f.tributacoes or []))),
+                       fornecedores=[regras.Fornecedor(regras._so_digitos(x.get("documento")), x.get("nome") or "",
+                                                       bool(x.get("principal"))) for x in (f.fornecedores or [])],
+                       embalagens=[str(e.get("qtd")) for e in (f.embalagens or []) if e.get("qtd")])
         for f in (await s.scalars(select(m.CatalogoFamilia).order_by(m.CatalogoFamilia.id_familia))).all()]
     produtos = [
         regras.Produto(id=p.id_produto, id_familia=p.id_familia, completa=p.descricao_completa or "",
                        reduzida=p.descricao_reduzida or "", preco=p.preco,
-                       eans=[_ean(c.get("codigo")) for c in (p.codigos or []) if c.get("tipo") == "E" and _ean(c.get("codigo"))])
+                       eans=[_ean(c.get("codigo")) for c in (p.codigos or []) if c.get("tipo") == "E" and _ean(c.get("codigo"))],
+                       codigos_fornecedor=[_codigo_fornecedor(c) for c in (p.codigos or []) if c.get("tipo") == "F"])
         for p in (await s.scalars(select(m.CatalogoProduto).order_by(m.CatalogoProduto.id_produto))).all()]
     procurados = {e for p in produtos for e in p.eans}
     ncm_das_notas: dict[str, Counter] = defaultdict(Counter)
+    entradas_por_ean: dict[str, list[regras.Entrada]] = defaultdict(list)
     if procurados:
-        itens = await s.execute(select(m.NfeItem.ean, m.NfeItem.ean_tributado, m.NfeItem.ncm).where(m.NfeItem.ncm != ""))
-        for ean, ean_tributado, ncm in itens.all():
-            for e in {_ean(ean), _ean(ean_tributado)} & procurados:
-                ncm_das_notas[e][regras._so_digitos(ncm)] += 1
-    return familias, produtos, ncm_das_notas
+        itens = await s.execute(
+            select(m.NfeItem.ean, m.NfeItem.ean_tributado, m.NfeItem.ncm, m.NfeItem.codigo, m.NfeArquivo.data_emissao,
+                   m.NfeArquivo.emitente_documento, m.NfeArquivo.emitente_nome)
+            .join(m.NfeArquivo, m.NfeArquivo.id == m.NfeItem.arquivo_id).where(m.NfeArquivo.situacao == "nota"))
+        for ean, ean_tributado, ncm, codigo, data, documento, nome in itens.all():
+            achados = {_ean(ean), _ean(ean_tributado)} & procurados
+            if not achados:
+                continue
+            entrada = regras.Entrada(data=data or "", documento=regras._so_digitos(documento), nome=nome or "",
+                                     codigo=codigo or "", ncm=regras._so_digitos(ncm))
+            for e in achados:
+                entradas_por_ean[e].append(entrada)
+                if entrada.ncm:
+                    ncm_das_notas[e][entrada.ncm] += 1
+    return familias, produtos, ncm_das_notas, entradas_por_ean
 
 
 async def analisar(fabrica: async_sessionmaker[AsyncSession], usuario: str) -> m.AnaliseRodada:
@@ -65,9 +86,9 @@ async def analisar(fabrica: async_sessionmaker[AsyncSession], usuario: str) -> m
             await s.commit()
             try:
                 params = await carregar(s)
-                familias, produtos, ncm_das_notas = await _dados(s)
+                familias, produtos, ncm_das_notas, entradas = await _dados(s)
                 calculados = {chave(a): a for a in regras.criticar(
-                    familias, produtos, str(params.get("marca_padrao") or ""), ncm_das_notas)}
+                    familias, produtos, str(params.get("marca_padrao") or ""), ncm_das_notas, entradas)}
                 existentes = {a.chave: a for a in (await s.scalars(
                     select(m.AnaliseAchado).where(m.AnaliseAchado.origem == "regra"))).all()}
                 agora = m.agora()

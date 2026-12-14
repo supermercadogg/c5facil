@@ -18,6 +18,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
   sincronização da Listagem e no botão "Analisar o catálogo". Nada é gravado no Consinco.
 - Análise cadastral: crítica "Produto sem NCM". Como no Consinco o NCM é da família, ela aparece na família, com os
   produtos que ficam sem NCM e, quando há, o NCM mais comum nas notas de entrada como sugestão.
+- Análise cadastral: críticas de fornecedor. "Código do fornecedor inválido" (o código F é de um fornecedor que não é
+  da família, ou de uma embalagem que ela não tem: a tela do Consinco mostra "fornecedor não encontrado"), "Código do
+  fornecedor ausente" (falta o do fornecedor da nota de entrada mais recente, com o código da nota como sugestão) e
+  "Fornecedor principal não é o das notas mais recentes". A sincronização da Listagem passa a guardar o CNPJ raiz de
+  cada código F, e a coluna de códigos mostra o fornecedor.
 - Listagem de produtos e famílias: coluna "Críticas abertas", com as da família e do produto de cada linha.
 
 ## 0.2.0 - 2026-12-14

@@ -24,7 +24,22 @@ Sem IA, sem custo e sem nenhuma rota de escrita no Consinco.
   - famílias com o mesmo nome e os mesmos dados fiscais (candidatas a uma só);
   - NCM da família diferente do mais comum nas notas de entrada dos produtos dela (pelo EAN);
   - produto sem NCM (desde 14/12/2026): a família sem NCM, com os produtos dela, porque no Consinco o NCM é da
-    família. A sugestão é o NCM mais comum nas notas de entrada dos produtos, quando há.
+    família. A sugestão é o NCM mais comum nas notas de entrada dos produtos, quando há;
+  - fornecedor (desde 14/12/2026; o Consinco acha o produto na nota do fornecedor pelo código F, que vale para a raiz
+    do CNPJ de um fornecedor da família, numa embalagem dela):
+    - **código do fornecedor inválido**: o código F é de uma raiz de CNPJ que não é de nenhum fornecedor da família,
+      ou de uma embalagem que a família não tem. Caso do produto 282: foi movido para a família 544, o código F dele é
+      do fornecedor 09738472, que não é da 544, e a tela do Consinco mostra "fornecedor não encontrado";
+    - **código do fornecedor ausente**: o produto não tem código F do fornecedor da nota de entrada mais recente dele
+      (pelo EAN), com o `cProd` da nota como sugestão; sem nota, não tem código F nenhum e a família tem fornecedor
+      principal;
+    - **fornecedor principal não é o das notas mais recentes**: a nota de entrada mais recente dos produtos da família
+      é de outra empresa (outra filial da mesma raiz de CNPJ conta como a mesma).
+
+    Para isso, a sincronização da Listagem passou a guardar a raiz do CNPJ de cada código F (`fornecedor` em
+    `catalogo_produto.codigos`). A cópia de antes não tem esse dado: o código F dela não é criticado até a próxima
+    sincronização. O CNPJ do fornecedor da família vem do Consinco sem os zeros da frente; com 12 dígitos ou mais, é
+    CNPJ e os zeros voltam.
 - **Vocabulário aprendido:** formas do tipo em que uma começa a outra (REFRI, REFRIG, REFRIGERANTE) são a mesma
   palavra se há famílias delas no mesmo capítulo do NCM. A forma de mais famílias vira a da casa, a partir de 3
   famílias (com menos não há maioria: BANANA em 2 famílias não faz de BANANADA um erro). Um tipo "tem gramatura" quando

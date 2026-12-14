@@ -187,7 +187,10 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   valor criticado: a que continua igual mantém a decisão (aceita = corrigir na tela do Consinco; rejeitada, com motivo,
   não volta); a que sumiu fica corrigida; se o dado mudar, é outra crítica. As regras da casa são aprendidas do
   catálogo (a maioria vira regra, a partir de 3 famílias; formas do tipo só se juntam no mesmo capítulo do NCM). O
-  "Produto sem NCM" é criticado na família (o NCM é dela no Consinco), com os produtos e o NCM das notas. A
+  "Produto sem NCM" é criticado na família (o NCM é dela no Consinco), com os produtos e o NCM das notas. O código F
+  é criticado se a raiz do CNPJ dele não é de um fornecedor da família ou a embalagem não é dela (a tela do Consinco
+  mostra "fornecedor não encontrado"), e se falta o do fornecedor da nota mais recente; a família, se o principal não é
+  a empresa da nota mais recente. A sincronização guarda a raiz do CNPJ de cada código F (`fornecedor`). A
   Listagem mostra quantas críticas abertas cada linha tem.
 - Novas fontes (CSV, XLS, SysPDV, outro Consinco) implementam o protocolo em `app/fontes/base.py`
   e reaproveitam o mesmo pipeline de propostas.

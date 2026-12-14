@@ -75,10 +75,13 @@ async def test_sincroniza_tudo_do_consinco_sem_gravar_nada(fake_consinco, sessao
         "embalagens": "UN 1\nCX 30 (inativa)",
         "fornecedores": f"{id_camil} CAMIL ALIMENTOS (principal)",
         "marca": "2 NESTLE", "ncm": "18063110", "cest": "1700200", "tributacao": "999 A DEFINIR", "cst_pis_entrada": "50", "cst_cofins_entrada": "50",
-        "cst_pis_saida": "01", "cst_cofins_saida": "01", "natureza_receita": "101", "criticas": 0,
+        "cst_pis_saida": "01", "cst_cofins_saida": "01", "natureza_receita": "101", "criticas": 1,
     }
     rodada = await s.scalar(select(m.AnaliseRodada))  # a Análise cadastral roda depois de cada sincronização
     assert rodada is not None and rodada.situacao == "pronto" and rodada.iniciado_por == "fulano"
+    # A crítica do produto 6: não tem código no fornecedor, nem do principal da família (CAMIL).
+    assert [a.regra for a in (await s.scalars(select(m.AnaliseAchado).where(m.AnaliseAchado.alvo_id == 6))).all()] \
+        == ["codigo_fornecedor_ausente"]
     assert so_familia["familia"] == 55 and so_familia["familia_nome"] == "OLEO DE SOJA"
     assert so_familia["produto"] is None and so_familia["codigos"] == "" and so_familia["tributacao"] == ""
     assert so_familia["marca"] == ""
@@ -193,3 +196,19 @@ def test_nao_comeca_outra_sincronizacao_com_uma_em_andamento(cliente, database_u
 def test_sem_login_nao_ve_os_dados(cliente):
     r = cliente.get("/listagem/dados", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("/entrar")
+
+
+def test_codigo_no_fornecedor_guarda_o_cnpj_raiz():
+    """O código F leva a raiz do CNPJ do fornecedor (o Consinco devolve sem o zero da frente), para a Análise cadastral
+    conferir se o fornecedor é da família."""
+    linha = servico.dados_do_produto(
+        {"idProduto": 282, "idFamilia": 544},
+        [{"codigoAcesso": "15895", "tipoCodigo": "F", "qtdPorEmbalagem": 20.0, "indUtilVenda": "N",
+          "cgcFornecedor": "9738472"},
+         {"codigoAcesso": "7896798603560", "tipoCodigo": "E", "qtdPorEmbalagem": 1.0, "indUtilVenda": "S",
+          "cgcFornecedor": "0"}], [], 1)
+    assert linha["codigos"] == [
+        {"codigo": "7896798603560", "tipo": "E", "embalagem": "1", "venda": True},
+        {"codigo": "15895", "tipo": "F", "embalagem": "20", "venda": False, "fornecedor": "9738472"},
+    ]
+    assert servico._codigos_texto(linha["codigos"]) == "7896798603560 (E)\n15895 (F, emb. 20, forn. 09738472)"

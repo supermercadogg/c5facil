@@ -30,6 +30,9 @@ REGRAS = {
     "mesma_familia": "Candidatas à mesma família",
     "ncm_notas": "NCM diferente das notas",
     "sem_ncm": "Produto sem NCM",
+    "codigo_fornecedor_invalido": "Código do fornecedor inválido",
+    "codigo_fornecedor_ausente": "Código do fornecedor ausente",
+    "fornecedor_principal": "Fornecedor principal não é o das notas mais recentes",
 }
 
 # Gramatura ou medida: 25G, 1,5L, 900 ML, 10MT, 30X44CM e o granel (KG sozinho).
@@ -55,6 +58,49 @@ def _so_digitos(texto: str) -> str:
     return re.sub(r"\D", "", texto or "")
 
 
+def cnpj(documento: str) -> str:
+    """O CNPJ com 14 dígitos, ou vazio se for CPF. O Consinco guarda o número da pessoa sem os zeros da frente
+    ("7206816000115"): com 12 dígitos ou mais é CNPJ, e os zeros voltam."""
+    digitos = _so_digitos(documento)
+    return digitos.zfill(14) if len(digitos) >= 12 else ""
+
+
+def raiz_cnpj(documento: str) -> str:
+    """Os 8 primeiros dígitos do CNPJ ("09738472000110" -> "09738472"); vazio para CPF. O Consinco devolve a raiz do
+    código F como número ("9738472"): use `raiz_do_codigo`."""
+    return cnpj(documento)[:8]
+
+
+def raiz_do_codigo(cgc: str) -> str:
+    digitos = _so_digitos(cgc)
+    return digitos.zfill(8) if digitos and digitos != "0" else ""
+
+
+@dataclass
+class Fornecedor:
+    documento: str  # CNPJ ou CPF, só os dígitos
+    nome: str = ""
+    principal: bool = False
+
+
+@dataclass
+class CodigoFornecedor:
+    """Código F do produto: o código dele na nota do fornecedor."""
+    codigo: str
+    raiz: str | None  # raiz do CNPJ com 8 dígitos; None quando a cópia é de antes de guardar o CNPJ (14/12/2026)
+    embalagem: str = "1"
+
+
+@dataclass
+class Entrada:
+    """Um item de nota de entrada (XML da pasta) em que o produto aparece, pelo EAN."""
+    data: str  # AAAA-MM-DD
+    documento: str  # CNPJ do emitente
+    nome: str = ""
+    codigo: str = ""  # cProd: o código do produto no fornecedor
+    ncm: str = ""
+
+
 @dataclass
 class Familia:
     id: int
@@ -65,6 +111,8 @@ class Familia:
     csts: tuple = ()  # PIS e COFINS de entrada e saída
     natureza: str = ""
     tributacoes: tuple = ()
+    fornecedores: list[Fornecedor] = field(default_factory=list)
+    embalagens: list[str] = field(default_factory=list)  # quantidades: "1", "12"
 
     @property
     def tipo(self) -> str:
@@ -83,6 +131,7 @@ class Produto:
     reduzida: str = ""
     preco: float | None = None
     eans: list[str] = field(default_factory=list)
+    codigos_fornecedor: list[CodigoFornecedor] = field(default_factory=list)
 
 
 @dataclass
@@ -216,11 +265,100 @@ def complemento(familia: Familia | None, produto: Produto) -> str | None:
     return None
 
 
+def _data_br(data: str) -> str:
+    return "/".join(reversed(data.split("-"))) if data else ""
+
+
+def _entradas(produto: Produto, entradas_por_ean: dict[str, list[Entrada]]) -> list[Entrada]:
+    """As notas de entrada do produto (pelos EANs dele), da mais recente para a mais antiga."""
+    vistas, lista = set(), []
+    for ean in produto.eans:
+        for e in entradas_por_ean.get(ean, []):
+            if id(e) not in vistas:
+                vistas.add(id(e))
+                lista.append(e)
+    return sorted(lista, key=lambda e: e.data, reverse=True)
+
+
+def _criticar_fornecedores(f: Familia, produtos: list[Produto], entradas_por_ean: dict[str, list[Entrada]]) -> list[Achado]:
+    """Código no fornecedor (F) e fornecedor principal. O Consinco acha o produto na nota do fornecedor pelo código F,
+    que vale para um fornecedor da família (pela raiz do CNPJ), numa embalagem da família."""
+    achados = []
+    da_familia = {raiz_cnpj(x.documento) for x in f.fornecedores} - {""}
+    embalagens = {str(e) for e in f.embalagens}
+    recentes = []
+    for p in produtos:
+        notas = _entradas(p, entradas_por_ean)
+        recentes += notas[:1]
+        for c in p.codigos_fornecedor:
+            if c.raiz is None:
+                continue
+            problemas = []
+            if c.raiz not in da_familia:
+                problemas.append(f"o CNPJ raiz {c.raiz} não é de nenhum fornecedor da família {f.id}, e a tela do "
+                                 "Consinco mostra “fornecedor não encontrado”")
+            if embalagens and c.embalagem not in embalagens:
+                problemas.append(f"a embalagem {c.embalagem} não existe na família")
+            if problemas:
+                achados.append(Achado("produto", p.id, "codigo_fornecedor_invalido", CRITICA,
+                                      f"O código no fornecedor {c.codigo}: {'; '.join(problemas)}. Na tela do Consinco, "
+                                      "inclua o fornecedor na família ou troque o código do produto.",
+                                      valor=f"{c.codigo}|{c.raiz}|{c.embalagem}",
+                                      evidencias={"codigo": c.codigo, "raiz": c.raiz, "embalagem": c.embalagem,
+                                                  "fornecedores_da_familia": sorted(da_familia)}))
+        if any(c.raiz is None for c in p.codigos_fornecedor):
+            continue  # cópia antiga, sem o CNPJ do código: não dá para saber de quem é
+        tem = {c.raiz for c in p.codigos_fornecedor}
+        ultima = next((e for e in notas if raiz_cnpj(e.documento)), None)
+        if ultima is not None:
+            if raiz_cnpj(ultima.documento) not in tem:
+                fora = raiz_cnpj(ultima.documento) not in da_familia
+                achados.append(Achado("produto", p.id, "codigo_fornecedor_ausente", CRITICA,
+                                      f"O produto não tem código no fornecedor de {ultima.nome or ultima.documento} "
+                                      f"(CNPJ {cnpj(ultima.documento)}), da nota de entrada mais recente "
+                                      f"({_data_br(ultima.data)}). Sem ele, o Consinco não acha o produto na nota "
+                                      "desse fornecedor. Inclua o código na tela do Consinco"
+                                      + (" (antes, inclua o fornecedor na família: ele ainda não é dela)." if fora
+                                         else "."),
+                                      valor=raiz_cnpj(ultima.documento), sugestao=ultima.codigo,
+                                      evidencias={"documento": ultima.documento, "data": ultima.data,
+                                                  "codigo": ultima.codigo}))
+        elif not tem:
+            principal = next((x for x in f.fornecedores if x.principal and raiz_cnpj(x.documento)), None)
+            if principal is not None:
+                achados.append(Achado("produto", p.id, "codigo_fornecedor_ausente", CRITICA,
+                                      f"O produto não tem código no fornecedor, nem do principal da família "
+                                      f"({principal.nome or principal.documento}). Sem ele, o Consinco não acha o "
+                                      "produto na nota do fornecedor. Inclua o código na tela do Consinco.",
+                                      valor=raiz_cnpj(principal.documento),
+                                      evidencias={"documento": principal.documento}))
+
+    # Mesma empresa (raiz do CNPJ), outra filial, conta como o mesmo fornecedor: o código F também é pela raiz.
+    principal = next((x for x in f.fornecedores if x.principal), None)
+    ultima = max((e for e in recentes if raiz_cnpj(e.documento)), key=lambda e: e.data, default=None)
+    if ultima is not None and (principal is None or raiz_cnpj(principal.documento) != raiz_cnpj(ultima.documento)):
+        hoje = (f"O fornecedor principal da família é {principal.nome or principal.documento} "
+                f"(CNPJ {cnpj(principal.documento) or principal.documento})" if principal
+                else "A família não tem fornecedor principal")
+        achados.append(Achado("familia", f.id, "fornecedor_principal", AVISO,
+                              f"{hoje}, mas a nota de entrada mais recente dos produtos dela ({_data_br(ultima.data)}) "
+                              f"é de {ultima.nome or ultima.documento} (CNPJ {cnpj(ultima.documento)}). Confira o "
+                              "fornecedor principal na tela do Consinco.",
+                              valor=f"{raiz_cnpj(principal.documento) if principal else ''}|{raiz_cnpj(ultima.documento)}",
+                              sugestao=f"{ultima.nome} ({cnpj(ultima.documento)})".strip(),
+                              evidencias={"principal": principal.documento if principal else "",
+                                          "nota": cnpj(ultima.documento), "data": ultima.data}))
+    return achados
+
+
 def criticar(familias: list[Familia], produtos: list[Produto], marca_padrao: str = "1",
-             ncm_das_notas: dict[str, Counter] | None = None) -> list[Achado]:
-    """Todas as críticas por regra do catálogo. `ncm_das_notas`: EAN -> NCMs dele nas notas de entrada."""
+             ncm_das_notas: dict[str, Counter] | None = None,
+             entradas_por_ean: dict[str, list[Entrada]] | None = None) -> list[Achado]:
+    """Todas as críticas por regra do catálogo. `ncm_das_notas`: EAN -> NCMs dele nas notas de entrada;
+    `entradas_por_ean`: EAN -> os itens de nota em que ele aparece (fornecedor, data e código no fornecedor)."""
     vocab = aprender(familias)
     ncm_das_notas = ncm_das_notas or {}
+    entradas_por_ean = entradas_por_ean or {}
     por_id = {f.id: f for f in familias}
     da_familia = defaultdict(list)
     for p in produtos:
@@ -284,6 +422,8 @@ def criticar(familias: list[Familia], produtos: list[Produto], marca_padrao: str
                                   "Consinco." + (f" Nas notas de entrada, o NCM mais comum é {sugestao} ({vezes} "
                                                  "item(ns) de nota)." if sugestao else ""),
                                   valor="", sugestao=sugestao, evidencias=evidencias))
+        achados += _criticar_fornecedores(f, da_familia.get(f.id, []), entradas_por_ean)
+
         if ncm and notas:
             mais, vezes = notas.most_common(1)[0]
             if mais != ncm and vezes > notas.get(ncm, 0):

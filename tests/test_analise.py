@@ -73,6 +73,45 @@ def test_criticas_por_regra_com_os_exemplos_da_equipe():
     assert all(a.alvo == "familia" for a in achados if a.regra in ("sem_marca", "tipo_da_casa"))
 
 
+def test_criticas_de_fornecedor():
+    """Caso do produto 282 (14/12/2026): foi para a família 544, mas o código F dele é do fornecedor 09738472, que não
+    é da família, e a tela do Consinco mostra "fornecedor não encontrado"."""
+    roma, jsb = "09738472000110", "66811360000181"
+    familias = [
+        F(544, "BARRA CEREAL SUPINO 24G", "1 SEM MARCA", fornecedores=[regras.Fornecedor("66811360000181", "JSB", True)],
+          embalagens=["1", "20"]),
+        # O Consinco guarda o número sem os zeros da frente: 9738472000110 é o CNPJ 09738472000110.
+        F(270, "BARRA BANANA SUPINO 24G", fornecedores=[regras.Fornecedor("9738472000110", "ROMA", True)],
+          embalagens=["1", "20"]),
+        F(371, "VINHO BCO SUAVE 750ML", fornecedores=[regras.Fornecedor("10807270000243", "UNIFORCA", True)]),
+    ]
+    CF = regras.CodigoFornecedor
+    produtos = [
+        P(282, 544, "BARRA CEREAL SUPINO 24G AMEIXA", eans=["1"], codigos_fornecedor=[CF("15895", "09738472", "20")]),
+        P(714, 544, "BARRA CEREAL SUPINO 24G CHOC", eans=["2"], codigos_fornecedor=[CF("14639", "66811360", "12")]),
+        P(283, 270, "BARRA BANANA SUPINO 24G UVA", eans=["3"], codigos_fornecedor=[CF("15890", "09738472", "20")]),
+        P(414, 371, "VINHO BCO SUAVE 750ML", codigos_fornecedor=[CF("15616", None)]),  # cópia antiga: não critica
+        P(415, 371, "VINHO BCO SUAVE 750ML X"),
+    ]
+    entradas = {
+        "1": [regras.Entrada("2026-10-01", roma, "ROMA", "15895")],
+        "3": [regras.Entrada("2026-09-01", roma, "ROMA", "15890"), regras.Entrada("2026-10-31", jsb, "JSB", "J-3")],
+    }
+    achados = regras.criticar(familias, produtos, "1", {}, entradas)
+
+    invalidos = por_regra(achados, "codigo_fornecedor_invalido")
+    assert set(invalidos) == {282, 714}
+    assert "09738472 não é de nenhum fornecedor da família 544" in invalidos[282].texto
+    assert "a embalagem 12 não existe na família" in invalidos[714].texto
+    ausentes = por_regra(achados, "codigo_fornecedor_ausente")
+    assert set(ausentes) == {283, 415}
+    assert ausentes[283].sugestao == "J-3" and "ele ainda não é dela" in ausentes[283].texto  # JSB não é da 270
+    assert "nem do principal da família (UNIFORCA)" in ausentes[415].texto
+    principal = por_regra(achados, "fornecedor_principal")
+    assert set(principal) == {270, 544}  # 270: nota mais recente da JSB; 544: da ROMA (o produto 282)
+    assert principal[270].sugestao == "JSB (66811360000181)" and "(CNPJ 09738472000110)" in principal[270].texto
+
+
 def test_vocabulario_precisa_de_maioria():
     familias = [F(1, "BANANA PRATA KG", ncm="08039000"), F(2, "BANANA ZERO 180G", ncm="20079990"),
                 F(3, "BANANADA FRUTABELLA 30G", ncm="20079990")]

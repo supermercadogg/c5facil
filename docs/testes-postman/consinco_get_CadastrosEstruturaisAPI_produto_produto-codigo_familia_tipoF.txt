@@ -1,0 +1,60 @@
+Testado em 14/12/2026. O filtro `SeqFamilia` junto com `TipoCodigo=F` traz só os códigos de fornecedor da família. Os três
+códigos F abaixo foram gravados pelo C5Facil (auditoria 1106, 1822 e 3121) com `cgcFornecedor` de 8 dígitos
+("09738472", "10807270", "66811360"); o Consinco devolve a raiz como número, sem o zero da frente ("9738472").
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo?SeqFamilia=371&TipoCodigo=F`:
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "cgcFornecedor": "10807270",
+            "tipoCodigo": "F",
+            "idFamilia": 371,
+            "qtdPorEmbalagem": 12.0,
+            "idProduto": 414,
+            "indUtilVenda": "N",
+            "codigoAcesso": "15616",
+            "indPrefEdi": null,
+            "indEanTribNfe": null,
+            "indUtilWms": null,
+            "usuarioAlteracao": "USUARIO1"
+        }
+    ]
+}
+```
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Produto/produto-codigo?SeqFamilia=544&TipoCodigo=F`:
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "cgcFornecedor": "9738472",
+            "tipoCodigo": "F",
+            "idFamilia": 544,
+            "qtdPorEmbalagem": 20.0,
+            "idProduto": 282,
+            "indUtilVenda": "N",
+            "codigoAcesso": "15895",
+            "indPrefEdi": null,
+            "indEanTribNfe": null,
+            "indUtilWms": null,
+            "usuarioAlteracao": "USUARIO1"
+        },
+        {
+            "cgcFornecedor": "66811360",
+            "tipoCodigo": "F",
+            "idFamilia": 544,
+            "qtdPorEmbalagem": 20.0,
+            "idProduto": 714,
+            "indUtilVenda": "N",
+            "codigoAcesso": "14639",
+            "indPrefEdi": null,
+            "indEanTribNfe": null,
+            "indUtilWms": null,
+            "usuarioAlteracao": "USUARIO1"
+        }
+    ]
+}
+```

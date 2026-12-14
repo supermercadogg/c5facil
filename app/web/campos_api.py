@@ -534,9 +534,9 @@ _LISTA = {
     "preco": ([(L_PRECO, "PrecoVenda (IdProduto, Embalagem)")],
               "Preço de venda na empresa, segmento e embalagem dos parâmetros precos_empresa_consinco, "
               "precos_segmento_consinco e precos_embalagem_consinco."),
-    "codigos": ([(L_CODIGO, "codigoAcesso, tipoCodigo, qtdPorEmbalagem (idProduto)")],
-                "Entre parênteses, o tipo do código (E = EAN, I = transição, B = interno, F = fornecedor) e a "
-                "embalagem quando não é 1."),
+    "codigos": ([(L_CODIGO, "codigoAcesso, tipoCodigo, qtdPorEmbalagem, cgcFornecedor (idProduto)")],
+                "Entre parênteses, o tipo do código (E = EAN, I = transição, B = interno, F = fornecedor), a "
+                "embalagem quando não é 1 e, no código F, a raiz do CNPJ do fornecedor (forn.)."),
     "embalagens": ([(L_FAMILIA, "familiaEmbalagem[].embalagem, qtdPorEmbalagem, status")], ""),
     "fornecedores": ([(L_FAMILIA, "familiaFornecedor[].idFornecedor, principal"),
                       (L_FORNECEDOR, "fornecedor, pessoa.nomeRazaoSocial")], ""),

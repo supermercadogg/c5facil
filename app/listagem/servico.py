@@ -117,6 +117,7 @@ def dados_do_produto(produto: dict, codigos: list[dict], precos: list[dict], emb
     precos-produtos na embalagem do parâmetro precos_embalagem_consinco."""
     lista = [{"codigo": _texto(c.get("codigoAcesso")), "tipo": _texto(c.get("tipoCodigo")),
               "embalagem": _quantidade(c.get("qtdPorEmbalagem") or 1), "venda": c.get("indUtilVenda") == "S"}
+             | ({"fornecedor": _texto(c.get("cgcFornecedor"))} if _texto(c.get("tipoCodigo")) == "F" else {})
              for c in codigos]
     lista.sort(key=lambda c: (c["tipo"] != "E", c["tipo"], c["codigo"]))
     preco, _ = preco_da_embalagem(precos, embalagem)
@@ -230,6 +231,8 @@ def _codigos_texto(codigos: list[dict]) -> str:
     partes = []
     for c in codigos or []:
         extra = [c["tipo"]] + ([f"emb. {c['embalagem']}"] if c.get("embalagem") not in ("", "1") else [])
+        if c.get("fornecedor"):  # código no fornecedor: a raiz do CNPJ, como o Consinco guarda (sem o zero da frente)
+            extra.append(f"forn. {c['fornecedor'].zfill(8)}")
         partes.append(f"{c['codigo']} ({', '.join(e for e in extra if e)})")
     return "\n".join(partes)
 
