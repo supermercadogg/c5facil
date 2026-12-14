@@ -22,7 +22,9 @@ Sem IA, sem custo e sem nenhuma rota de escrita no Consinco.
   - gramatura no complemento (o complemento é a descrição completa sem o nome da família);
   - descrição completa repetida, preço diferente na família;
   - famílias com o mesmo nome e os mesmos dados fiscais (candidatas a uma só);
-  - NCM da família diferente do mais comum nas notas de entrada dos produtos dela (pelo EAN).
+  - NCM da família diferente do mais comum nas notas de entrada dos produtos dela (pelo EAN);
+  - produto sem NCM (desde 14/12/2026): a família sem NCM, com os produtos dela, porque no Consinco o NCM é da
+    família. A sugestão é o NCM mais comum nas notas de entrada dos produtos, quando há.
 - **Vocabulário aprendido:** formas do tipo em que uma começa a outra (REFRI, REFRIG, REFRIGERANTE) são a mesma
   palavra se há famílias delas no mesmo capítulo do NCM. A forma de mais famílias vira a da casa, a partir de 3
   famílias (com menos não há maioria: BANANA em 2 famílias não faz de BANANADA um erro). Um tipo "tem gramatura" quando

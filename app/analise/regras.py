@@ -29,6 +29,7 @@ REGRAS = {
     "preco_diferente": "Preço diferente na família",
     "mesma_familia": "Candidatas à mesma família",
     "ncm_notas": "NCM diferente das notas",
+    "sem_ncm": "Produto sem NCM",
 }
 
 # Gramatura ou medida: 25G, 1,5L, 900 ML, 10MT, 30X44CM e o granel (KG sozinho).
@@ -269,6 +270,20 @@ def criticar(familias: list[Familia], produtos: list[Produto], marca_padrao: str
         for p in da_familia.get(f.id, []):
             for ean in p.eans:
                 notas.update(ncm_das_notas.get(ean, {}))
+        if not ncm:
+            # No Consinco o NCM é da família: sem ele, todos os produtos dela ficam sem NCM.
+            ids = [p.id for p in da_familia.get(f.id, [])]
+            quais = (f"os {len(ids)} produto(s) dela ({', '.join(map(str, ids))}) ficam sem NCM" if ids
+                     else "o produto que entrar nela fica sem NCM")
+            sugestao, evidencias = "", {"produtos": ids}
+            if notas:
+                sugestao, vezes = notas.most_common(1)[0]
+                evidencias["notas"] = dict(notas)
+            achados.append(Achado("familia", f.id, "sem_ncm", CRITICA,
+                                  f"A família não tem NCM, e {quais}. O NCM fica na família: informe-o na tela do "
+                                  "Consinco." + (f" Nas notas de entrada, o NCM mais comum é {sugestao} ({vezes} "
+                                                 "item(ns) de nota)." if sugestao else ""),
+                                  valor="", sugestao=sugestao, evidencias=evidencias))
         if ncm and notas:
             mais, vezes = notas.most_common(1)[0]
             if mais != ncm and vezes > notas.get(ncm, 0):

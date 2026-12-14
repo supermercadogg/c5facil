@@ -16,6 +16,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
   candidatas a uma só e NCM diferente das notas. A equipe aceita (e corrige na tela do Consinco) ou rejeita, com o
   motivo; a rejeitada não volta enquanto o dado for o mesmo, e a corrigida fecha sozinha. Roda depois de cada
   sincronização da Listagem e no botão "Analisar o catálogo". Nada é gravado no Consinco.
+- Análise cadastral: crítica "Produto sem NCM". Como no Consinco o NCM é da família, ela aparece na família, com os
+  produtos que ficam sem NCM e, quando há, o NCM mais comum nas notas de entrada como sugestão.
 - Listagem de produtos e famílias: coluna "Críticas abertas", com as da família e do produto de cada linha.
 
 ## 0.2.0 - 2026-12-14

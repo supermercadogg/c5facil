@@ -29,6 +29,8 @@ def catalogo():
         (126, "SAND HAVA KIDS SLIM AZUL", "14 HAVAIANAS", "64022000"),
         (127, "SAND HAVA TOP PRETO", "14 HAVAIANAS", "64022000"),
         (128, "SAND IPANEMA ANATOMICA", "22 IPANEMA", "64022000"),
+        (44, "CREME LEITE ZERO LACT BETANIA 200G", "8 BETANIA", ""),
+        (409, "CANECA TRIO JURASSIC BABY 280ML", "12 JURASSIC", ""),
     ]]
     familias += [F(200 + i, f"REFRI MARCA{i} 2L", f"{50 + i} MARCA{i}", "22021000") for i in range(3)]
     familias += [F(300 + i, f"CERVEJA MARCA{i} 350ML", f"{60 + i} MARCA{i}", "22030000") for i in range(3)]
@@ -41,13 +43,15 @@ def catalogo():
         P(5, 128, "SAND IPANEMA ANATOMICA 35/36", "SAND IPANEMA 35/36", 29.9),
         P(6, 200, "REFRI MARCA0 2L 600ML", "REFRI MARCA0 600ML", 5.0),
         P(7, 240, "GELATINA PO DR.OETKER 24G MORANGO", "GELAT OETKER MORANGO 24G X", 3.0),
+        P(8, 44, "CREME LEITE ZERO LACT BETANIA 200G", "CR LEITE BETANIA 200G", 4.5, ["7896000000044"]),
     ]
     return familias, produtos
 
 
 def test_criticas_por_regra_com_os_exemplos_da_equipe():
     familias, produtos = catalogo()
-    achados = regras.criticar(familias, produtos, "1", {"7891000000001": Counter({"64029990": 3})})
+    achados = regras.criticar(familias, produtos, "1", {"7891000000001": Counter({"64029990": 3}),
+                                                        "7896000000044": Counter({"04015010": 4})})
 
     assert por_regra(achados, "acento")[149].sugestao == "BARRA PROTEINA CAPPUCCINO 3C 50G"
     assert por_regra(achados, "espaco")[319].sugestao == "REFRIGERANTE INDAIA 250ML"
@@ -61,6 +65,9 @@ def test_criticas_por_regra_com_os_exemplos_da_equipe():
     assert set(por_regra(achados, "descricao_repetida")) == {4, 5}
     assert set(por_regra(achados, "preco_diferente")) == {126}
     assert por_regra(achados, "ncm_notas")[126].evidencias == {"notas": {"64029990": 3}}
+    sem_ncm = por_regra(achados, "sem_ncm")  # o NCM é da família: a crítica vai nela, com os produtos
+    assert set(sem_ncm) == {44, 409} and sem_ncm[44].sugestao == "04015010"  # o NCM mais comum nas notas
+    assert "os 1 produto(s) dela (8) ficam sem NCM" in sem_ncm[44].texto and sem_ncm[409].sugestao == ""
     tamanho = [a for a in achados if a.regra == "tamanho"]
     assert [(a.alvo_id, a.evidencias["limite"]) for a in tamanho] == [(7, 24)]  # reduzida com 26
     assert all(a.alvo == "familia" for a in achados if a.regra in ("sem_marca", "tipo_da_casa"))
