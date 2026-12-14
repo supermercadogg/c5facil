@@ -99,6 +99,7 @@ def no_consinco(id_produto, id_familia=None) -> str:
 
 # O EAN é conferido no Consinco enquanto o produto ainda não foi para lá (nem começou pelo CadastrosEstruturais).
 CONFERE_EAN = (m.PENDENTE, m.FALHA, m.INCONSISTENTE)
+MIGRADO = (m.GRAVADO, m.JA_CADASTRADO)
 
 
 async def ean_em_outro_produto(consinco: SessaoConsinco, eans, chave: str) -> str:
@@ -140,6 +141,42 @@ def aplicar_conferencia_ean(proposta: m.Proposta, causa: str, usuario: str | Non
         return False
     proposta.atualizado_por = usuario
     return True
+
+
+def aplicar_conferencia_migrado(proposta: m.Proposta, existente: dict | None, usuario: str | None) -> bool:
+    """Item migrado conferido de novo pelo código de transição (desde 14/12/2026). O Consinco é a verdade: o código
+    pode ter saído do produto, ou ido para outro, na tela de lá (ex.: conserto de um cadastro errado). Sem o código,
+    o item deixa de ser migrado e volta a pendente. Devolve True se a proposta mudou."""
+    if proposta.situacao not in MIGRADO:
+        return False
+    antes = no_consinco(proposta.id_consinco, proposta.id_familia)
+    if existente:
+        produto, familia = existente.get("idProduto"), existente.get("idFamilia")
+        if produto == proposta.id_consinco:
+            if not familia or familia == proposta.id_familia:
+                return False
+            proposta.id_familia = familia  # só completa ou acerta a família; a mensagem fica
+            return True
+        proposta.id_consinco, proposta.id_familia = produto, familia
+        proposta.mensagem = (f"Conferido: o código de transição {proposta.chave_fonte} agora está no Consinco no "
+                             f"{no_consinco(produto, familia)} (antes estava no {antes}). Nada foi gravado agora.")
+    else:
+        proposta.situacao, proposta.id_consinco, proposta.id_familia = m.PENDENTE, None, None
+        proposta.mensagem = (f"Conferido: o código de transição {proposta.chave_fonte} não está mais no Consinco "
+                             f"(estava no {antes}), então o item não está migrado. Revise e aprove. "
+                             "Nada foi gravado agora.")
+    proposta.atualizado_por = usuario
+    return True
+
+
+async def conferir_migrado(s: AsyncSession, proposta: m.Proposta, consinco: SessaoConsinco, usuario: str) -> bool:
+    """Ao abrir a proposta de um item migrado: confere de novo no Consinco. Devolve True se a proposta mudou."""
+    if proposta.situacao not in MIGRADO:
+        return False
+    if aplicar_conferencia_migrado(proposta, await consinco.produto_por_transicao(proposta.chave_fonte), usuario):
+        await s.commit()
+        return True
+    return False
 
 
 async def conferir_eans(s: AsyncSession, proposta: m.Proposta, consinco: SessaoConsinco, usuario: str) -> None:

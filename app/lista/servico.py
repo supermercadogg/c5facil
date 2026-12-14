@@ -216,10 +216,19 @@ async def _consultar(chave: str, situacao_atual: str, lida: bool, reler: bool, e
                      fonte: FonteProdutos, consinco: SessaoConsinco) -> dict:
     """Só leituras (Consinco primeiro, depois a origem). Nada é gravado aqui. `eans`: os do produto, para conferir se
     algum já é de outro produto no Consinco (None: não confere)."""
-    if situacao_atual in MIGRADOS and reler:
-        return {"item": await fonte.ler_item(chave), "releu": True}  # só os dados da origem, para mostrar
-    if situacao_atual in (m.GRAVANDO, m.VERIFICAR, m.GRAVADO, m.JA_CADASTRADO, m.REPETIDO):
-        return {}  # migrado ou com escrita em andamento: a tela do item confere
+    if situacao_atual in MIGRADOS:
+        # Migrado também se confere (desde 14/12/2026): o código de transição pode ter saído do produto na tela do
+        # Consinco. Sem ele, o item volta a pendente e os EANs são conferidos, para não criar o produto em dobro.
+        resultado = {"migrado": await consinco.produto_por_transicao(chave)}
+        if reler:
+            resultado.update(item=await fonte.ler_item(chave), releu=True)
+        if not resultado["migrado"]:
+            item = resultado.get("item")
+            resultado["causa"] = await importacao.ean_em_outro_produto(
+                consinco, item.eans if item is not None else eans, chave)
+        return resultado
+    if situacao_atual in (m.GRAVANDO, m.VERIFICAR, m.REPETIDO):
+        return {}  # com escrita em andamento: a tela do item confere
     if situacao_atual == m.NAO_ENCONTRADO or not lida:
         return {"examinar": await importacao._examinar(chave, fonte, consinco)}
     existente = await consinco.produto_por_transicao(chave)
@@ -267,7 +276,8 @@ async def atualizar(ids: list[int], reler: bool, tarefa: Tarefa, fonte: FontePro
 
 async def _um(p: m.Proposta, reler: bool, fonte: FonteProdutos, consinco: SessaoConsinco) -> dict:
     try:
-        eans = ((p.dados_fonte or {}).get("eans") or []) if importacao.confere_ean(p) else None
+        eans = (((p.dados_fonte or {}).get("eans") or [])
+                if importacao.confere_ean(p) or p.situacao in MIGRADOS else None)
         return await _consultar(p.chave_fonte, p.situacao, p.dados_fonte is not None, reler, eans, fonte, consinco)
     except (SessaoExpirada, FalhaGeral):
         raise
@@ -278,20 +288,30 @@ async def _um(p: m.Proposta, reler: bool, fonte: FonteProdutos, consinco: Sessao
 async def _aplicar(s: AsyncSession, p: m.Proposta, r: dict, usuario: str) -> None:
     if "examinar" in r:
         await importacao._aplicar(s, p, r["examinar"])
+    elif "migrado" in r:
+        importacao.aplicar_conferencia_migrado(p, r["migrado"], usuario)
+        _releitura(p, r)
+        if r.get("causa"):
+            importacao.aplicar_conferencia_ean(p, r["causa"], usuario)
     elif existente := r.get("existente"):
         p.situacao = m.GRAVADO if p.situacao in (m.VERIFICAR, m.GRAVANDO) else m.JA_CADASTRADO
         p.id_consinco, p.id_familia = existente.get("idProduto"), existente.get("idFamilia")
         p.mensagem = f"Está no Consinco como {no_consinco(p.id_consinco, p.id_familia)}. Nada foi gravado agora."
         p.atualizado_por = usuario
     else:
-        if r.get("releu"):
-            item = r.get("item")
-            if item is None:
-                p.mensagem = "O produto não abriu no Varejo Fácil agora. Os dados são os da leitura anterior."
-            else:
-                p.dados_fonte, p.resumo, p.lido_em = asdict(item), item.descricao[:300], m.agora()
+        _releitura(p, r)
         if "causa" in r:
             importacao.aplicar_conferencia_ean(p, r["causa"], usuario)
+
+
+def _releitura(p: m.Proposta, r: dict) -> None:
+    if not r.get("releu"):
+        return
+    item = r.get("item")
+    if item is None:
+        p.mensagem = "O produto não abriu no Varejo Fácil agora. Os dados são os da leitura anterior."
+    else:
+        p.dados_fonte, p.resumo, p.lido_em = asdict(item), item.descricao[:300], m.agora()
 
 
 # --- grupo de família ---

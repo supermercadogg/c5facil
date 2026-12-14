@@ -165,6 +165,10 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   antes). "Migrado" vem sempre do Consinco (código `I`): na preparação, no botão "Conferir no Consinco" e quando a
   Importação manual grava o mesmo produto (`marcar_na_lista` em `app/importacao/servico.py`). O que já está no Consinco
   também é lido no VF, para a lista mostrar os dados. Item migrado ou com escrita em andamento não sai da lista.
+  O item migrado também é conferido de novo (desde 14/12/2026), no "Conferir no Consinco" e ao abrir a proposta (também
+  na Importação manual; `aplicar_conferencia_migrado` em `app/importacao/servico.py`): se o `I` foi para outro produto,
+  passa a apontar para ele; se saiu do Consinco (conserto na tela de lá), volta a pendente e os EANs são conferidos
+  (o que ainda estiver noutro produto fica Inconsistente, para não criar o produto em dobro).
   - "Migrar marcados" relê no VF e confere no Consinco os marcados e abre a planilha de revisão (até 50 itens, com os
     grupos inteiros). Cada linha tem o seu "Aprovar", que grava só ela por `aprovar_e_gravar`, como a proposta de um
     item. O que o operador edita fica em `proposta.rascunho` (só no C5Facil; a tela de um item também usa), e a

@@ -321,6 +321,19 @@ def test_procura_familia_mostra_no_maximo_30(cliente, fake_consinco):
     assert "Mostrando 30 de 40" in html and html.count("data-familia=") == 30
 
 
+def test_abrir_proposta_migrada_confere_de_novo_no_consinco(cliente, fake_vf, fake_consinco):
+    fake_vf.produtos["7681"] = {"id": 7681, "descricao": "PRESTIGIO 33G", "unidadeDeVenda": "UN"}
+    fake_consinco.codigos.append({"idProduto": 287, "idFamilia": 270, "codigoAcesso": "7681", "tipoCodigo": "I"})
+    entrar(cliente)
+    preparar_um(cliente, "7681")
+    assert "produto 287" in cliente.get("/importacao/propostas/1").text  # migrado: continua
+    fake_consinco.codigos.clear()  # o código de transição saiu do 287 na tela do Consinco
+    html = cliente.get("/importacao/propostas/1").text
+    assert "não está mais no Consinco (estava no produto 287, família 270)" in html
+    assert 'name="descricao_reduzida"' in html  # voltou a ser uma proposta para aprovar
+    assert fake_consinco.escritas == []
+
+
 def test_proposta_tem_a_busca_de_familia(cliente, fake_vf, fake_consinco):
     fake_vf.produtos["1"] = {"id": 1, "descricao": "ARROZ T1 5KG", "unidadeDeVenda": "UN"}
     entrar(cliente)

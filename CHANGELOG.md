@@ -29,6 +29,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ### Mudado
 
+- Item migrado também é conferido de novo no Consinco, no "Conferir no Consinco" da lista e ao abrir a proposta.
+  Se o código de transição saiu do produto na tela do Consinco, o item volta a pendente (ou fica Inconsistente, se um
+  EAN dele ainda está noutro produto); se foi para outro produto, passa a apontar para ele.
 - Lista de importação: a coluna "Família" virou "Grupo de família" e fica vazia no item migrado, que já mostra a
   família em "Família no Consinco".
 - A proposta sugere o CNPJ e o código no fornecedor da nota de entrada mais recente do produto, e não mais do

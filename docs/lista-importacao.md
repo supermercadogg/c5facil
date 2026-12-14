@@ -75,7 +75,9 @@ A lista fica em dia com o Consinco de três formas:
 
 - **Ao adicionar:** cada código é conferido no Consinco pelo `I`, como na preparação de hoje.
 - **Botão "Conferir no Consinco":** confere de novo os itens marcados, para pegar o que foi cadastrado por fora (pela
-  Importação manual ou pela tela do Consinco).
+  Importação manual ou pela tela do Consinco). Desde 14/12/2026 confere também os migrados: se o código de transição
+  saiu do produto na tela do Consinco, o item volta a "A migrar" (ou fica Inconsistente, se um EAN dele ainda está
+  noutro produto); se foi para outro produto, a linha passa a mostrar esse. Abrir a proposta faz a mesma conferência.
 - **Pela Importação manual:** quando ela grava um produto que está na lista, a linha da lista passa a Migrado na hora.
 
 ## Adicionar e deletar

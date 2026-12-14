@@ -162,6 +162,16 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
     params = await carregar(s)
     situacao_forn = aviso_ncm = notas_fornecedores = None
     natureza = {}
+    deixou_de_ser_migrado = ""
+    if proposta.situacao in servico.MIGRADO and campos is None:
+        # Migrado também se confere: o código de transição pode ter saído do produto na tela do Consinco.
+        try:
+            if await servico.conferir_migrado(s, proposta, consinco, cred.usuario):
+                deixou_de_ser_migrado = proposta.mensagem if proposta.situacao == m.PENDENTE else ""
+        except SessaoExpirada:
+            raise
+        except ErroConector as e:
+            avisar(request, f"Não foi possível conferir no Consinco agora: {e.mensagem}", "erro")
     if (proposta.situacao in servico.PODE_GRAVAR or proposta.situacao == m.INCONSISTENTE) and campos is None:
         # O Consinco é a verdade: confere antes de mostrar a proposta (pelo id da origem, não pelo código digitado),
         # primeiro pelo código de transição e depois pelos EANs (Inconsistente enquanto um for de outro produto).
@@ -175,6 +185,9 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
                                                          consinco)
         except servico.JaNaLista as e:
             return _para_o_outro(request, e)
+    if deixou_de_ser_migrado and proposta.situacao == m.PENDENTE and not proposta.mensagem:
+        proposta.mensagem = deixou_de_ser_migrado  # a leitura da origem limpa a mensagem; o operador precisa do porquê
+        await s.commit()
     if campos and proposta.situacao in servico.PODE_GRAVAR:
         situacao_forn, campos_forn = await _situacao_fornecedor(
             s, proposta, consinco, campos.get("fornecedor_cnpj", ""), params, campos_forn)

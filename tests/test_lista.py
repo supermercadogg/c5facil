@@ -85,6 +85,46 @@ async def test_conferir_marca_o_que_foi_cadastrado_por_fora(s, fabrica, vf, fake
     assert fake_consinco.escritas == []
 
 
+async def test_conferir_migrado_cujo_codigo_saiu_do_consinco(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    """Caso do produto 287 (14/12/2026): o código de transição foi tirado na tela do Consinco. O item deixa de ser
+    migrado; com o EAN ainda no produto de lá, fica Inconsistente (não cria o produto em dobro)."""
+    produto_vf(fake_vf, 1, "BARRA BANANA")
+    produto_vf(fake_vf, 2, "BARRA BANANA ZERO")
+    produto_vf(fake_vf, 3, "BARRA BANANA CHOC")
+    fake_vf.codigos["1"] = [{"id": "7896798603560", "tipo": "EAN", "fator": 1.0, "produtoId": 1}]
+    fake_vf.codigos["2"] = [{"id": "7896798603584", "tipo": "EAN", "fator": 1.0, "produtoId": 2}]
+    fake_vf.codigos["3"] = [{"id": "7896798603591", "tipo": "EAN", "fator": 1.0, "produtoId": 3}]
+    for chave in ("1", "2", "3"):
+        fake_consinco.codigos.append({"idProduto": 287, "idFamilia": 270, "codigoAcesso": chave, "tipoCodigo": "I"})
+    fake_consinco.codigos.append({"idProduto": 287, "idFamilia": 270, "codigoAcesso": "7896798603584", "tipoCodigo": "E"})
+    itens = await montar_lista(s, fabrica, vf, sessao_consinco, ["1", "2", "3"])
+    assert all(p.situacao == m.JA_CADASTRADO and p.id_consinco == 287 for p in itens.values())
+
+    # Na tela do Consinco: o 1 sai do 287, o 2 também (mas o EAN dele fica lá) e o 3 vai para o produto 300.
+    fake_consinco.codigos[:] = [c for c in fake_consinco.codigos if c["codigoAcesso"] not in ("1", "2", "3")]
+    fake_consinco.codigos.append({"idProduto": 300, "idFamilia": 280, "codigoAcesso": "3", "tipoCodigo": "I"})
+    tarefa = lista.Tarefa(tipo="conferir", total=3)
+    await lista.atualizar([p.id for p in itens.values()], False, tarefa, FonteVarejoFacil(vf), sessao_consinco, fabrica)
+    for p in itens.values():
+        await s.refresh(p)
+    assert tarefa.situacao == "pronto" and tarefa.feitos == 3
+    assert itens["1"].situacao == m.PENDENTE and itens["1"].id_consinco is None
+    assert "não está mais no Consinco (estava no produto 287, família 270)" in itens["1"].mensagem
+    assert itens["2"].situacao == m.INCONSISTENTE and "7896798603584" in itens["2"].mensagem
+    assert itens["3"].situacao == m.JA_CADASTRADO and (itens["3"].id_consinco, itens["3"].id_familia) == (300, 280)
+    assert "agora está no Consinco no produto 300" in itens["3"].mensagem
+    assert fake_consinco.escritas == []
+
+
+def test_conferir_migrado_no_mesmo_produto_nao_muda_nada():
+    p = m.Proposta(chave_fonte="1", situacao=m.GRAVADO, id_consinco=287, id_familia=None, mensagem="Gravado.")
+    assert importacao.aplicar_conferencia_migrado(p, {"idProduto": 287, "idFamilia": 270}, "fulano")
+    assert (p.situacao, p.id_familia, p.mensagem) == (m.GRAVADO, 270, "Gravado.")  # só completou a família
+    assert not importacao.aplicar_conferencia_migrado(p, {"idProduto": 287, "idFamilia": 270}, "fulano")
+    pendente = m.Proposta(chave_fonte="2", situacao=m.PENDENTE)
+    assert not importacao.aplicar_conferencia_migrado(pendente, None, "fulano")  # só item migrado
+
+
 async def test_reler_atualiza_os_dados_do_vf(s, fabrica, vf, fake_vf, sessao_consinco):
     produto_vf(fake_vf, 1, "ARROZ")
     itens = await montar_lista(s, fabrica, vf, sessao_consinco, ["1"])
