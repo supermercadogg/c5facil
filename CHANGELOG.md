@@ -7,6 +7,17 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ## Não lançado
 
+### Adicionado
+
+- Análise cadastral (menu Análise cadastral), primeira entrega: críticas por regra ao cadastro de famílias e produtos,
+  sobre a cópia da Listagem e as notas de entrada, sem IA. Aponta tamanho acima do limite, acento, espaço sobrando,
+  família sem marca, marca fora do nome, tipo fora do jeito da casa (aprendido do catálogo: REFRIGERANTE em vez de
+  REFRI), família sem gramatura, gramatura no complemento, descrição repetida, preço diferente na família, famílias
+  candidatas a uma só e NCM diferente das notas. A equipe aceita (e corrige na tela do Consinco) ou rejeita, com o
+  motivo; a rejeitada não volta enquanto o dado for o mesmo, e a corrigida fecha sozinha. Roda depois de cada
+  sincronização da Listagem e no botão "Analisar o catálogo". Nada é gravado no Consinco.
+- Listagem de produtos e famílias: coluna "Críticas abertas", com as da família e do produto de cada linha.
+
 ## 0.2.0 - 2026-12-14
 
 A Lista de importação guarda no C5Facil o que migrar do Varejo Fácil e o que já foi, com a planilha de revisão para

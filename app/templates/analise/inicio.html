@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% from "_info.html" import info %}
+{% block titulo %}Análise cadastral · C5Facil{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-listagem">
+  <div>
+    <h1>Análise cadastral{{ info('analise:inicio') }}</h1>
+    <p class="dica">Críticas ao cadastro de famílias e produtos, por regra, sobre a cópia do Consinco da Listagem
+      {%- if catalogo %} (sincronizada em {{ catalogo.concluido_em|data_hora }}){% endif %}. Só críticas e recomendações:
+      nada é gravado no Consinco. Aceite o que for corrigir na tela do Consinco; a próxima sincronização fecha a crítica
+      sozinha. Rejeite o que não vale: a crítica não volta enquanto o dado for o mesmo.</p>
+    {% if rodada %}
+    <p class="dica">Última análise: {{ rodada.iniciado_em|data_hora }}, por {{ rodada.iniciado_por }}. {{ rodada.mensagem }}</p>
+    {% endif %}
+  </div>
+  <form method="post" action="/analise/analisar">
+    <button type="submit">Analisar o catálogo</button>
+  </form>
+</div>
+
+<div class="barra-listagem">
+  <label class="busca-rapida">Busca rápida
+    <input type="search" id="busca-rapida" placeholder="Digite parte do nome, do número, da crítica…" autocomplete="off">
+  </label>
+  <label class="filtro-select">Regra
+    <select id="filtro-regra">
+      <option value="">Todas</option>
+      {% for chave, nome in regras.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="filtro-select">Gravidade
+    <select id="filtro-gravidade">
+      <option value="">Todas</option>
+      <option value="Crítica">Crítica</option>
+      <option value="Aviso">Aviso</option>
+    </select>
+  </label>
+  <span id="contagem" class="dica" aria-live="polite"></span>
+</div>
+<nav class="filtros" id="filtro-situacao" aria-label="Filtrar pela situação"></nav>
+
+<div class="tabela-rolagem">
+  <table class="listagem analise" id="achados">
+    <thead>
+      <tr>
+        <th>Gravidade</th><th>Onde</th><th>Nome no Consinco</th><th>Regra</th><th>Crítica</th><th>Sugestão</th>
+        <th>Situação</th><th></th>
+      </tr>
+    </thead>
+    <tbody id="linhas"><tr><td colspan="8">Carregando…</td></tr></tbody>
+  </table>
+</div>
+<div class="paginacao">
+  <button type="button" class="secundario" id="pagina-anterior">‹ Anterior</button>
+  <span id="pagina-atual"></span>
+  <button type="button" class="secundario" id="pagina-seguinte">Próxima ›</button>
+</div>
+
+<script>
+(function () {
+  var SITUACOES = {{ situacoes | tojson }};  // [[chave, rótulo]], na ordem
+  var POR_PAGINA = 100;
+  var corpo = document.getElementById("linhas"), busca = document.getElementById("busca-rapida");
+  var regra = document.getElementById("filtro-regra"), gravidade = document.getElementById("filtro-gravidade");
+  var linhas = [], visiveis = [], pagina = 0, situacao = "aberta";
+
+  function normal(texto) {
+    return String(texto || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  }
+
+  function mostrarSituacoes() {
+    var nav = document.getElementById("filtro-situacao"), contagem = {};
+    linhas.forEach(function (l) { contagem[l.situacao] = (contagem[l.situacao] || 0) + 1; });
+    nav.replaceChildren();
+    [["", "Todas", linhas.length]].concat(SITUACOES.map(function (par) { return [par[0], par[1], contagem[par[0]] || 0]; }))
+      .forEach(function (par) {
+        var a = document.createElement("a");
+        a.href = "#";
+        a.textContent = par[1] + " (" + par[2] + ")";
+        if (par[0] === situacao) a.className = "ativo";
+        a.addEventListener("click", function (e) { e.preventDefault(); situacao = par[0]; mostrarSituacoes(); aplicar(); });
+        nav.appendChild(a);
+      });
+  }
+
+  function aplicar() {
+    var palavras = normal(busca.value).split(/\s+/).filter(Boolean);
+    visiveis = linhas.filter(function (l) {
+      return (!situacao || l.situacao === situacao) && (!regra.value || l.regra === regra.value)
+        && (!gravidade.value || l.gravidade === gravidade.value)
+        && palavras.every(function (p) { return l.tudo.indexOf(p) >= 0; });
+    });
+    pagina = 0;
+    mostrar();
+  }
+
+  function celula(tr, texto, classe) {
+    var td = document.createElement("td");
+    td.textContent = texto;
+    if (classe) td.className = classe;
+    tr.appendChild(td);
+    return td;
+  }
+
+  function botao(texto, classe, aoClicar) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = classe;
+    b.textContent = texto;
+    b.addEventListener("click", aoClicar);
+    return b;
+  }
+
+  function decidir(l, acao, motivo, td) {
+    var corpoForm = new URLSearchParams({ acao: acao, motivo: motivo || "" });
+    fetch("/analise/achados/" + l.id, { method: "POST", body: corpoForm, headers: { Accept: "application/json" } })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok) { mensagem(td, res.j.erro || "Não foi possível salvar. Tente de novo.", true); return; }
+        ["situacao", "situacao_nome", "decidido", "motivo"].forEach(function (k) { l[k] = res.j.linha[k]; });
+        mostrarSituacoes();
+        mostrar();
+      })
+      .catch(function () { mensagem(td, "Não foi possível salvar. Recarregue a página; se repetir, entre de novo.", true); });
+  }
+
+  function mensagem(td, texto, erro) {
+    var p = td.querySelector(".mensagem-linha") || document.createElement("span");
+    p.className = "mensagem-linha" + (erro ? " erro" : "");
+    p.textContent = texto;
+    td.appendChild(p);
+  }
+
+  function acoes(l) {
+    var td = document.createElement("td");
+    td.className = "acoes-achado";
+    if (l.situacao === "aberta") {
+      td.appendChild(botao("Aceitar", "secundario", function () { decidir(l, "aceitar", "", td); }));
+      td.appendChild(botao("Rejeitar", "secundario perigo", function () {
+        td.replaceChildren();
+        var campo = document.createElement("input");
+        campo.type = "text";
+        campo.placeholder = "Por que não vale?";
+        campo.setAttribute("aria-label", "Motivo da rejeição");
+        td.appendChild(campo);
+        td.appendChild(botao("Confirmar", "secundario perigo", function () { decidir(l, "rejeitar", campo.value, td); }));
+        td.appendChild(botao("Cancelar", "link", function () { mostrar(); }));
+        campo.focus();
+      }));
+    } else if (l.situacao === "aceita" || l.situacao === "rejeitada") {
+      td.appendChild(botao("Reabrir", "link", function () { decidir(l, "reabrir", "", td); }));
+    }
+    return td;
+  }
+
+  function mostrar() {
+    var paginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
+    pagina = Math.min(pagina, paginas - 1);
+    var fragmento = document.createDocumentFragment();
+    visiveis.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA).forEach(function (l) {
+      var tr = document.createElement("tr");
+      celula(tr, l.gravidade, l.gravidade === "Crítica" ? "gravidade-critica" : "gravidade-aviso");
+      var onde = celula(tr, l.alvo);
+      if (l.alvo_tipo === "produto" && l.familia) {
+        var fam = document.createElement("small");
+        fam.className = "sob";
+        fam.textContent = "família " + l.familia;
+        onde.appendChild(fam);
+      }
+      celula(tr, l.nome, "quebra-linha");
+      celula(tr, l.regra_nome);
+      celula(tr, l.texto, "quebra-linha");
+      celula(tr, l.sugestao, "quebra-linha");
+      var sit = celula(tr, l.situacao_nome, "quebra-linha");
+      if (l.decidido || l.motivo) {
+        var quem = document.createElement("small");
+        quem.className = "sob";
+        quem.textContent = [l.decidido, l.motivo].filter(Boolean).join(" · ");
+        sit.appendChild(quem);
+      }
+      tr.appendChild(acoes(l));
+      fragmento.appendChild(tr);
+    });
+    if (!visiveis.length) {
+      var tr = document.createElement("tr");
+      celula(tr, linhas.length ? "Nenhuma crítica com esses filtros." : "Nenhuma crítica ainda. Clique em “Analisar o catálogo”.")
+        .colSpan = 8;
+      fragmento.appendChild(tr);
+    }
+    corpo.replaceChildren(fragmento);
+    document.getElementById("contagem").textContent = visiveis.length.toLocaleString("pt-BR") + " crítica(s)";
+    document.getElementById("pagina-atual").textContent = "Página " + (pagina + 1) + " de " + paginas;
+    document.getElementById("pagina-anterior").disabled = pagina === 0;
+    document.getElementById("pagina-seguinte").disabled = pagina >= paginas - 1;
+  }
+
+  var espera;
+  busca.addEventListener("input", function () { clearTimeout(espera); espera = setTimeout(aplicar, 150); });
+  regra.addEventListener("change", aplicar);
+  gravidade.addEventListener("change", aplicar);
+  document.getElementById("pagina-anterior").addEventListener("click", function () { pagina--; mostrar(); });
+  document.getElementById("pagina-seguinte").addEventListener("click", function () { pagina++; mostrar(); });
+
+  fetch("/analise/dados", { headers: { Accept: "application/json" } })
+    .then(function (r) { if (!r.ok || r.redirected) throw new Error(r.status); return r.json(); })
+    .then(function (dados) {
+      linhas = dados.linhas.map(function (l) {
+        l.tudo = normal([l.alvo, l.alvo_id, l.familia, l.nome, l.regra_nome, l.texto, l.sugestao, l.motivo].join("\n"));
+        return l;
+      });
+      mostrarSituacoes();
+      aplicar();
+    })
+    .catch(function () {
+      corpo.replaceChildren();
+      var tr = document.createElement("tr");
+      celula(tr, "Não foi possível carregar as críticas. Recarregue a página; se repetir, entre de novo no C5Facil.").colSpan = 8;
+      corpo.appendChild(tr);
+    });
+})();
+</script>
+{% endblock %}

@@ -554,6 +554,17 @@ _LISTA = {
 for _k, (_pares, _obs) in _LISTA.items():
     CAMPOS[f"lista:{_k}"] = {"vf": [], "consinco": _pares,
                              "obs": ("Lido do Consinco na sincronização. " + _obs).strip()}
+CAMPOS["lista:criticas"] = {"vf": [], "consinco": [],
+                            "obs": "Críticas abertas da Análise cadastral para a família e o produto da linha. A análise "
+                                   "roda depois de cada sincronização; veja e decida em Análise cadastral."}
+
+# Análise cadastral (app/analise/, docs/analise-cadastral.md)
+CAMPOS["analise:inicio"] = {
+    "vf": [], "consinco": [(L_FAMILIA, "nomeFamilia, idMarca, NCM, CEST, CSTs"),
+                           (L_PRODUTO, "descricaoCompleta, descricaoReduzida"), (L_MARCA, "nomeMarca")],
+    "obs": "Lê a cópia do Consinco da Listagem (última sincronização) e as notas de entrada (pasta de XMLs). Não "
+           "grava nada no Consinco. As regras da casa (o tipo escrito como a maioria, os tipos que têm gramatura) "
+           "são aprendidas do próprio catálogo."}
 
 
 # Lista de importação (app/lista/servico.py, docs/lista-importacao.md). As colunas do Varejo Fácil usam as chaves da

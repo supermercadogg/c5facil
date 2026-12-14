@@ -19,6 +19,7 @@ from app.conectores.varejofacil import VarejoFacil
 from app.listagem.servico import marcar_interrompidas
 from app.nfe import repositorio as nfe
 from app.parametros import semear
+from app.web import analise as rotas_analise
 from app.web import config as rotas_config
 from app.web import importacao as rotas_importacao
 from app.web import lista as rotas_lista
@@ -117,6 +118,7 @@ def criar_app(*, vf: VarejoFacil | None = None, consinco: Consinco | None = None
     app.include_router(rotas_lista.rotas)
     app.include_router(rotas_precos.rotas)
     app.include_router(rotas_listagem.rotas)
+    app.include_router(rotas_analise.rotas)
     app.include_router(rotas_config.rotas)
     return app
 

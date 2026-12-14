@@ -224,3 +224,14 @@ table.listagem th.soltar-depois { box-shadow: inset -3px 0 0 var(--primaria); }
 .lista-colunas li { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid var(--borda); }
 .lista-colunas label.opcao { flex: 1; margin: 0; }
 .lista-colunas button { padding: 1px 9px; }
+/* Analise cadastral */
+.barra-listagem .filtro-select { margin: 0; }
+.barra-listagem .filtro-select select { padding: 6px 8px; }
+table.analise td { vertical-align: top; }
+table.analise td.quebra-linha { min-width: 160px; max-width: 420px; }
+table.analise td.gravidade-critica { color: var(--erro); font-weight: 600; }
+table.analise td.gravidade-aviso { color: var(--alerta); font-weight: 600; }
+table.analise td.acoes-achado { white-space: nowrap; }
+table.analise td.acoes-achado button { padding: 3px 10px; font-size: .8rem; margin-right: 4px; }
+table.analise td.acoes-achado input { display: inline-block; width: 180px; padding: 3px 6px; margin: 0 4px 0 0; font-size: .8rem; }
+table.analise .mensagem-linha { display: block; font-size: .76rem; white-space: normal; color: var(--erro); }

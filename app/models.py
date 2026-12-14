@@ -255,3 +255,56 @@ ROTULOS = {
     REJEITADO: "Rejeitado",
     SEM_DIVERGENCIA: "Preço igual",
 }
+
+
+# --- Análise cadastral (docs/analise-cadastral.md) ---
+# Só críticas e recomendações: nada daqui é gravado no Consinco. A equipe corrige na tela de lá.
+
+class AnaliseRodada(Base):
+    """Uma rodada da análise do catálogo (a cópia da Listagem), pelo botão ou depois de cada sincronização."""
+
+    __tablename__ = "analise_rodada"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    iniciado_por: Mapped[str] = mapped_column(String(100))
+    iniciado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    concluido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    situacao: Mapped[str] = mapped_column(String(20), default="andamento")  # andamento | pronto | erro
+    mensagem: Mapped[str] = mapped_column(Text, default="")
+    novos: Mapped[int] = mapped_column(Integer, default=0)
+    abertos: Mapped[int] = mapped_column(Integer, default=0)
+    corrigidos: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class AnaliseAchado(Base):
+    """Uma crítica a uma família ou a um produto. A chave junta o alvo, a regra e o valor criticado: enquanto o dado
+    for o mesmo, a crítica é a mesma (rejeitada não volta); se o dado mudar, é outra."""
+
+    __tablename__ = "analise_achado"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chave: Mapped[str] = mapped_column(String(64), unique=True)
+    alvo: Mapped[str] = mapped_column(String(20))  # familia | produto
+    alvo_id: Mapped[int] = mapped_column(Integer, index=True)
+    regra: Mapped[str] = mapped_column(String(40), index=True)
+    gravidade: Mapped[str] = mapped_column(String(10))  # critica | aviso
+    texto: Mapped[str] = mapped_column(Text)
+    sugestao: Mapped[str] = mapped_column(Text, default="")
+    valor: Mapped[str] = mapped_column(Text, default="")  # o dado criticado
+    evidencias: Mapped[dict | None] = mapped_column(JSON)
+    origem: Mapped[str] = mapped_column(String(40), default="regra")  # regra | ia:<modelo> (fases seguintes)
+    situacao: Mapped[str] = mapped_column(String(20), default="aberta", index=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    visto_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)  # última rodada que achou
+    decidido_por: Mapped[str | None] = mapped_column(String(100))
+    decidido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    motivo: Mapped[str] = mapped_column(Text, default="")
+
+
+# Situações de um achado
+ACHADO_ABERTO = "aberta"
+ACHADO_ACEITO = "aceita"  # a corrigir na tela do Consinco
+ACHADO_REJEITADO = "rejeitada"  # não volta enquanto o dado for o mesmo
+ACHADO_CORRIGIDO = "corrigida"  # a crítica sumiu numa rodada (o dado mudou no Consinco)
+ROTULOS_ACHADO = {ACHADO_ABERTO: "Aberta", ACHADO_ACEITO: "Aceita (corrigir no Consinco)",
+                  ACHADO_REJEITADO: "Rejeitada", ACHADO_CORRIGIDO: "Corrigida"}

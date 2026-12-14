@@ -1,7 +1,40 @@
 # Análise cadastral
 
 Desenho do módulo que critica o cadastro de produtos e famílias e recomenda correções, combinado com a equipe em
-07 e 08/12/2026. **Ainda não implementado.**
+07 e 08/12/2026. **Implementado em parte:** as críticas por regra, desde 14/12/2026 (ver
+[Primeira entrega](#primeira-entrega-14122026)). O Claude e as fases seguintes ainda não.
+
+## Primeira entrega (14/12/2026)
+
+Só as [críticas por regra](#por-regra-funcionam-sem-ia), sobre o catálogo (a cópia da Listagem) e o índice das notas.
+Sem IA, sem custo e sem nenhuma rota de escrita no Consinco.
+
+- **Tela** em Análise cadastral (`/analise`): as críticas com filtro por situação, regra e gravidade, e busca. Para cada
+  uma, "Aceitar" (a equipe corrige na tela do Consinco), "Rejeitar" (com o motivo, obrigatório) e "Reabrir".
+- **Quando roda:** depois de cada "Sincronizar com o Consinco" da Listagem e no botão "Analisar o catálogo".
+- **Na Listagem**, a coluna "Críticas abertas" conta as da família e do produto de cada linha.
+- **Regras desta entrega** (`app/analise/regras.py`):
+  - limites de tamanho (família 35, complemento 15, completa 50, reduzida 24);
+  - acento ou cedilha e espaço sobrando, com a sugestão já corrigida;
+  - família sem marca (vazia ou a do parâmetro `marca_padrao`) e marca fora do nome (aceita a marca inteira, as
+    palavras juntas, as iniciais e o começo de uma palavra dela: HAVA, 3CORACOES, 3C; ignora títulos como DR);
+  - tipo fora do jeito da casa e família sem gramatura, pelo vocabulário aprendido (abaixo);
+  - gramatura no complemento (o complemento é a descrição completa sem o nome da família);
+  - descrição completa repetida, preço diferente na família;
+  - famílias com o mesmo nome e os mesmos dados fiscais (candidatas a uma só);
+  - NCM da família diferente do mais comum nas notas de entrada dos produtos dela (pelo EAN).
+- **Vocabulário aprendido:** formas do tipo em que uma começa a outra (REFRI, REFRIG, REFRIGERANTE) são a mesma
+  palavra se há famílias delas no mesmo capítulo do NCM. A forma de mais famílias vira a da casa, a partir de 3
+  famílias (com menos não há maioria: BANANA em 2 famílias não faz de BANANADA um erro). Um tipo "tem gramatura" quando
+  pelo menos 3 famílias dele têm e são a maioria (SAND não tem; CERVEJA tem).
+- **Memória:** `analise_rodada` (cada rodada) e `analise_achado` (cada crítica). A chave junta o alvo, a regra e o valor
+  criticado. Crítica que continua igual mantém a decisão; a que sumiu fica corrigida; a que volta com o mesmo valor
+  reabre; se o dado mudar, é outra crítica (a decisão vale para o dado que foi criticado).
+- **Primeira rodada no catálogo de 14/12/2026:** 301 críticas em 422 famílias e 689 produtos. A maior parte é família
+  sem marca (202); depois, NCM diferente das notas (42) e tipo fora do jeito da casa (18).
+- **Ainda não:** o Claude (separar a descrição, sugerir a reduzida e a família), os apelidos de marca confirmados
+  pela equipe (DR.OETKER × OETKER), as críticas que dependem da descrição separada (linha antes da marca, reduzida
+  fora da ordem), as críticas na proposta de importação e as fases seguintes.
 
 ## O que o módulo faz
 

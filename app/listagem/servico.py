@@ -43,6 +43,7 @@ COLUNAS = [
     ("cst_pis_saida", "CST PIS saída", "texto"),
     ("cst_cofins_saida", "CST COFINS saída", "texto"),
     ("natureza_receita", "Natureza da receita", "texto"),
+    ("criticas", "Críticas abertas", "numero"),
 ]
 
 
@@ -179,6 +180,8 @@ async def sincronizar(sinc_id: int, consinco: SessaoConsinco, fabrica: async_ses
             sinc.familias, sinc.produtos = len(linhas_familia), len(linhas_produto)
             sinc.mensagem = f"{len(linhas_familia)} família(s) e {len(linhas_produto)} produto(s) lidos do Consinco."
             await s.commit()
+            iniciado_por = sinc.iniciado_por
+        await _analisar_depois(fabrica, iniciado_por)
     except (ErroConector, SessaoExpirada) as e:
         await _atualizar(fabrica, sinc_id, situacao=ERRO, concluido_em=agora(), etapa="",
                          mensagem=f"A sincronização parou: {e.mensagem} A listagem continua com os dados da "
@@ -188,6 +191,17 @@ async def sincronizar(sinc_id: int, consinco: SessaoConsinco, fabrica: async_ses
         await _atualizar(fabrica, sinc_id, situacao=ERRO, concluido_em=agora(), etapa="",
                          mensagem="A sincronização parou por um erro inesperado do C5Facil. A listagem continua com os "
                                   "dados da sincronização anterior. Tente de novo; se repetir, avise o suporte.")
+
+
+async def _analisar_depois(fabrica: async_sessionmaker[AsyncSession], usuario: str) -> None:
+    """Depois de cada sincronização, a Análise cadastral roda sobre a cópia nova: as críticas corrigidas na tela do
+    Consinco fecham sozinhas. Um erro dela não estraga a sincronização, que já terminou."""
+    from app.analise import servico as analise
+
+    try:
+        await analise.analisar(fabrica, usuario)
+    except Exception:
+        log.exception("análise cadastral depois da sincronização")
 
 
 async def em_andamento(s: AsyncSession) -> m.Sincronizacao | None:
@@ -240,6 +254,9 @@ def _tributacoes_texto(tributacoes: list[dict] | None) -> str:
 
 async def linhas(s: AsyncSession) -> list[dict]:
     """Uma linha por produto, com os dados da família dele. Família sem produto aparece numa linha só dela."""
+    from app.analise import servico as analise
+
+    abertas = await analise.abertas_por_alvo(s)
     familias = {f.id_familia: f for f in (await s.scalars(select(m.CatalogoFamilia).order_by(m.CatalogoFamilia.id_familia))).all()}
     produtos = (await s.scalars(select(m.CatalogoProduto).order_by(m.CatalogoProduto.id_familia,
                                                                    m.CatalogoProduto.id_produto))).all()
@@ -261,6 +278,8 @@ async def linhas(s: AsyncSession) -> list[dict]:
             "cst_pis_entrada": familia.cst_pis_entrada, "cst_cofins_entrada": familia.cst_cofins_entrada,
             "cst_pis_saida": familia.cst_pis_saida, "cst_cofins_saida": familia.cst_cofins_saida,
             "natureza_receita": familia.natureza_receita,
+            "criticas": abertas.get(("familia", id_familia), 0)
+                        + (abertas.get(("produto", produto.id_produto), 0) if produto else 0),
         }
 
     resultado, com_produto = [], set()

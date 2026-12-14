@@ -10,7 +10,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   Não existe gravação em lote sem aprovação item a item.
 - **O Consinco é a verdade.** Consulte o Consinco antes de decidir. O banco local guarda só fluxo de trabalho
   (lotes, propostas, auditoria, configuração) e nunca é fonte de cadastro. As exceções são as tabelas `catalogo_*`,
-  cópia do Consinco só para a tela de listagem (e para o nome da família na Lista de importação), e `nfe_*`, índice dos XMLs das notas de entrada só para a proposta
+  cópia do Consinco só para a tela de listagem (e para o nome da família na Lista de importação e a Análise
+  cadastral), e `nfe_*`, índice dos XMLs das notas de entrada só para a proposta
   mostrar os dados do fornecedor e sugerir o CNPJ e o código no fornecedor (o operador confere na tela): nenhuma
   decisão de gravação lê delas.
 - **Fontes externas são somente leitura.** O conector do VF bloqueia tudo que não for GET (exceto o login).
@@ -180,6 +181,13 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
     depois que ele está lá. Os campos da família só se editam no líder. O membro confere no Consinco se outro produto já
     tem a mesma descrição completa (`GET /api/v1/Produto?DescricaoCompleta=`, filtro ainda não testado no Postman; a
     comparação é refeita no C5Facil). O membro não é aprovado pela tela de um item.
+- Análise cadastral (`/analise`, desde 14/12/2026; desenho em `docs/analise-cadastral.md`): críticas por regra sobre a
+  cópia da Listagem e o índice das notas, sem IA e sem nenhuma rota de escrita no Consinco. Roda depois de cada
+  sincronização e no botão "Analisar o catálogo". Cada crítica (`analise_achado`) tem uma chave com o alvo, a regra e o
+  valor criticado: a que continua igual mantém a decisão (aceita = corrigir na tela do Consinco; rejeitada, com motivo,
+  não volta); a que sumiu fica corrigida; se o dado mudar, é outra crítica. As regras da casa são aprendidas do
+  catálogo (a maioria vira regra, a partir de 3 famílias; formas do tipo só se juntam no mesmo capítulo do NCM). A
+  Listagem mostra quantas críticas abertas cada linha tem.
 - Novas fontes (CSV, XLS, SysPDV, outro Consinco) implementam o protocolo em `app/fontes/base.py`
   e reaproveitam o mesmo pipeline de propostas.
 
@@ -192,6 +200,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - `app/lista/` — Lista de importação: adicionar, deletar, conferir, grupo de família, planilha e aprovação de uma linha.
 - `app/precos/` — compara preços Consinco × fonte e grava os aprovados.
 - `app/listagem/` — sincroniza a cópia de famílias e produtos do Consinco e monta as linhas da listagem.
+- `app/analise/` — Análise cadastral: `regras.py` (críticas por regra, puras, e o vocabulário aprendido do catálogo),
+  `servico.py` (rodada, achados e decisões).
 - `app/nfe/` — lê os XMLs das NF-e de entrada (`xml.py`), mantém o índice e cruza com a última entrada do VF
   (`repositorio.py`).
 - `app/web/` + `app/templates/` — telas (FastAPI + Jinja2). `app/web/campos_api.py` diz de que campo JSON do VF vem e
@@ -199,8 +209,9 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   um parâmetro ou um campo de tela, atualize esse mapa (`tests/test_campos_api.py` cobra as chaves).
 - `docs/apis/` — especificações das APIs (Consinco: autenticação, Cadastros Estruturais, SMProdutos, Precificação; VF).
 - `docs/pendencias.md` — dúvidas abertas que dependem de testes no Postman.
-- `docs/analise-cadastral.md` — desenho do módulo de análise cadastral (críticas por regra e pelo Claude; ainda não
-  implementado). Decisões combinadas com a equipe: parta delas e não reabra o que já foi decidido.
+- `docs/analise-cadastral.md` — desenho do módulo de análise cadastral (críticas por regra e pelo Claude; as críticas
+  por regra estão implementadas desde 14/12/2026, o Claude ainda não). Decisões combinadas com a equipe: parta delas e
+  não reabra o que já foi decidido.
 - `docs/lista-importacao.md` — desenho da Lista de importação (o que migrar e o que já foi, planilha de revisão,
   grupo de família; implementado em 10/12/2026). Mesmas regras: parta das decisões e não reabra o que já foi decidido.
 - `docs/testes-postman/` — requisições e respostas reais do Consinco e do VF; use como referência de formato.

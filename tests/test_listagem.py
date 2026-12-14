@@ -6,6 +6,7 @@ import time
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app import models as m
 from app.conectores import consinco as modulo_consinco
@@ -74,8 +75,10 @@ async def test_sincroniza_tudo_do_consinco_sem_gravar_nada(fake_consinco, sessao
         "embalagens": "UN 1\nCX 30 (inativa)",
         "fornecedores": f"{id_camil} CAMIL ALIMENTOS (principal)",
         "marca": "2 NESTLE", "ncm": "18063110", "cest": "1700200", "tributacao": "999 A DEFINIR", "cst_pis_entrada": "50", "cst_cofins_entrada": "50",
-        "cst_pis_saida": "01", "cst_cofins_saida": "01", "natureza_receita": "101",
+        "cst_pis_saida": "01", "cst_cofins_saida": "01", "natureza_receita": "101", "criticas": 0,
     }
+    rodada = await s.scalar(select(m.AnaliseRodada))  # a Análise cadastral roda depois de cada sincronização
+    assert rodada is not None and rodada.situacao == "pronto" and rodada.iniciado_por == "fulano"
     assert so_familia["familia"] == 55 and so_familia["familia_nome"] == "OLEO DE SOJA"
     assert so_familia["produto"] is None and so_familia["codigos"] == "" and so_familia["tributacao"] == ""
     assert so_familia["marca"] == ""
