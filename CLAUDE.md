@@ -62,7 +62,7 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   `app/importacao/servico.py`); se falhar, o botão "Completar o cadastro" confere e tenta de novo. Não vai pelo
   SMProdutos: o POST do produto e o `codigo-acesso` gravam a raiz com o zero da frente, e a tela do Consinco não acha o
   fornecedor (testado em 01/12/2026). Fornecedor com CPF não leva código F. O Consinco usa esse código para achar o
-  produto na nota do fornecedor. Na família existente (desde 10/12/2026, também no membro de um grupo de família), o F
+  produto na nota do fornecedor. Na família existente (desde 10/12/2026), o F
   só vai se o fornecedor é da família no Consinco (`familiaFornecedor`, lido ao aprovar), na embalagem de compra dela
   (`familiaDivisao[].padraoEmbCompra`); se não for, a aprovação é recusada e o operador apaga o código.
 - Tributação dos produtos novos vem do parâmetro `tributacao_padrao` (999, "A DEFINIR"); a Mix Fiscal classifica depois.
@@ -71,10 +71,10 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   Só para família nova.
 - A família do VF é ignorada por completo (nem é lida): ela só agrupa produtos parecidos e não é a família do Consinco.
   Família nova = uma por produto, com o nome igual à descrição do produto no VF, cortada em 35 caracteres (limite do
-  Consinco, conferido nos dois métodos). A exceção é o grupo de família da Lista de importação (abaixo).
+  Consinco, conferido nos dois métodos). Para vários produtos na mesma família, o operador aprova o primeiro com família
+  nova e, nos outros, escolhe "Família existente".
 - Complemento do produto (`complemento` no POST do SMProdutos e do CadastrosEstruturais): até 15 caracteres, em
-  maiúsculas. O VF não tem esse campo, então a proposta vem vazia e o operador preenche se quiser; vazio não vai. No
-  grupo de família, é obrigatório e diferente entre os produtos do grupo.
+  maiúsculas. O VF não tem esse campo, então a proposta vem vazia e o operador preenche se quiser; vazio não vai.
 - Descrição completa: o Consinco monta com nome da família + complemento e ignora a do POST, por isso não há campo na
   tela. Vai `descricaoCompleta` montada igual (`descricao_completa` em `app/importacao/servico.py`; o
   CadastrosEstruturais exige, até 50); na família existente, o nome é lido no Consinco ao aprovar. A descrição
@@ -173,15 +173,14 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   na Importação manual; `aplicar_conferencia_migrado` em `app/importacao/servico.py`): se o `I` foi para outro produto,
   passa a apontar para ele; se saiu do Consinco (conserto na tela de lá), volta a pendente e os EANs são conferidos
   (o que ainda estiver noutro produto fica Inconsistente, para não criar o produto em dobro).
-  - "Migrar marcados" relê no VF e confere no Consinco os marcados e abre a planilha de revisão (até 50 itens, com os
-    grupos inteiros). Cada linha tem o seu "Aprovar", que grava só ela por `aprovar_e_gravar`, como a proposta de um
-    item. O que o operador edita fica em `proposta.rascunho` (só no C5Facil; a tela de um item também usa), e a
-    aprovação limpa o rascunho.
-  - Grupo de família ("Mesma família"): o líder cria a família nova; os membros (`familia_de` = chave do líder no
-    rascunho) entram como família existente, com o número lido no Consinco pelo código `I` do líder ao aprovar, e só
-    depois que ele está lá. Os campos da família só se editam no líder. O membro confere no Consinco se outro produto já
-    tem a mesma descrição completa (`GET /api/v1/Produto?DescricaoCompleta=`, filtro ainda não testado no Postman; a
-    comparação é refeita no C5Facil). O membro não é aprovado pela tela de um item.
+  - "Gerar lote de importação" (desde 15/12/2026) cria, com os marcados, um lote igual ao da Importação manual
+    (`iniciar_lote` em `app/web/importacao.py`): relê no VF, confere no Consinco e cada produto vira uma proposta, aprovada
+    na tela dela. Ficam de fora os migrados, os "Não migrar" e os com gravação em andamento, incerta ou começada pelo
+    `estruturais` (`para_o_lote` em `app/lista/servico.py`). Até 1000 itens. O que o lote grava ou acha no Consinco fica
+    Migrado na lista (`marcar_na_lista`).
+  - A planilha de revisão e o grupo de família ("Mesma família") foram desativados em 15/12/2026, por decisão da equipe:
+    não ficaram práticos. O código está no histórico do git. `proposta.rascunho` continua no banco, sem quem grave: fica
+    para as sugestões da Análise cadastral.
 - Análise cadastral (`/analise`, desde 14/12/2026; desenho em `docs/analise-cadastral.md`): críticas por regra sobre a
   cópia da Listagem e o índice das notas, sem IA e sem nenhuma rota de escrita no Consinco. Roda depois de cada
   sincronização e no botão "Analisar o catálogo". Cada crítica (`analise_achado`) tem uma chave com o alvo, a regra e o
@@ -202,7 +201,7 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - `app/fontes/` — fontes de produtos normalizadas para o pipeline.
 - `app/importacao/` — prepara propostas de cadastro e grava a versão aprovada (`fornecedor.py`: cadastro do fornecedor;
   `estruturais.py`: cadastro do produto pelo CadastrosEstruturais; `natureza.py`: natureza da receita).
-- `app/lista/` — Lista de importação: adicionar, deletar, conferir, grupo de família, planilha e aprovação de uma linha.
+- `app/lista/` — Lista de importação: adicionar, deletar, conferir e escolher os marcados que vão para um lote.
 - `app/precos/` — compara preços Consinco × fonte e grava os aprovados.
 - `app/listagem/` — sincroniza a cópia de famílias e produtos do Consinco e monta as linhas da listagem.
 - `app/analise/` — Análise cadastral: `regras.py` (críticas por regra, puras, e o vocabulário aprendido do catálogo),
@@ -218,8 +217,9 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - `docs/analise-cadastral.md` — desenho do módulo de análise cadastral (críticas por regra e pelo Claude; as críticas
   por regra estão implementadas desde 14/12/2026, o Claude ainda não). Decisões combinadas com a equipe: parta delas e
   não reabra o que já foi decidido.
-- `docs/lista-importacao.md` — desenho da Lista de importação (o que migrar e o que já foi, planilha de revisão,
-  grupo de família; implementado em 10/12/2026). Mesmas regras: parta das decisões e não reabra o que já foi decidido.
+- `docs/lista-importacao.md` — desenho da Lista de importação (o que migrar e o que já foi; implementado em 10/12/2026;
+  a planilha de revisão e o grupo de família saíram em 15/12/2026). Mesmas regras: parta das decisões e não
+  reabra o que já foi decidido.
 - `docs/testes-postman/` — requisições e respostas reais do Consinco e do VF; use como referência de formato.
 
 ## Comandos

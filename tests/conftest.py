@@ -149,10 +149,6 @@ class FakeConsinco:
                     "Produto/produto-codigo": self._codigo_novo}[rota_cad](json.loads(req.content))
         if req.method == "POST" and rota_cad in LISTAS_DA_FAMILIA:
             return self._na_familia(LISTAS_DA_FAMILIA[rota_cad], json.loads(req.content))
-        if url == f"{CAD}/api/v1/Produto" and req.method == "GET" and "DescricaoCompleta" in p:
-            # Filtro ainda não testado no Postman: aqui, o pior caso razoável ("contém", sem diferença de maiúscula).
-            achados = [x for x in self.produtos if p["DescricaoCompleta"].upper() in str(x.get("descricaoCompleta")).upper()]
-            return httpx.Response(200, json={"hasNext": False, "items": achados})
         if url == f"{CAD}/api/v1/Produto" and req.method == "GET" and "IdProdutoImportacaoErp" not in p:
             return self._pagina(self.produtos, p)  # lista paginada, sem filtro (listagem)
         if url == f"{CAD}/api/v1/Produto" and req.method == "GET":

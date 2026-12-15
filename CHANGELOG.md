@@ -31,6 +31,17 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 - Importação manual: a proposta do produto que já está no Consinco mostra também como ele está no Varejo Fácil e
   as notas dos fornecedores, como a do produto que o C5Facil gravou. A preparação lê esses dados no VF depois de
   examinar a lista (como já fazia a Lista de importação), e a proposta antiga, sem eles, lê ao abrir.
+- Lista de importação: o botão "Migrar marcados" virou "Gerar lote de importação". Os marcados (até 1000) viram um lote
+  igual ao da Importação manual: o C5Facil lê de novo no Varejo Fácil, confere no Consinco e cada produto vira uma
+  proposta, aprovada na tela dela. Migrados, "Não migrar" e itens com gravação em andamento ficam de fora, com aviso.
+- O produto que um lote acha já cadastrado no Consinco passa a Migrado também na Lista de importação.
+- As listas da Importação manual passam a se chamar lotes nas telas, para não confundir com a Lista de importação.
+
+### Removido
+
+- Planilha de revisão e grupo de família ("Mesma família", "Separar", "Tornar líder") da Lista de importação, que não
+  ficaram práticos. Para pôr vários produtos na mesma família, aprove o primeiro com família nova e, nos outros, escolha
+  "Família existente". A coluna "Grupo de família" saiu da lista.
 
 ## 0.2.0 - 2026-12-14
 

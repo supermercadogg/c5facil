@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block titulo %}Lista {{ lote.id }} · C5Facil{% endblock %}
-{% block cabeca %}{% if lote.situacao == 'preparando' %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block titulo %}Lote {{ lote.id }} · C5Facil{% endblock %}
+{% block cabeca %}{% if lote.situacao == 'preparando' %}<meta http-equiv="refresh" content="{{ 15 if aviso else 5 }}">{% endif %}{% endblock %}
 {% block conteudo %}
-<p><a href="/importacao/varejo-facil">‹ Importação › Varejo Fácil</a></p>
-<h1>Lista {{ lote.id }}</h1>
+<p class="navegacao"><a href="/importacao/varejo-facil/lista">‹ Lista de importação</a> <a href="/importacao/varejo-facil/manual">‹ Importação manual</a></p>
+<h1>Lote de importação {{ lote.id }}</h1>
 
 {% if lote.situacao == 'preparando' %}
   <div class="aviso">Preparando: {{ lote.processados }} de {{ lote.total }} conferidos. A página atualiza sozinha.</div>

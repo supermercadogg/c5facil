@@ -106,8 +106,9 @@ class Proposta(Base):
     mensagem: Mapped[str] = mapped_column(Text, default="")
     atualizado_por: Mapped[str | None] = mapped_column(String(100))
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
-    # Campos editados e ainda não aprovados (planilha da Lista de importação), no formato de `aprovada["campos"]`.
-    # Guarda também o grupo de família (familia_modo = "grupo" e familia_de = chave do líder). Nunca vai ao Consinco.
+    # Campos propostos e ainda não aprovados, no formato de `aprovada["campos"]`; a tela mostra no lugar dos da origem.
+    # Era da planilha de revisão (desativada em 15/12/2026); fica para as sugestões da Análise cadastral. Nunca vai ao
+    # Consinco.
     rascunho: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     lido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # última leitura da origem
     adicionado_por: Mapped[str | None] = mapped_column(String(100))

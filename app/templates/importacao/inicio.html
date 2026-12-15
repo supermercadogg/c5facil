@@ -17,17 +17,18 @@
 </section>
 
 {% if lotes %}
-<h2>Listas anteriores</h2>
+<h2>Lotes anteriores</h2>
+<p class="dica">Os da Importação manual e os gerados pela Lista de importação.</p>
 <table>
-  <thead><tr><th>Lista</th><th>Criada por</th><th>Quando</th><th>Itens</th><th>Situação</th></tr></thead>
+  <thead><tr><th>Lote</th><th>Criado por</th><th>Quando</th><th>Itens</th><th>Situação</th></tr></thead>
   <tbody>
   {% for l in lotes %}
     <tr>
-      <td><a href="/importacao/lotes/{{ l.id }}">Lista {{ l.id }}</a></td>
+      <td><a href="/importacao/lotes/{{ l.id }}">Lote {{ l.id }}</a></td>
       <td>{{ l.criado_por }}</td>
       <td>{{ l.criado_em|data_hora }}</td>
       <td>{{ l.total }}</td>
-      <td>{{ {'preparando': 'Preparando…', 'pronto': 'Pronta', 'erro': 'Parou'}[l.situacao] }}</td>
+      <td>{{ {'preparando': 'Preparando…', 'pronto': 'Pronto', 'erro': 'Parou'}[l.situacao] }}</td>
     </tr>
   {% endfor %}
   </tbody>

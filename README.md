@@ -23,7 +23,8 @@ docker compose run --rm --no-deps app python -m pytest
 
 ## Módulos
 
-- **Importação › Varejo Fácil** — cole os códigos do VF (um por linha, pode vir da planilha do relatório).
+- **Importação › Varejo Fácil** — cole os códigos do VF (um por linha, pode vir da planilha do relatório), ou marque os
+  produtos na Lista de importação e gere um lote com eles.
   O C5Facil separa o que já está no Consinco e monta uma proposta para cada item restante. Você revisa, ajusta,
   aprova ou rejeita; só a versão aprovada é gravada. Se o fornecedor ainda não está no Consinco, a mesma tela
   propõe o cadastro dele, que você aprova antes do produto.

@@ -42,7 +42,7 @@ async def test_preparar_marca_inconsistente_e_conferir_libera(s, fabrica, vf, fa
     assert "código de transição 161879" in item.mensagem and "Nada foi gravado" in item.mensagem
     assert item.dados_fonte["eans"] == [EAN]  # a lista mostra os dados do VF
     linha = lista.linhas([item], False)[0]
-    assert linha["situacao"] == "Inconsistente" and linha["familia"] == ""
+    assert linha["situacao"] == "Inconsistente"
 
     sem_o_ean(fake_consinco)  # o operador tirou o EAN do produto errado, na tela do Consinco
     await conferir(item, vf, sessao_consinco, fabrica, s)

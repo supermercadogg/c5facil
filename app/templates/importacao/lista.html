@@ -6,7 +6,8 @@
   <div>
     <h1>Lista de importação{{ info('lista_imp:lista') }}</h1>
     <p class="dica">Importação › Varejo Fácil › Listagem. O que migrar do Varejo Fácil e o que já foi. “Migrado” vem
-      sempre do Consinco, pelo código de transição. Nada é gravado sem a sua aprovação, linha a linha.</p>
+      sempre do Consinco, pelo código de transição. Para migrar, marque os produtos e gere um lote de importação: cada um
+      vira uma proposta para você revisar e aprovar.</p>
   </div>
   <button type="button" id="abrir-adicionar">Adicionar códigos…</button>
 </div>
@@ -20,7 +21,7 @@
     <form method="post" action="/importacao/varejo-facil/lista/continuar" class="em-linha"><button type="submit">Ler os que faltam</button></form></div>
 {% endif %}
 {% if tarefa %}
-  {% set nomes = {'conferir': 'Conferindo no Consinco', 'reler': 'Lendo de novo no Varejo Fácil', 'migrar': 'Lendo de novo no Varejo Fácil'} %}
+  {% set nomes = {'conferir': 'Conferindo no Consinco', 'reler': 'Lendo de novo no Varejo Fácil'} %}
   {% if tarefa.situacao == 'andamento' %}
   <div class="aviso" id="situacao-tarefa" data-tarefa="{{ tarefa.id }}">{{ nomes[tarefa.tipo] }}:
     <span id="feitos">{{ tarefa.feitos }}</span> de {{ tarefa.total }}. A tabela atualiza sozinha quando terminar.</div>
@@ -43,7 +44,7 @@
 
 <div class="barra-acoes">
   <span id="marcados" class="dica" aria-live="polite">Nenhum item marcado.</span>
-  <button type="button" data-acao="migrar" title="Abre a planilha de revisão (até {{ maximo }} itens, com os grupos de família inteiros)">Migrar marcados</button>
+  <button type="button" data-acao="lote" title="Cria um lote com os marcados (até {{ maximo }}), como na Importação manual. Nada é gravado sem a sua aprovação, item a item.">Gerar lote de importação</button>
   <button type="button" class="secundario" data-acao="conferir">Conferir no Consinco</button>
   <button type="button" class="secundario" data-acao="reler">Ler de novo do VF</button>
   <button type="button" class="secundario perigo" data-acao="deletar">Deletar</button>
@@ -97,7 +98,6 @@
 <script>
 (function () {
   var URL = "/importacao/varejo-facil/lista";
-  var MAXIMO = {{ maximo }};
   var ROTULOS = {{ rotulos.items() | list | tojson }};  // [[chave, rótulo]], na ordem
   var POR_PAGINA = 100;
   var cabecalhos = Array.prototype.slice.call(document.querySelectorAll("#listagem th[data-coluna]"));
@@ -225,7 +225,6 @@
     }
     if (c.tipo === "numero") td.className = "numero";
     if (c.chave === "mensagem" || c.chave === "descricao") td.className = "quebra-linha";
-    if (c.chave === "familia" && l.bruta.grupo) td.className = "grupo";
     return td;
   }
 
@@ -286,10 +285,6 @@
     botao.addEventListener("click", function () {
       var acao = botao.dataset.acao, n = marcados.size;
       if (!n) return;
-      if (acao === "migrar" && n > MAXIMO) {
-        alert("A planilha abre no máximo " + MAXIMO + " itens de cada vez. Marque menos.");
-        return;
-      }
       if (acao === "deletar" && !confirm("Tirar " + n + " item(ns) da lista? Só sai do C5Facil: nada muda no Consinco " +
           "nem no Varejo Fácil. Os já migrados e os que estão sendo gravados não saem.")) return;
       var form = document.getElementById("form-acao");

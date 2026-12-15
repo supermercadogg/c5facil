@@ -1,7 +1,7 @@
-"""Lista de importação (docs/lista-importacao.md): adicionar, conferir, deletar, grupo de família e aprovação por linha."""
+"""Lista de importação (docs/lista-importacao.md): adicionar, conferir, deletar e gerar lote com os marcados."""
 
 import asyncio
-import json
+import re
 import time
 
 import pytest
@@ -13,7 +13,7 @@ from app.fontes.varejofacil import FonteVarejoFacil
 from app.importacao import servico as importacao
 from app.lista import servico as lista
 from app.main import criar_app
-from tests.conftest import CNPJ_CAMIL, PARAMS_FAMILIA, configurar
+from tests.conftest import PARAMS_FAMILIA, configurar
 from tests.test_importacao import campos_basicos, produto_vf
 
 
@@ -24,22 +24,6 @@ async def montar_lista(s, fabrica, vf, sessao_consinco, chaves) -> dict[str, m.P
     await lista.preparar(lote_id, FonteVarejoFacil(vf), sessao_consinco, fabrica, asyncio.Lock())
     s.expire_all()
     return {p.chave_fonte: p for p in await lista.propostas(s, await s.get(m.Lote, lote_id))}
-
-
-def chinelos(fake_vf):
-    produto_vf(fake_vf, 1, "CHINELO HAVAIANAS TOP PRETO 35/36")
-    produto_vf(fake_vf, 2, "CHINELO HAVAIANAS TOP PRETO 37/38")
-    produto_vf(fake_vf, 3, "CHINELO HAVAIANAS TOP PRETO 39/40")
-    for id_ in ("1", "2", "3"):
-        fake_vf.vinculos[id_][0]["referencia"] = f"REF{id_}"
-        fake_vf.precos.append({"produtoId": int(id_), "lojaId": 1, "precoVenda1": 39.9})
-
-
-def test_sugestao_do_grupo_separa_familia_e_complemento():
-    nome, complementos = lista.sugestao_do_grupo({"1": "CHINELO HAVAIANAS TOP PRETO 35/36",
-                                                  "2": "CHINELO HAVAIANAS TOP PRETO 37/38"})
-    assert nome == "CHINELO HAVAIANAS TOP PRETO" and complementos == {"1": "35/36", "2": "37/38"}
-    assert lista.sugestao_do_grupo({"1": "ARROZ", "2": "FEIJAO"}) == ("", {})
 
 
 async def test_adicionar_nao_repete_e_confere_no_consinco(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
@@ -54,7 +38,6 @@ async def test_adicionar_nao_repete_e_confere_no_consinco(s, fabrica, vf, fake_v
     assert lista.situacao(itens["2"]) == "migrado" and itens["2"].id_familia == 8
     linhas = {l["chave"]: l for l in lista.linhas(await lista.propostas(s, lote), False)}
     assert linhas["2"]["situacao"] == "Migrado" and linhas["2"]["familia_consinco"] == 8
-    assert linhas["2"]["familia"] == "" and linhas["1"]["familia"] == "nova"  # migrado: só em "Família no Consinco"
     assert linhas["1"]["descricao"] == "ARROZ" and linhas["3"]["situacao"] == "Não lido"
     assert linhas["2"]["descricao"] == "FEIJAO"  # o que já está no Consinco também mostra os dados do VF
     assert fake_consinco.escritas == []
@@ -165,106 +148,44 @@ async def test_importacao_manual_marca_o_item_da_lista(s, fabrica, vf, fake_vf, 
     await s.refresh(da_lista)
     assert manual.situacao == m.GRAVADO
     assert da_lista.situacao == m.JA_CADASTRADO and da_lista.id_consinco == manual.id_consinco
-    assert "pela Importação manual" in da_lista.mensagem
+    assert da_lista.mensagem.startswith(f"Gravado pelo lote {lote.id}: produto")
 
 
-async def test_deletar_nao_tira_migrado_nem_lider_com_membros(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
-    chinelos(fake_vf)
+async def test_lote_que_acha_o_produto_no_consinco_marca_o_item_da_lista(
+        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    produto_vf(fake_vf, 1, "ARROZ")
+    da_lista = (await montar_lista(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
+    fake_consinco.codigos.append({"idProduto": 77, "idFamilia": 8, "codigoAcesso": "1", "tipoCodigo": "I"})  # por fora
+    lote = await importacao.criar_lote(s, fonte="varejofacil", chaves=["1"], usuario="fulano")
+    await importacao.preparar_lote(lote.id, FonteVarejoFacil(vf), sessao_consinco, fabrica)
+    await s.refresh(da_lista)
+    assert da_lista.situacao == m.JA_CADASTRADO and (da_lista.id_consinco, da_lista.id_familia) == (77, 8)
+    assert da_lista.mensagem == f"Já estava no Consinco, conferido pelo lote {lote.id}: produto 77, família 8."
+
+
+def test_para_o_lote_deixa_de_fora_o_que_nao_pode_ser_aprovado_de_novo():
+    def item(id_, situacao, aprovada=None):
+        return m.Proposta(id=id_, chave_fonte=str(id_), situacao=situacao, aprovada=aprovada)
+    todas = [item(1, m.PENDENTE), item(2, m.FALHA), item(3, m.NAO_ENCONTRADO), item(4, m.INCONSISTENTE),
+             item(5, m.GRAVADO), item(6, m.JA_CADASTRADO), item(7, m.GRAVANDO), item(8, m.VERIFICAR),
+             item(9, m.REJEITADO), item(10, m.PENDENTE),
+             item(11, m.FALHA, {"metodo": m.ESTRUTURAIS, "passos": [{"parte": "familia", "situacao": "gravado"}]})]
+    chaves, fora = lista.para_o_lote(todas, [i for i in range(1, 12) if i != 10])  # o 10 não foi marcado
+    assert chaves == ["1", "2", "3", "4"]
+    assert [f.split(" ")[0] for f in fora] == ["5", "6", "7", "8", "9", "11"]
+
+
+async def test_deletar_nao_tira_migrado(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
     produto_vf(fake_vf, 4, "ARROZ")
     produto_vf(fake_vf, 5, "FEIJAO")
     fake_consinco.codigos.append({"idProduto": 77, "idFamilia": 8, "codigoAcesso": "5", "tipoCodigo": "I"})
-    itens = await montar_lista(s, fabrica, vf, sessao_consinco, ["1", "2", "3", "4", "5"])
+    itens = await montar_lista(s, fabrica, vf, sessao_consinco, ["4", "5"])
     lote = await lista.lote_da_lista(s, "varejofacil", "fulano")
-    await lista.juntar(s, lote, [itens["1"].id, itens["2"].id], FonteVarejoFacil(vf), sessao_consinco)
 
-    removidos, bloqueados = await lista.deletar(s, lote, [itens[c].id for c in ("1", "4", "5")])
-    assert removidos == 1 and len(bloqueados) == 2
-    assert any(b.startswith("5 (Migrado") for b in bloqueados) and any("escolha outro líder" in b for b in bloqueados)
-    assert {p.chave_fonte for p in await lista.propostas(s, lote)} == {"1", "2", "3", "5"}
-    assert lote.total == 4
-
-
-async def test_juntar_sugere_familia_e_complementos(s, fabrica, vf, fake_vf, sessao_consinco):
-    chinelos(fake_vf)
-    itens = await montar_lista(s, fabrica, vf, sessao_consinco, ["1", "2", "3"])
-    lote = await lista.lote_da_lista(s, "varejofacil", "fulano")
-    texto = await lista.juntar(s, lote, [itens[c].id for c in ("1", "2", "3")], FonteVarejoFacil(vf), sessao_consinco)
-    assert "O 1 cria a família" in texto
-    lider, membro = itens["1"].rascunho, itens["2"].rascunho
-    assert lider["familia_modo"] == "nova" and lider["familia_nome"] == "CHINELO HAVAIANAS TOP PRETO"
-    assert lider["complemento"] == "35/36" and "familia_de" not in lider
-    assert membro["familia_modo"] == "grupo" and membro["familia_de"] == "1" and membro["complemento"] == "37/38"
-    assert lista.expandir_grupos(await lista.propostas(s, lote), [itens["3"].id]) == [itens[c].id for c in ("1", "2", "3")]
-
-    await lista.tornar_lider(s, lote, itens["2"].id, FonteVarejoFacil(vf), sessao_consinco)
-    assert itens["2"].rascunho["familia_modo"] == "nova" and itens["2"].rascunho["familia_nome"] == "CHINELO HAVAIANAS TOP PRETO"
-    assert itens["1"].rascunho["familia_de"] == "2" and itens["3"].rascunho["familia_de"] == "2"
-
-    # A planilha não manda os campos da família do membro: os dele continuam no rascunho.
-    await lista.salvar_rascunho(s, itens["3"], {"descricao_reduzida": "CHINELO 39/40", "complemento": "39/40"})
-    assert itens["3"].rascunho["familia_de"] == "2" and itens["3"].rascunho["ncm"] == "10063021"
-
-    await lista.separar(s, lote, [itens["2"].id], FonteVarejoFacil(vf), sessao_consinco)  # o líder: desfaz o grupo
-    assert all(not lista.lider_de(itens[c]) for c in ("1", "2", "3"))
-    assert itens["3"].rascunho["familia_modo"] == "nova" and itens["3"].rascunho["ncm"] == "10063021"
-
-
-async def test_grupo_grava_o_lider_e_depois_os_membros_na_familia_dele(
-        s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
-    await configurar(s, **PARAMS_FAMILIA)
-    chinelos(fake_vf)
-    itens = await montar_lista(s, fabrica, vf, sessao_consinco, ["1", "2", "3"])
-    lote = await lista.lote_da_lista(s, "varejofacil", "fulano")
-    await lista.juntar(s, lote, [itens[c].id for c in ("1", "2", "3")], FonteVarejoFacil(vf), sessao_consinco)
-    campos = {c: itens[c].rascunho for c in ("1", "2", "3")}
-
-    # O membro espera o líder criar a família.
-    with pytest.raises(importacao.ErroValidacao) as e:
-        await lista.aprovar(s, itens["2"], campos["2"], sessao_consinco, "varejofacil")
-    assert "O produto 1, que cria a família do grupo, ainda não está no Consinco" in e.value.erros["familia_modo"]
-    # No grupo, o complemento é obrigatório e não se repete.
-    with pytest.raises(importacao.ErroValidacao) as e:
-        await lista.aprovar(s, itens["1"], {**campos["1"], "complemento": ""}, sessao_consinco, "varejofacil")
-    assert "obrigatório" in e.value.erros["complemento"]
-    with pytest.raises(importacao.ErroValidacao) as e:
-        await lista.aprovar(s, itens["1"], {**campos["1"], "complemento": "37/38"}, sessao_consinco, "varejofacil")
-    assert "O 2, do mesmo grupo, já usa o complemento" in e.value.erros["complemento"]
-    assert fake_consinco.escritas == []
-
-    await lista.aprovar(s, itens["1"], {**campos["1"], "complemento": "35/36"}, sessao_consinco, "varejofacil")
-    assert itens["1"].situacao == m.GRAVADO and itens["1"].rascunho is None
-    familia = itens["1"].id_familia
-    assert fake_consinco.familias[familia]["nomeFamilia"] == "CHINELO HAVAIANAS TOP PRETO"
-
-    antes = len(fake_consinco.escritas)
-    await lista.aprovar(s, itens["2"], {**campos["2"], "codigo_fornecedor": "REF2"}, sessao_consinco, "varejofacil")
-    produto = json.loads(fake_consinco.escritas[antes].content)
-    assert produto["seqFamilia"] == familia and "dadosFamilia" not in produto
-    assert produto["descricaoCompleta"] == "CHINELO HAVAIANAS TOP PRETO 37/38" and produto["complemento"] == "37/38"
-    # O código no fornecedor do membro vai na família existente, porque o fornecedor é o da família.
-    assert [json.loads(r.content) for r in fake_consinco.escritas[antes:] if r.url.path.endswith("produto-codigo")] == [{
-        "idProduto": itens["2"].id_consinco, "idFamilia": familia, "codigoAcesso": "REF2", "tipoCodigo": "F",
-        "qtdPorEmbalagem": 1, "indUtilVenda": "N", "cgcFornecedor": CNPJ_CAMIL[:8]}]
-    assert itens["2"].situacao == m.GRAVADO and itens["2"].id_familia == familia
-    assert itens["2"].aprovada["campos"]["familia_de"] == "1"
-    assert [r.url.path.rsplit("/", 1)[-1] for r in fake_consinco.escritas[antes:]] == [
-        "produto", "produto-codigo", "inclusao-preco-simples"]  # sem os ajustes da família: ela já existe
-
-
-async def test_membro_com_descricao_que_ja_existe_no_consinco(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
-    await configurar(s, **PARAMS_FAMILIA)
-    chinelos(fake_vf)
-    itens = await montar_lista(s, fabrica, vf, sessao_consinco, ["1", "2"])
-    lote = await lista.lote_da_lista(s, "varejofacil", "fulano")
-    await lista.juntar(s, lote, [itens["1"].id, itens["2"].id], FonteVarejoFacil(vf), sessao_consinco)
-    await lista.aprovar(s, itens["1"], itens["1"].rascunho, sessao_consinco, "varejofacil")
-    # Um produto de fora da lista já tem a descrição que o membro teria.
-    fake_consinco.produtos.append({"idProduto": 5, "descricaoCompleta": "CHINELO HAVAIANAS TOP PRETO 37/38"})
-    antes = len(fake_consinco.escritas)
-    with pytest.raises(importacao.ErroValidacao) as e:
-        await lista.aprovar(s, itens["2"], itens["2"].rascunho, sessao_consinco, "varejofacil")
-    assert "O produto 5 do Consinco já tem a descrição" in e.value.erros["complemento"]
-    assert len(fake_consinco.escritas) == antes and itens["2"].rascunho["familia_de"] == "1"
+    removidos, bloqueados = await lista.deletar(s, lote, [itens[c].id for c in ("4", "5")])
+    assert removidos == 1 and len(bloqueados) == 1 and bloqueados[0].startswith("5 (Migrado")
+    assert {p.chave_fonte for p in await lista.propostas(s, lote)} == {"5"}
+    assert lote.total == 1
 
 
 async def test_codigo_f_na_familia_existente_so_com_fornecedor_da_familia(
@@ -272,8 +193,8 @@ async def test_codigo_f_na_familia_existente_so_com_fornecedor_da_familia(
     produto_vf(fake_vf, 1, "OLEO")
     proposta = (await montar_lista(s, fabrica, vf, sessao_consinco, ["1"]))["1"]
     with pytest.raises(importacao.ErroValidacao) as e:  # a família 55 não tem fornecedor
-        await lista.aprovar(s, proposta, campos_basicos(familia_modo="existente", seq_familia="55",
-                                                        codigo_fornecedor="X1"), sessao_consinco, "varejofacil")
+        await importacao.aprovar_e_gravar(s, proposta, campos_basicos(
+            familia_modo="existente", seq_familia="55", codigo_fornecedor="X1"), sessao_consinco, "varejofacil")
     assert "não é fornecedor da família 55" in e.value.erros["codigo_fornecedor"]
     assert fake_consinco.escritas == []
 
@@ -304,57 +225,67 @@ def test_menu_e_enderecos(cliente):
     assert "Lista de importação" in cliente.get("/importacao/varejo-facil/lista").text
 
 
-def test_tela_da_lista_e_planilha(cliente, fake_vf, fake_consinco):
-    chinelos(fake_vf)
+def test_marcados_da_lista_viram_um_lote_de_importacao(cliente, fake_vf, fake_consinco):
+    for id_, nome in ((1, "ARROZ"), (2, "FEIJAO"), (3, "MILHO"), (4, "SAL")):
+        produto_vf(fake_vf, id_, nome)
+        fake_vf.precos.append({"produtoId": id_, "lojaId": 1, "precoVenda1": 39.9})
+    fake_consinco.codigos.append({"idProduto": 77, "idFamilia": 8, "codigoAcesso": "3", "tipoCodigo": "I"})
     cliente.post("/configuracoes", data=PARAMS_FAMILIA)
-    r = cliente.post("/importacao/varejo-facil/lista/adicionar", data={"codigos": "1\n2\n1"})
-    assert "2 código(s) adicionado(s)" in r.text
+    r = cliente.post("/importacao/varejo-facil/lista/adicionar", data={"codigos": "1\n2\n3\n4\n1"})
+    assert "4 código(s) adicionado(s)" in r.text
     esperar_lista(cliente)
-    linhas = cliente.get("/importacao/varejo-facil/lista/dados").json()["linhas"]
-    assert [(l["chave"], l["situacao"]) for l in linhas] == [("1", "A migrar"), ("2", "A migrar")]
-    ids = ",".join(str(l["id"]) for l in linhas)
+    tela = cliente.get("/importacao/varejo-facil/lista").text
+    assert "Gerar lote de importação" in tela and "Migrar marcados" not in tela
+    linhas = {l["chave"]: l for l in cliente.get("/importacao/varejo-facil/lista/dados").json()["linhas"]}
+    fake_vf.produtos["1"]["descricao"] = "ARROZ AGULHINHA"  # mudou no VF depois de entrar na lista
 
-    r = cliente.post("/importacao/varejo-facil/lista/migrar", data={"ids": ids}, follow_redirects=False)
-    planilha = r.headers["location"]
+    r = cliente.post("/importacao/varejo-facil/lista/lote",
+                     data={"ids": ",".join(str(linhas[c]["id"]) for c in ("1", "2", "3"))}, follow_redirects=False)
+    url = r.headers["location"]
+    assert url.startswith("/importacao/lotes/")
+    tela = cliente.get(url).text
+    assert "Lote de importação gerado com 2 item(ns)" in tela and "3 (Migrado)" in tela  # o 3 já está no Consinco
     for _ in range(100):
-        tela = cliente.get(planilha).text
-        if 'id="aguardando"' not in tela:
+        tela = cliente.get(url).text
+        if "Preparando:" not in tela:
             break
         time.sleep(0.05)
-    assert "Planilha de revisão" in tela and "CHINELO HAVAIANAS TOP PRETO 35/36" in tela
-
-    r = cliente.post("/importacao/varejo-facil/lista/grupo", data={"acao": "juntar", "ids": ids})
-    assert r.json()["ok"]
-    tela = cliente.get(planilha).text
-    assert "Cria a família de 2 produtos." in tela and "Entra na família do 1." in tela
-
-    um, dois = (l["id"] for l in linhas)
-    # A tela de um item manda o membro para a planilha.
-    assert "Este produto está num grupo de família" in cliente.get(f"/importacao/propostas/{dois}").text
-
-    lider = cliente.post(f"/importacao/varejo-facil/lista/propostas/{um}/aprovar", data={
-        "descricao_reduzida": "CHINELO TOP 35/36", "complemento": "35/36", "familia_modo": "nova",
-        "familia_nome": "CHINELO HAVAIANAS TOP PRETO", "pesavel": "N", "permite_decimal": "N", "embalagem_sigla": "UN",
-        "fornecedor_cnpj": CNPJ_CAMIL, "ncm": "64022000", "preco": "39,90"}).json()
-    assert lider["migrado"] and lider["rotulo"] in ("Migrado", "Migrado, falta completar") and lider["id_familia"]
-    membro = cliente.post(f"/importacao/varejo-facil/lista/propostas/{dois}/aprovar", data={
-        "descricao_reduzida": "CHINELO TOP 37/38", "complemento": "37/38", "preco": "39,90",
-        "fornecedor_cnpj": CNPJ_CAMIL}).json()
-    assert membro["migrado"] and membro["id_familia"] == lider["id_familia"]
-    linhas = cliente.get("/importacao/varejo-facil/lista/dados").json()["linhas"]
-    assert {l["familia_consinco"] for l in linhas} == {lider["id_familia"]}
-
-
-def test_aprovar_linha_com_erro_guarda_o_rascunho(cliente, fake_vf, fake_consinco):
-    produto_vf(fake_vf, 1, "ARROZ")
-    cliente.post("/importacao/varejo-facil/lista/adicionar", data={"codigos": "1"})
-    esperar_lista(cliente)
-    id_ = cliente.get("/importacao/varejo-facil/lista/dados").json()["linhas"][0]["id"]
-    r = cliente.post(f"/importacao/varejo-facil/lista/propostas/{id_}/aprovar",
-                     data={"descricao_reduzida": "", "familia_modo": "nova", "complemento": "PCT"})
-    assert r.status_code == 422 and "Informe a descrição reduzida" in r.json()["erros"]["descricao_reduzida"]
+    assert "ARROZ AGULHINHA" in tela and "FEIJAO" in tela and "SAL" not in tela and "MILHO" not in tela
+    assert url in cliente.get("/importacao/varejo-facil/manual").text  # aparece nos lotes anteriores
     assert fake_consinco.escritas == []
-    assert 'value="PCT"' in cliente.get(f"/importacao/propostas/{id_}").text  # a tela de um item mostra o rascunho
+
+    # Cada item é aprovado na proposta dele, como na Importação manual, e a lista fica em dia.
+    proposta = re.search(r'/importacao/propostas/\d+(?=">1</a>)', tela).group()
+    r = cliente.post(f"{proposta}/aprovar", data={**campos_basicos(), "preco": "39,90"}, follow_redirects=False)
+    assert r.status_code == 303
+    linhas = {l["chave"]: l for l in cliente.get("/importacao/varejo-facil/lista/dados").json()["linhas"]}
+    assert linhas["1"]["situacao"] == "Migrado" and linhas["1"]["produto_consinco"]
+    assert linhas["2"]["situacao"] == "A migrar" and linhas["4"]["situacao"] == "A migrar"
+
+
+def test_lote_so_com_migrados_ou_grande_demais_nao_e_gerado(cliente, fake_vf, fake_consinco, monkeypatch):
+    produto_vf(fake_vf, 1, "ARROZ")
+    produto_vf(fake_vf, 2, "FEIJAO")
+    produto_vf(fake_vf, 3, "MILHO")
+    fake_consinco.codigos.append({"idProduto": 77, "idFamilia": 8, "codigoAcesso": "1", "tipoCodigo": "I"})
+    cliente.post("/importacao/varejo-facil/lista/adicionar", data={"codigos": "1\n2\n3"})
+    esperar_lista(cliente)
+    ids = {l["chave"]: str(l["id"]) for l in cliente.get("/importacao/varejo-facil/lista/dados").json()["linhas"]}
+    endereco = "/importacao/varejo-facil/lista/lote"
+    assert "Nenhum lote foi gerado. 1 marcado(s) não entraram: 1 (Migrado)." in cliente.post(
+        endereco, data={"ids": ids["1"]}).text
+    assert "Marque os itens que quer migrar" in cliente.post(endereco, data={"ids": ""}).text
+    monkeypatch.setattr(lista, "MAX_LOTE", 1)
+    assert "Um lote tem no máximo 1 itens, e os marcados são 2" in cliente.post(
+        endereco, data={"ids": f"{ids['2']},{ids['3']}"}).text
+    assert "/importacao/lotes/" not in cliente.get("/importacao/varejo-facil/manual").text
+
+
+def test_planilha_de_revisao_foi_desativada(cliente):
+    base = "/importacao/varejo-facil/lista"
+    assert cliente.get(f"{base}/revisao").status_code == 404
+    for rota in ("migrar", "grupo", "propostas/1/aprovar", "propostas/1/rascunho"):
+        assert cliente.post(f"{base}/{rota}").status_code == 404
 
 
 def test_deletar_pela_tela(cliente, fake_vf):

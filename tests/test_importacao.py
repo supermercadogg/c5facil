@@ -233,7 +233,7 @@ async def test_codigo_no_fornecedor_vai_como_tipo_f_na_embalagem_de_compra(s):
     sem_compra = servico.montar_payload("7681", campos_basicos(codigo_fornecedor="12520233"), params)
     assert sem_compra["codigos"][-1]["QtdEmbalagem"] == 1  # sem embalagem de compra, a de venda
     assert "F" not in [c["TipoCodigo"] for c in servico.montar_payload("7681", campos_basicos(), params)["codigos"]]
-    # Na família existente (e no membro de um grupo, 10/12/2026) também vai; a embalagem é lida na família ao aprovar.
+    # Na família existente (10/12/2026) também vai; a embalagem é lida na família ao aprovar.
     existente = servico.montar_payload("7681", campos_basicos(codigo_fornecedor="12520233", familia_modo="existente",
                                                               seq_familia="55"), params)
     assert existente["codigos"][-1] == {"TipoCodigo": "F", "CodigoAcesso": "12520233", "QtdEmbalagem": 1,

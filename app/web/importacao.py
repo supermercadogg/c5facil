@@ -83,16 +83,20 @@ async def criar(request: Request, codigos: str = Form(""), cred: Credencial = De
     if not chaves:
         avisar(request, "Cole pelo menos um código do Varejo Fácil, um por linha.", "erro")
         return RedirectResponse(MANUAL, status_code=303)
-    lote = await servico.criar_lote(s, fonte="varejofacil", chaves=chaves, usuario=cred.usuario)
+    lote = await iniciar_lote(request, s, cred, "varejofacil", chaves)
+    return RedirectResponse(f"/importacao/lotes/{lote.id}", status_code=303)
+
+
+async def iniciar_lote(request: Request, s: AsyncSession, cred: Credencial, nome_fonte: str,
+                       chaves: list[str]) -> m.Lote:
+    """Cria o lote e começa a preparação em segundo plano (Importação manual e os marcados da Lista de importação)."""
+    lote = await servico.criar_lote(s, fonte=nome_fonte, chaves=chaves, usuario=cred.usuario)
     params = await carregar(s)
     preparar = servico.preparar_lote(
         lote.id, fonte(request, lote.fonte, params), consinco_de(request, cred), request.app.state.fabrica)
     leitura = await nfe.iniciar_leitura(s, cred.usuario)
-    if leitura is None:
-        em_segundo_plano(request, preparar)
-    else:
-        em_segundo_plano(request, preparar_e_ler(preparar, leitura.id, request))
-    return RedirectResponse(f"/importacao/lotes/{lote.id}", status_code=303)
+    em_segundo_plano(request, preparar if leitura is None else preparar_e_ler(preparar, leitura.id, request))
+    return lote
 
 
 async def preparar_e_ler(preparar, leitura_id: int, request: Request) -> None:
@@ -199,7 +203,6 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
         aviso_ncm = await servico.aviso_ncm(consinco, campos.get("ncm", ""), params)
         natureza = await servico.natureza.para_tela(consinco, campos, proposta.dados_fonte)
     na_lista = proposta.lote.tipo == lista.TIPO
-    grupo_de = lista.lider_de(proposta) if na_lista and proposta.situacao in servico.PODE_GRAVAR else ""
     if proposta.dados_fonte:
         notas_fornecedores = await nfe.dos_fornecedores(s, item_de(proposta.dados_fonte))
     anterior = await s.scalar(select(m.Proposta.id).where(
@@ -215,7 +218,7 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
                 metodo_cadastro=("estruturais" if servico.estruturais.iniciado(proposta.aprovada)
                                  else str(params.get("cadastro_produto_api") or "").strip().lower()),
                 travada=servico.gravacao_travada(proposta, request.app.state.timeout * 2),
-                na_lista=na_lista, grupo_de=grupo_de, url_lista=LISTA)
+                na_lista=na_lista, url_lista=LISTA)
 
 
 @rotas.get("/familias")
@@ -256,14 +259,7 @@ async def aprovar(request: Request, proposta_id: int, cred: Credencial = Depends
     form = await request.form()
     campos = {c: str(form.get(c, "")).strip() for c in CAMPOS}
     try:
-        if proposta.lote.tipo != lista.TIPO:
-            await servico.aprovar_e_gravar(s, proposta, campos, consinco_de(request, cred), proposta.lote.fonte)
-        elif lista.lider_de(proposta):
-            raise servico.ErroValidacao({"familia_modo": (
-                f"Este produto está num grupo de família (a família do {lista.lider_de(proposta)}). Aprove pela "
-                "planilha da Lista de importação. Nada foi gravado.")})
-        else:  # pela lista: confere o complemento do líder de um grupo e guarda o rascunho
-            await lista.aprovar(s, proposta, campos, consinco_de(request, cred), proposta.lote.fonte)
+        await servico.aprovar_e_gravar(s, proposta, campos, consinco_de(request, cred), proposta.lote.fonte)
     except servico.ErroValidacao as e:
         return await _formulario(request, s, proposta, cred, campos=campos, erros=e.erros, status_code=422)
     except servico.JaNaLista as e:

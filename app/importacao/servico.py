@@ -344,6 +344,9 @@ async def preparar_lote(
                         ignorados += 1  # produto que já está na lista: saiu dela (e do total)
                 lote.processados += len(grupo) - ignorados
                 await s.commit()
+                for proposta, r in zip(grupo, resultados):
+                    if r["situacao"] == m.JA_CADASTRADO and proposta in s:  # o ignorado foi apagado
+                        await marcar_na_lista(s, proposta)
             lote.situacao = "pronto"
         except (SessaoExpirada, FalhaGeral) as e:
             lote.situacao, lote.mensagem = "erro", e.mensagem + " Depois clique em Continuar preparação."
@@ -444,14 +447,13 @@ async def marcar_na_lista(s: AsyncSession, proposta: m.Proposta) -> None:
     if proposta.situacao not in (m.GRAVADO, m.JA_CADASTRADO):
         return
     listas = select(m.Lote.id).where(m.Lote.tipo == TIPO_LISTA, m.Lote.id != proposta.lote_id)
-    origem = await s.scalar(select(m.Lote.tipo).where(m.Lote.id == proposta.lote_id))
-    como = ("pela Importação manual" if origem == "importacao" else "por outra lista")
+    como = "Gravado pelo" if proposta.situacao == m.GRAVADO else "Já estava no Consinco, conferido pelo"
     await s.execute(
         update(m.Proposta)
         .where(m.Proposta.lote_id.in_(listas), m.Proposta.chave_fonte == proposta.chave_fonte,
                m.Proposta.situacao.in_((m.PENDENTE, m.FALHA, m.REJEITADO, m.INCONSISTENTE)))
         .values(situacao=m.JA_CADASTRADO, id_consinco=proposta.id_consinco, id_familia=proposta.id_familia,
-                mensagem=(f"Gravado {como} (lista {proposta.lote_id}) como "
+                mensagem=(f"{como} lote {proposta.lote_id}: "
                           f"{no_consinco(proposta.id_consinco, proposta.id_familia)}."))
     )
     await s.commit()
@@ -505,7 +507,7 @@ def formatar_preco(valor) -> str:
 
 
 def campos_atuais(proposta: m.Proposta) -> dict:
-    """O que o operador editou por último: o rascunho (planilha da Lista de importação) ou a última versão aprovada.
+    """O que o operador editou por último: o rascunho (se houver) ou a última versão aprovada.
     Vazio se nenhum dos dois; aí os campos saem da origem (campos_da_fonte)."""
     if proposta.rascunho:
         return dict(proposta.rascunho)
@@ -822,17 +824,6 @@ def embalagem_compra_da_familia(familia: dict, params: dict):
     return _inteiro_se_puder(valor) if valor > 0 else 1
 
 
-async def _descricao_repetida(consinco: SessaoConsinco, descricao: str) -> None:
-    """Outro produto do Consinco já tem esta descrição completa (nome da família + complemento)? Recusa, porque os
-    dois ficariam iguais na tela e no cupom. O filtro do GET ainda não foi testado no Postman (docs/pendencias.md):
-    a comparação é refeita aqui, então um filtro que não funciona só deixa de achar."""
-    for produto in await consinco.produtos_por_descricao(descricao):
-        if str(produto.get("descricaoCompleta") or "").strip().upper() == descricao.strip().upper():
-            raise ErroValidacao({"complemento": (
-                f"O produto {produto.get('idProduto')} do Consinco já tem a descrição “{descricao}”. Use outro "
-                "complemento. Nada foi gravado.")})
-
-
 def separar_codigo_fornecedor(payload: dict) -> tuple[dict, dict | None]:
     """Tira o código no fornecedor (F) do POST do SMProdutos. Ele vai logo depois do produto, pelo produto-codigo
     (AJUSTES_DO_PRODUTO). Devolve (payload sem o F, o F ou None)."""
@@ -895,8 +886,6 @@ async def aprovar_e_gravar(
                 "Nada foi gravado.")})
         payload["descricaoCompleta"] = descricao_completa(familia.get("nomeFamilia") or "", campos.get("complemento"))
         await _codigo_f_na_familia_existente(consinco, payload, familia, params)
-        if campos.get("familia_de"):  # membro de um grupo de família (Lista de importação)
-            await _descricao_repetida(consinco, payload["descricaoCompleta"])
     fornecedor = None
     if "dadosFamilia" in payload and impede_ncm(params) and not estruturais.iniciado(proposta.aprovada):
         # Cadastro pelo CadastrosEstruturais já começado: a família já está no Consinco; o NCM não vai de novo.

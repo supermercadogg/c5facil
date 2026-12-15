@@ -35,7 +35,7 @@
 {% block conteudo %}
 {% set item = proposta.dados_fonte or {} %}
 <p class="navegacao">
-  {% if na_lista %}<a href="{{ url_lista }}">‹ Lista de importação</a>{% else %}<a href="/importacao/lotes/{{ proposta.lote_id }}">‹ Lista {{ proposta.lote_id }}</a>{% endif %}
+  {% if na_lista %}<a href="{{ url_lista }}">‹ Lista de importação</a>{% else %}<a href="/importacao/lotes/{{ proposta.lote_id }}">‹ Lote {{ proposta.lote_id }}</a>{% endif %}
   {% if anterior %}<a href="/importacao/propostas/{{ anterior }}">‹ anterior</a>{% endif %}
   {% if proxima %}<a href="/importacao/propostas/{{ proxima }}">próximo ›</a>{% endif %}
 </p>
@@ -94,12 +94,7 @@
     </fieldset>
     {% endif %}
 
-    {% if grupo_de %}
-    <h2>Como vai ficar no Consinco</h2>
-    <div class="aviso">Este produto está num grupo de família: entra na família do produto {{ grupo_de }}, que é
-      criada primeiro. Revise e aprove pela <a href="{{ url_lista }}/revisao?ids={{ proposta.id }}">planilha da Lista de
-      importação</a>, que mostra o grupo inteiro.</div>
-    {% elif proposta.situacao in ('pendente', 'falha', 'verificar') and campos %}
+    {% if proposta.situacao in ('pendente', 'falha', 'verificar') and campos %}
     <h2>Como vai ficar no Consinco</h2>
     <form method="post" action="/importacao/propostas/{{ proposta.id }}/aprovar" class="compacto">
       <div class="grade duas">

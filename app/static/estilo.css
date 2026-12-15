@@ -173,46 +173,11 @@ button.perigo { color: var(--erro); border-color: var(--erro); }
 table.listagem th.marcar, table.listagem td.marcar { width: 28px; text-align: center; }
 table.listagem tr.marcada { background: #eef4ff; }
 table.listagem td.quebra-linha { white-space: normal; min-width: 220px; }
-table.listagem td.grupo { border-left: 3px solid var(--primaria); }
 table.listagem td small.sob { display: block; color: var(--suave); font-size: .72rem; }  /* ex.: nome da família */
 .selo.l-migrado { background: var(--ok-fundo); color: var(--ok); }
 .selo.l-a_migrar, .selo.l-gravando, .selo.l-lendo, .selo.l-falta_completar { background: var(--alerta-fundo); color: var(--alerta); }
 .selo.l-recusado, .selo.l-verificar, .selo.l-nao_lido, .selo.l-inconsistente { background: var(--erro-fundo); color: var(--erro); }
 
-/* Planilha de revisão (vários itens) */
-.planilha-rolagem { overflow: auto; max-height: calc(100vh - 230px); min-height: 360px; border: 1px solid var(--borda);
-  border-radius: 8px; background: var(--cartao); }
-table.planilha { font-size: .82rem; background: none; border-collapse: separate; border-spacing: 0; }
-table.planilha thead th { position: sticky; top: 0; z-index: 3; background: #eef1f5; white-space: nowrap; padding: 6px;
-  vertical-align: bottom; }
-table.planilha thead th button.copiar { display: block; margin-top: 4px; padding: 1px 6px; font-size: .72rem; font-weight: 600; }
-table.planilha td { padding: 4px 6px; vertical-align: top; border-bottom: 1px solid var(--borda); background: var(--cartao); }
-table.planilha .fixa { position: sticky; left: 0; z-index: 2; min-width: 250px; max-width: 290px; border-right: 1px solid var(--borda); }
-table.planilha thead .fixa { z-index: 4; }
-table.planilha input, table.planilha select, table.planilha textarea { margin: 0; padding: 3px 5px; font-size: .82rem; min-width: 70px; }
-table.planilha textarea { min-width: 130px; }
-table.planilha .largo input { min-width: 210px; }
-table.planilha .medio input { min-width: 120px; }
-table.planilha .curto input, table.planilha .curto select { min-width: 54px; width: 64px; }
-table.planilha .vf { display: block; color: var(--suave); font-size: .74rem; white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis; max-width: 240px; }
-table.planilha .vf.difere { color: var(--alerta); }
-table.planilha .erro-campo { font-size: .74rem; max-width: 240px; white-space: normal; }
-table.planilha .com-erro input, table.planilha .com-erro select, table.planilha .com-erro textarea { border-color: var(--erro); }
-table.planilha input[readonly], table.planilha select:disabled { background: var(--fundo); color: var(--suave); }
-table.planilha tr.membro td.fixa { border-left: 4px solid var(--primaria); padding-left: 14px; }
-table.planilha tr.lider td.fixa { border-left: 4px solid var(--primaria); }
-table.planilha tr.feita td { background: #f3faf5; }
-table.planilha .titulo-linha { font-weight: 600; white-space: normal; }
-table.planilha .acoes-linha { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-table.planilha .acoes-linha button { padding: 3px 10px; font-size: .8rem; }
-table.planilha .mensagem-linha { display: block; font-size: .76rem; white-space: normal; margin-top: 3px; }
-table.planilha .mensagem-linha.erro { color: var(--erro); }
-table.planilha .mensagem-linha.ok { color: var(--ok); }
-table.planilha .aviso-linha { display: block; font-size: .74rem; color: var(--alerta); white-space: normal; margin-top: 2px; }
-table.planilha .salvo { font-size: .72rem; color: var(--suave); }
-.painel-origem { width: min(760px, calc(100vw - 32px)); }
-.painel-origem .conteudo { max-height: 70vh; overflow: auto; }
 /* Colunas da Lista de importacao e da Listagem: esconder, arrastar e painel (app/static/colunas.js) */
 table.listagem th[hidden] { display: none; }
 table.listagem .alca { cursor: grab; color: var(--suave); padding-right: 4px; user-select: none; font-weight: normal; }

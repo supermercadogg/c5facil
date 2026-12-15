@@ -91,9 +91,7 @@ CAMPOS: dict[str, dict] = {
         "vf": [],
         "consinco": _c("complemento"),
         "obs": "O VF não tem complemento do produto: vem vazio. Até 15 caracteres; vazio não vai. Vai também no fim "
-               "da descrição completa (nome da família + complemento). Num grupo de família da Lista de importação, é "
-               "obrigatório e diferente entre os produtos; o membro também confere no Consinco se outro produto já tem "
-               "a mesma descrição (GET CadastrosEstruturaisAPI/api/v1/Produto?DescricaoCompleta=).",
+               "da descrição completa (nome da família + complemento).",
     },
     "eans": {
         "vf": [(VF_CODIGOS, "id (fator = 1)")],
@@ -210,8 +208,7 @@ CAMPOS: dict[str, dict] = {
                      *_c("codigoAcesso", "tipoCodigo = F", "indUtilVenda = N", "qtdPorEmbalagem (= embalagem de compra)",
                          "cgcFornecedor (8 primeiros dígitos do CNPJ do principal)",
                          "idProduto, idFamilia (os do produto gravado)", rota=E_CODIGO)],
-        "obs": "Só com fornecedor com CNPJ; vazio não vai. Na família existente (e no membro de um grupo da Lista de "
-               "importação), só se o fornecedor é da família no Consinco, na embalagem de compra dela "
+        "obs": "Só com fornecedor com CNPJ; vazio não vai. Na família existente, só se o fornecedor é da família no Consinco, na embalagem de compra dela "
                "(familiaFornecedor, familiaDivisao[].padraoEmbCompra, lidos ao aprovar). O Consinco usa para achar o "
                "produto na nota desse fornecedor. Não vai no POST do SMProdutos: ele grava a raiz do CNPJ com o zero da frente e "
                "a tela do Consinco não acha o fornecedor. Vai logo depois do produto, pelo CadastrosEstruturais; se "
@@ -576,10 +573,6 @@ _LISTA_IMP = {
                  "Situação no C5Facil. Migrado vem do Consinco, pelo código de transição; falta completar = algum "
                  "ajuste depois do produto não gravou; Inconsistente = um EAN dele já é de outro produto no "
                  "Consinco, sem o código de transição."),
-    "familia": ([], [(C_CODIGO, "idFamilia (do líder, pelo código de transição dele)")],
-                "Para onde vai o produto ainda não migrado. nova = cria a sua família; num grupo, o líder cria e os "
-                "outros entram na família dele; família N = família existente escolhida na proposta. Vazio no "
-                "migrado: a família dele está em \"Família no Consinco\"."),
     "produto_consinco": ([], [(C_CODIGO, "idProduto (tipoCodigo = I)")], ""),
     "familia_consinco": ([], [(C_CODIGO, "idFamilia (tipoCodigo = I)"), (L_FAMILIA, "nomeFamilia")],
                          "Embaixo, o nome da família: da cópia do Consinco da Listagem (última sincronização); a "
@@ -587,8 +580,6 @@ _LISTA_IMP = {
     "lido_em": ([(VF_PRODUTO, "(data da leitura)")], [], "Última leitura do produto no Varejo Fácil."),
     "adicionado": ([], [], "Quando e por quem o código foi colado na lista."),
     "mensagem": ([], [], "O que aconteceu na última conferência ou gravação."),
-    "planilha": ([], [(C_PRODUTO, "uma linha por vez, no botão Aprovar")],
-                 "Os mesmos campos da proposta de um item. Edições ficam no C5Facil (rascunho) até aprovar."),
 }
 for _k, (_vf, _consinco, _obs) in _LISTA_IMP.items():
     CAMPOS[f"lista_imp:{_k}"] = {"vf": _vf, "consinco": _consinco, "obs": _obs}

@@ -249,12 +249,9 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
      - O SMProdutos ganhou uma rota de leitura, `GET /api/v4/produtos/indice-sugestao-preco-venda`.
      - A PrecificacaoAPI não mudou.
      - As especificações em [apis/](apis/) já são as da 26.07.
-10. **Descrição completa na mesma família** (para o grupo de família da [Lista de importação](lista-importacao.md),
-    ainda não implementada):
-    - `GET .../CadastrosEstruturaisAPI/api/v1/Produto?DescricaoCompleta=...`: o filtro funciona? É pela descrição exata
-      ou por "contém"? Teste com a descrição completa de um produto que existe e com um pedaço dela.
-    - O Consinco recusa um produto novo numa família que já tem outro com o mesmo complemento (ou os dois sem
-      complemento)? Se aceitar, a conferência do C5Facil é a única proteção contra duas descrições iguais.
+10. Dispensado em 15/12/2026: o filtro `DescricaoCompleta` do `GET Produto` era para o grupo de família da
+    [Lista de importação](lista-importacao.md), que foi desativado. Segue valendo a dúvida: o Consinco recusa um produto
+    novo numa família que já tem outro com o mesmo complemento (ou os dois sem complemento)? O C5Facil não confere isso.
 
 ## IPI conforme NCM pelo agendamento da TributacaoAPI (a testar)
 
