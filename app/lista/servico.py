@@ -122,38 +122,7 @@ async def preparar(lote_id: int, fonte: FonteProdutos, consinco: SessaoConsinco,
             lote = await s.get(m.Lote, lote_id)
             lote.total = await _contar(s, lote_id)
             await s.commit()
-        await importacao.preparar_lote(lote_id, fonte, consinco, fabrica)
-        await _dados_dos_migrados(lote_id, fonte, fabrica)
-
-
-async def _dados_dos_migrados(lote_id: int, fonte: FonteProdutos, fabrica: async_sessionmaker[AsyncSession]) -> None:
-    """A preparação não lê na origem o que já está no Consinco. Na lista, ele também mostra os dados da origem (e a
-    Análise cadastral vai usar): lê agora. Só leitura; quem não abrir fica sem os dados, sem erro."""
-    try:
-        async with fabrica() as s:
-            faltam = list((await s.scalars(select(m.Proposta).where(
-                m.Proposta.lote_id == lote_id, m.Proposta.situacao == m.JA_CADASTRADO,
-                m.Proposta.dados_fonte.is_(None)).order_by(m.Proposta.id))).all())
-            for i in range(0, len(faltam), PARALELO):
-                grupo = faltam[i:i + PARALELO]
-                itens = await asyncio.gather(*(_ler(fonte, p.chave_fonte) for p in grupo))
-                for p, item in zip(grupo, itens):
-                    if item is not None:
-                        p.dados_fonte, p.resumo, p.lido_em = asdict(item), item.descricao[:300], m.agora()
-                await s.commit()
-    except (SessaoExpirada, FalhaGeral):
-        return  # o botão "Ler de novo do VF" completa depois
-    except Exception:
-        log.exception("falha ao ler na origem os itens da lista que já estão no Consinco")
-
-
-async def _ler(fonte: FonteProdutos, chave: str):
-    try:
-        return await fonte.ler_item(chave)
-    except (SessaoExpirada, FalhaGeral):
-        raise
-    except ErroConector:
-        return None
+        await importacao.preparar_lote(lote_id, fonte, consinco, fabrica)  # também lê os dados dos migrados
 
 
 # --- deletar ---

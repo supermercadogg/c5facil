@@ -567,9 +567,27 @@ async def test_preparar_separa_o_que_ja_existe_e_o_que_nao_existe(s, fabrica, vf
     assert propostas["1"].dados_fonte["eans"] == ["7896006716112"]
     assert propostas["1"].dados_fonte["fornecedor_cnpj"] == "67074924000103"
     assert propostas["2"].situacao == m.JA_CADASTRADO and propostas["2"].id_consinco == 77
+    assert propostas["2"].dados_fonte["descricao"] == "FEIJAO"  # já no Consinco: a origem também é lida, para a tela
     assert propostas["3"].situacao == m.NAO_ENCONTRADO
     assert (await s.get(m.Lote, propostas["1"].lote_id)).situacao == "pronto"
     assert fake_consinco.escritas == []  # preparar nunca grava
+
+
+async def test_migrado_sem_dados_da_origem_le_ao_abrir(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    """Proposta preparada antes de 15/12/2026 na Importação manual: o que já estava no Consinco ficou sem os dados
+    do VF. Ao abrir, lê (proposta 13975)."""
+    produto_vf(fake_vf, 13086, "BISCOITO")
+    fake_consinco.codigos.append({"idProduto": 343, "idFamilia": 321, "codigoAcesso": "13086", "tipoCodigo": "I"})
+    proposta = (await preparar(s, fabrica, vf, sessao_consinco, ["13086"]))["13086"]
+    proposta.dados_fonte, proposta.resumo = None, ""
+    await s.commit()
+    assert await servico.ler_dados_do_migrado(s, proposta, FonteVarejoFacil(vf)) == ""
+    assert proposta.dados_fonte["descricao"] == "BISCOITO" and proposta.resumo == "BISCOITO"
+    assert proposta.situacao == m.JA_CADASTRADO and fake_consinco.escritas == []
+    del fake_vf.produtos["13086"]
+    proposta.dados_fonte = None
+    await s.commit()
+    assert "não abriu" in await servico.ler_dados_do_migrado(s, proposta, FonteVarejoFacil(vf))
 
 
 async def test_aprovar_grava_exatamente_a_versao_aprovada(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):

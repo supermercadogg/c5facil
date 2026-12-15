@@ -25,6 +25,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
   cada código F, e a coluna de códigos mostra o fornecedor.
 - Listagem de produtos e famílias: coluna "Críticas abertas", com as da família e do produto de cada linha.
 
+### Mudado
+
+- Importação manual: a proposta do produto que já está no Consinco mostra também como ele está no Varejo Fácil e
+  as notas dos fornecedores, como a do produto que o C5Facil gravou. A preparação lê esses dados no VF depois de
+  examinar a lista (como já fazia a Lista de importação), e a proposta antiga, sem eles, lê ao abrir.
+
 ## 0.2.0 - 2026-12-14
 
 A Lista de importação guarda no C5Facil o que migrar do Varejo Fácil e o que já foi, com a planilha de revisão para

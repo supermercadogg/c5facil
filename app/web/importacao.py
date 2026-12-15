@@ -185,6 +185,11 @@ async def _formulario(request, s, proposta, cred, campos=None, erros=None, statu
                                                          consinco)
         except servico.JaNaLista as e:
             return _para_o_outro(request, e)
+    if proposta.situacao in servico.MIGRADO and proposta.dados_fonte is None:
+        # Já está no Consinco: mostra também os dados da origem e as notas, como o item que o C5Facil gravou.
+        aviso = await servico.ler_dados_do_migrado(s, proposta, fonte(request, proposta.lote.fonte, params))
+        if aviso:
+            avisar(request, aviso, "erro")
     if deixou_de_ser_migrado and proposta.situacao == m.PENDENTE and not proposta.mensagem:
         proposta.mensagem = deixou_de_ser_migrado  # a leitura da origem limpa a mensagem; o operador precisa do porquê
         await s.commit()

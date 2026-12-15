@@ -165,7 +165,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   dele, uma vez só. Os códigos entram colados, como na Importação manual (`/importacao/varejo-facil/manual`, a tela de
   antes). "Migrado" vem sempre do Consinco (código `I`): na preparação, no botão "Conferir no Consinco" e quando a
   Importação manual grava o mesmo produto (`marcar_na_lista` em `app/importacao/servico.py`). O que já está no Consinco
-  também é lido no VF, para a lista mostrar os dados. Item migrado ou com escrita em andamento não sai da lista.
+  também é lido no VF, depois da preparação, para a proposta mostrar os dados (também na Importação manual; a
+  proposta antiga, sem eles, lê ao abrir). Item migrado ou com escrita em andamento não sai da lista.
   A coluna "Família no Consinco" mostra embaixo o nome da família (`nomes_das_familias` em `app/lista/servico.py`): da
   cópia da Listagem; a família criada depois da última sincronização, pelo nome que o C5Facil mandou.
   O item migrado também é conferido de novo (desde 14/12/2026), no "Conferir no Consinco" e ao abrir a proposta (também

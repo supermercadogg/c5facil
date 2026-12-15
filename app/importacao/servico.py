@@ -352,6 +352,57 @@ async def preparar_lote(
             lote.situacao = "erro"
             lote.mensagem = "A preparação parou por um erro inesperado. Clique em Continuar preparação; se repetir, avise o suporte."
         await s.commit()
+    await dados_dos_migrados(lote_id, fonte, fabrica)
+
+
+async def dados_dos_migrados(lote_id: int, fonte: FonteProdutos, fabrica: async_sessionmaker[AsyncSession]) -> None:
+    """A preparação não lê na origem o que já está no Consinco. A proposta mostra os dados da origem também dele
+    (e a Análise cadastral vai usar): lê agora, depois da preparação. Só leitura; o que não for lido aqui é lido ao
+    abrir a proposta (ler_dados_do_migrado)."""
+    try:
+        async with fabrica() as s:
+            faltam = list((await s.scalars(select(m.Proposta).where(
+                m.Proposta.lote_id == lote_id, m.Proposta.situacao.in_(MIGRADO),
+                m.Proposta.dados_fonte.is_(None)).order_by(m.Proposta.id))).all())
+            for i in range(0, len(faltam), PARALELO):
+                grupo = faltam[i:i + PARALELO]
+                itens = await asyncio.gather(*(_ler_da_origem(fonte, p.chave_fonte) for p in grupo))
+                for p, item in zip(grupo, itens):
+                    if item is not None:
+                        p.dados_fonte, p.resumo, p.lido_em = asdict(item), item.descricao[:300], m.agora()
+                await s.commit()
+    except (SessaoExpirada, FalhaGeral):
+        return  # fica para quando a proposta for aberta
+    except Exception:
+        log.exception("falha ao ler na origem os itens do lote %s que já estão no Consinco", lote_id)
+
+
+async def _ler_da_origem(fonte: FonteProdutos, chave: str):
+    try:
+        return await fonte.ler_item(chave)
+    except (SessaoExpirada, FalhaGeral):
+        raise
+    except ErroConector:
+        return None
+
+
+async def ler_dados_do_migrado(s: AsyncSession, proposta: m.Proposta, fonte: FonteProdutos) -> str:
+    """Item que já está no Consinco e ainda sem os dados da origem (preparado antes de 15/12/2026 na Importação
+    manual, ou leitura que falhou): lê agora, para a proposta mostrar o quadro da origem e as notas. Só leitura.
+    Devolve o aviso, se não deu para ler."""
+    if proposta.situacao not in MIGRADO or proposta.dados_fonte is not None:
+        return ""
+    try:
+        item = await fonte.ler_item(proposta.chave_fonte)
+    except SessaoExpirada:
+        raise
+    except ErroConector as e:
+        return f"Não foi possível ler o item no {fonte.rotulo} agora: {e.mensagem}"
+    if item is None:
+        return f"O produto {proposta.chave_fonte} não abriu no {fonte.rotulo}."
+    proposta.dados_fonte, proposta.resumo, proposta.lido_em = asdict(item), item.descricao[:300], m.agora()
+    await s.commit()
+    return ""
 
 
 # --- formulário de revisão ---

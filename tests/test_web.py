@@ -326,7 +326,9 @@ def test_abrir_proposta_migrada_confere_de_novo_no_consinco(cliente, fake_vf, fa
     fake_consinco.codigos.append({"idProduto": 287, "idFamilia": 270, "codigoAcesso": "7681", "tipoCodigo": "I"})
     entrar(cliente)
     preparar_um(cliente, "7681")
-    assert "produto 287" in cliente.get("/importacao/propostas/1").text  # migrado: continua
+    html = cliente.get("/importacao/propostas/1").text
+    assert "produto 287" in html  # migrado: continua
+    assert "PRESTIGIO 33G" in html  # e mostra como está no VF, como o item que o C5Facil gravou
     fake_consinco.codigos.clear()  # o código de transição saiu do 287 na tela do Consinco
     html = cliente.get("/importacao/propostas/1").text
     assert "não está mais no Consinco (estava no produto 287, família 270)" in html
