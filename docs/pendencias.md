@@ -239,6 +239,9 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
      - Decisão da equipe: corrigir pela tela (veja "Decisões da equipe").
    - **A família 112** foi criada com `atualizNcmIpi` = N pelo CadastrosEstruturais (20/11/2026). No GET de 09/12 estava
      `S`, alterada às 10:46 por USUARIO1. Se foi pela tela para o teste, volte para `N`.
+   - **Outro caminho, em teste (15/12/2026; agendamento aceito, ainda não aplicado):** a
+     TributacaoAPI agenda mudanças fiscais da família e aceita o `atualizNcmIpi`. O passo a passo e o resultado estão em
+     [IPI conforme NCM pelo agendamento](#ipi-conforme-ncm-pelo-agendamento-da-tributacaoapi-a-testar).
    - **O resto da comparação entre a 26.01 e a 26.07:**
      - Fora o modelo do PATCH acima, nada mudou nas rotas que o C5Facil usa.
      - No `POST /api/v1/Familia`, o `checaPeso` deixou de ser obrigatório. O C5Facil continua mandando o valor do
@@ -252,6 +255,107 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
       ou por "contém"? Teste com a descrição completa de um produto que existe e com um pedaço dela.
     - O Consinco recusa um produto novo numa família que já tem outro com o mesmo complemento (ou os dois sem
       complemento)? Se aceitar, a conferência do C5Facil é a única proteção contra duas descrições iguais.
+
+## IPI conforme NCM pelo agendamento da TributacaoAPI (a testar)
+
+**Resultado parcial (15/12/2026,
+[teste](testes-postman/consinco_post_TributacaoAPI_agendamento_dados-fiscais-familia234.txt)): aceito, ainda não
+aplicado.** O teste foi na família 234 (BARRA CHOCO WHEYFER +MU 25G), que é de verdade e tem os produtos 234 e 235.
+
+- O POST deu 201: agendamento 1 (`seqAlteracaoTrib`), vigência 15/12, `status` = "4". A especificação não explica o "4",
+  e uma busca na internet não achou documentação.
+- Logo depois, a família continuava igual em todos os campos, com `atualizNcmIpi` = `S`. Não vale na hora.
+- Os campos fora do corpo ficaram `null` no agendamento. Falta saber se, ao aplicar, o `null` mantém ou apaga o valor.
+- **Falta:** repetir os dois GETs em 16/12 (passo 6) e, se nada mudar, achar na tela do Consinco a rotina que aplica.
+  O agendamento é o número 1, o que sugere que ninguém usou isso antes e que a rotina pode não estar ativa.
+- **Valores da família 234 antes de aplicar**, para corrigir na tela se algum for apagado: NCM 18069000, CEST 1700400,
+  PIS e COFINS de entrada 50 e de saída 01, alíquota de IPI 0, sem natureza da receita, sem CST de IPI e sem `codTipi`.
+- Não agende outra família enquanto não houver resposta.
+
+Roteiro de 15/12/2026. O `PATCH /api/v1/Familia` recusa o `atualizNcmIpi` (item 9, acima). O
+`POST TributacaoAPI/api/v1/Agendamento/atualiza/dados-fiscais-familia` aceita o campo, numa alteração agendada com data
+de início. O teste responde a quatro perguntas:
+
+1. O agendamento muda o `atualizNcmIpi` para `N`?
+2. Os campos que não vão no corpo ficam como estão, ou são apagados (NCM, CEST, CST, natureza da receita)?
+3. Ele vale na hora, ou espera uma rotina do Consinco?
+4. O que aparece em `status` antes e depois de aplicado?
+
+**Cuidados**
+
+- Use uma família nova, só de teste e sem produto. A 112 não serve mais: virou a família do álcool COPERALCOOL.
+- Não agende nada numa família de verdade antes da resposta à pergunta 2.
+- A API só tem GET e POST: um agendamento errado não se altera nem se cancela por ela, só pela tela, se a tela permitir.
+- Envie o POST do passo 4 uma vez só. Se der erro ou a resposta não chegar, faça o GET do passo 3 antes de repetir.
+
+Todas as chamadas usam `https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343` e o `Bearer` do login de sempre.
+Troque `9999` pelo número da família criada no passo 1.
+
+**Passo 1. Criar a família de teste**, com `S` e com os dados fiscais da família 281 (cerveja), que usa todos os campos:
+`POST /CadastrosEstruturaisAPI/api/v1/Familia`
+
+```json
+{
+  "nomeFamilia": "TESTE C5FACIL AGENDAMENTO",
+  "pesavel": "N",
+  "pmtDecimal": "N",
+  "pmtMultiplicacao": "N",
+  "aliquotaIpi": 0,
+  "checaPeso": "S",
+  "idMarca": 1,
+  "indVasilhame": "N",
+  "atualizNcmIpi": "S",
+  "codNbmsh": "22030000",
+  "codCest": 302101,
+  "situacaoNfPis": "70",
+  "situacaoNfCofins": "70",
+  "situacaoNfPisSai": "06",
+  "situacaoNfCofinsSai": "06",
+  "codNatRec": 918,
+  "seqNatRec": 530
+}
+```
+
+**Passo 2. Guardar o "antes":** `GET /CadastrosEstruturaisAPI/api/v1/Familia?IdFamilia=9999`. Confira o `S` e os dados
+fiscais do passo 1.
+
+**Passo 3. Ver os agendamentos da família:**
+`GET /TributacaoAPI/api/v1/Agendamento/atualiza/dados-fiscais-familia?SeqFamilia=9999`. Deve vir vazio. Se der 401 ou
+403, o usuário não tem acesso à TributacaoAPI: pare aqui.
+
+**Passo 4. Agendar só o IPI**, com a data do dia do teste:
+`POST /TributacaoAPI/api/v1/Agendamento/atualiza/dados-fiscais-familia`
+
+```json
+{
+  "descricao": "TESTE C5FACIL IPI NCM",
+  "dtaIniVigencia": "2026-12-15T00:00:00",
+  "familias": [
+    {
+      "seqFamilia": 9999,
+      "atualizNcmIpi": "N"
+    }
+  ]
+}
+```
+
+Se for recusado por causa da data, repita com a do dia seguinte. Guarde o `seqAlteracaoTrib` e o `status` da resposta.
+
+**Passo 5. Conferir na hora:** repita o GET do passo 3 (o agendamento e o `status`) e o do passo 2 (a família).
+
+**Passo 6. Se a família continuar com `S`:** repita os dois GETs no dia seguinte ao início da vigência. Se ainda
+continuar, procure na tela do Consinco a rotina que aplica as alterações tributárias agendadas.
+
+**Como ler o resultado** (só depois de o agendamento ser aplicado)
+
+| `atualizNcmIpi` | Outros dados fiscais | Conclusão |
+|---|---|---|
+| `N` | Iguais aos do passo 2 | Funciona. O C5Facil pode trocar o PATCH por este POST, no mesmo passo depois da aprovação. |
+| `N` | Algum foi apagado | Só serviria mandando todos os dados atuais da família. O corpo não tem `seqNatRec`: repita o teste com todos os campos e veja se a natureza da receita se mantém. |
+| `S` | Qualquer um | Não serve. Continua a correção pela tela. |
+
+Guarde as respostas em [testes-postman/](testes-postman/). A família de teste fica no Consinco e aparece na Listagem
+depois da próxima sincronização; a equipe decide se a exclui pela tela.
 
 ## Dados do fornecedor pelo XML da NF-e (implementado em 30/11/2026)
 

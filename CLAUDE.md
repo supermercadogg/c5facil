@@ -212,7 +212,8 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - `app/web/` + `app/templates/` — telas (FastAPI + Jinja2). `app/web/campos_api.py` diz de que campo JSON do VF vem e
   para que campo do Consinco vai cada campo da tela (ícone "i", macro `templates/_info.html`). Ao mudar um mapeamento,
   um parâmetro ou um campo de tela, atualize esse mapa (`tests/test_campos_api.py` cobra as chaves).
-- `docs/apis/` — especificações das APIs (Consinco: autenticação, Cadastros Estruturais, SMProdutos, Precificação; VF).
+- `docs/apis/` — especificações das APIs (Consinco: autenticação, Cadastros Estruturais, SMProdutos, Precificação,
+  Tributação; VF). A de Tributação ainda não é usada pelo C5Facil.
 - `docs/pendencias.md` — dúvidas abertas que dependem de testes no Postman.
 - `docs/analise-cadastral.md` — desenho do módulo de análise cadastral (críticas por regra e pelo Claude; as críticas
   por regra estão implementadas desde 14/12/2026, o Claude ainda não). Decisões combinadas com a equipe: parta delas e

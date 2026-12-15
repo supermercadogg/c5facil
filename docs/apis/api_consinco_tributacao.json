@@ -1,0 +1,2949 @@
+{
+  "openapi": "3.0.4",
+  "info": {
+    "title": "Tributação - API 26.07.020"
+  },
+  "servers": [
+    {
+      "url": "https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/TributacaoAPI"
+    }
+  ],
+  "paths": {
+    "/api/v1/Agendamento/atualiza/dados-fiscais-familia": {
+      "post": {
+        "tags": [
+          "Agendamento"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaReqDto"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaReqDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaReqDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaResDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaResDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaResDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Agendamento"
+        ],
+        "parameters": [
+          {
+            "name": "DtaIniVigencia",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "SeqFamilia",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "CodNbmsh",
+            "in": "query",
+            "schema": {
+              "maxLength": 10,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "CodCest",
+            "in": "query",
+            "schema": {
+              "maximum": 9999999,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuscaDadosFiscaisFamiliaResDtoIListDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuscaDadosFiscaisFamiliaResDtoIListDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuscaDadosFiscaisFamiliaResDtoIListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/Agendamento/atualiza/dados-fiscais-familia-divisao": {
+      "post": {
+        "tags": [
+          "Agendamento"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaDivisaoReqDto"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaDivisaoReqDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaDivisaoReqDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaDivisaoReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaDivisaoResDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaDivisaoResDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizaDadosFiscaisFamiliaDivisaoResDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Agendamento"
+        ],
+        "parameters": [
+          {
+            "name": "DtaIniVigencia",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "Status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "SeqFamilia",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "NroDivisao",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "NroTributacao",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "SeqPauta",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "SeqPautaICMS",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "SeqPautaICMSAntec",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuscaDadosFiscaisFamiliaDivisaoResDtoIListDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuscaDadosFiscaisFamiliaDivisaoResDtoIListDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuscaDadosFiscaisFamiliaDivisaoResDtoIListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/Agendamento/atualiza/dados-tributacao-uf": {
+      "post": {
+        "tags": [
+          "Agendamento"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizaDadosTributacaoUfReqDto"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizaDadosTributacaoUfReqDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizaDadosTributacaoUfReqDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizaDadosTributacaoUfReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizaDadosTributacaoUfResDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizaDadosTributacaoUfResDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizaDadosTributacaoUfResDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Agendamento"
+        ],
+        "parameters": [
+          {
+            "name": "DtaIniVigencia",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "NroTributacao",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "NroRegTributacao",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "TipTributacao",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "UfEmpresa",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "UfClienteFornec",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuscaDadosTributacaoUfResDtoIListDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuscaDadosTributacaoUfResDtoIListDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuscaDadosTributacaoUfResDtoIListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/CargaTributaria/importacao-ibpt": {
+      "post": {
+        "tags": [
+          "CargaTributaria"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportacaoIBPTResDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportacaoIBPTResDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportacaoIBPTResDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/CFOP/cgo": {
+      "post": {
+        "tags": [
+          "CFOP"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncluirCGOCFOPReqDto"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncluirCGOCFOPReqDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncluirCGOCFOPReqDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncluirCGOCFOPReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncluirCGOCFOPResDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncluirCGOCFOPResDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncluirCGOCFOPResDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "CFOP"
+        ],
+        "parameters": [
+          {
+            "name": "CodGeralOper",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maximum": 999999,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "NroTributacao",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maximum": 99999,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "IndContribICMS",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maxLength": 1,
+              "minLength": 0,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json-patch+json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizarCGOCFOPResDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizarCGOCFOPResDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizarCGOCFOPResDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "CFOP"
+        ],
+        "parameters": [
+          {
+            "name": "CodGeralOper",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maximum": 999999,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "NroTributacao",
+            "in": "query",
+            "schema": {
+              "maximum": 99999,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "IndContribICMS",
+            "in": "query",
+            "schema": {
+              "maxLength": 1,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListarCGOCFOPResDtoIListDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListarCGOCFOPResDtoIListDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListarCGOCFOPResDtoIListDto"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/CFOP/cgo/uf": {
+      "post": {
+        "tags": [
+          "CFOP"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncluirCGOCFOPUFReqDto"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncluirCGOCFOPUFReqDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncluirCGOCFOPUFReqDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncluirCGOCFOPUFReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncluirCGOCFOPUFResDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncluirCGOCFOPUFResDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncluirCGOCFOPUFResDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "CFOP"
+        ],
+        "parameters": [
+          {
+            "name": "CodGeralOper",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maximum": 999999,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "NroTributacao",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maximum": 99999,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "NroRegTributacao",
+            "in": "query",
+            "schema": {
+              "maximum": 99999,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "IndContribICMS",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maxLength": 1,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "UfClientefornecedor",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maxLength": 2,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "UfEmpresa",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maxLength": 2,
+              "minLength": 0,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json-patch+json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizarCGOCFOPUFResDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizarCGOCFOPUFResDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizarCGOCFOPUFResDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "CFOP"
+        ],
+        "parameters": [
+          {
+            "name": "CodGeralOper",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maximum": 999999,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "NroTributacao",
+            "in": "query",
+            "schema": {
+              "maximum": 99999,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "IndContribICMS",
+            "in": "query",
+            "schema": {
+              "maxLength": 1,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "Ufclientefornecedor",
+            "in": "query",
+            "schema": {
+              "maxLength": 2,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "UfEmpresa",
+            "in": "query",
+            "schema": {
+              "maxLength": 2,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListarCGOCFOPUFResDtoIListDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListarCGOCFOPUFResDtoIListDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListarCGOCFOPUFResDtoIListDto"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AtualizaDadosFiscaisFamiliaDivisaoReqDto": {
+        "required": [
+          "dadosFiscaisFamiliaDivsao",
+          "descricao",
+          "dtaIniVigencia"
+        ],
+        "type": "object",
+        "properties": {
+          "descricao": {
+            "maxLength": 35,
+            "minLength": 0,
+            "type": "string"
+          },
+          "dtaIniVigencia": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dadosFiscaisFamiliaDivsao": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DadosFiscaisFamiliaDivsaoReqDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtualizaDadosFiscaisFamiliaDivisaoResDto": {
+        "type": "object",
+        "properties": {
+          "seqAlteracaoTrib": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "descricao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaIniVigencia": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "usuInclusao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaInclusao": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtualizaDadosFiscaisFamiliaReqDto": {
+        "required": [
+          "descricao",
+          "dtaIniVigencia",
+          "familias"
+        ],
+        "type": "object",
+        "properties": {
+          "descricao": {
+            "maxLength": 35,
+            "minLength": 0,
+            "type": "string"
+          },
+          "dtaIniVigencia": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "familias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DadosFiscaisFamiliaReqDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtualizaDadosFiscaisFamiliaResDto": {
+        "type": "object",
+        "properties": {
+          "seqAlteracaoTrib": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "descricao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaIniVigencia": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "usuInclusao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaInclusao": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtualizaDadosTributacaoUfReqDto": {
+        "required": [
+          "descricao",
+          "dtaIniVigencia",
+          "uFs"
+        ],
+        "type": "object",
+        "properties": {
+          "descricao": {
+            "maxLength": 35,
+            "minLength": 0,
+            "type": "string"
+          },
+          "dtaIniVigencia": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uFs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DadosTributacaoUfReqDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtualizaDadosTributacaoUfResDto": {
+        "type": "object",
+        "properties": {
+          "seqAlteracaoTrib": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "descricao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaIniVigencia": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "usuInclusao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaInclusao": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtualizarCGOCFOPResDto": {
+        "type": "object",
+        "properties": {
+          "expandables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "codGeralOper": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nroTributacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "indContribICMS": {
+            "type": "string",
+            "nullable": true
+          },
+          "cfopEstado": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopForaEstado": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopExterior": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "dtaAlteracao": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "usuAlteracao": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtualizarCGOCFOPUFResDto": {
+        "type": "object",
+        "properties": {
+          "expandables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "codGeralOper": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nroTributacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "indContribICMS": {
+            "type": "string",
+            "nullable": true
+          },
+          "ufClienteFornecedor": {
+            "type": "string",
+            "nullable": true
+          },
+          "cfopEstado": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopForaEstado": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopExterior": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "ufEmpresa": {
+            "type": "string",
+            "nullable": true
+          },
+          "nroRegTributacao": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BuscaDadosFiscaisFamiliaDivisaoResDto": {
+        "type": "object",
+        "properties": {
+          "expandables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "seqAlteracaoTrib": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "descricao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaIniVigencia": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "usuInclusao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaInclusao": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dadosFiscaisFamiliaDivisao": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DadosFiscaisFamiliaDivisaoResDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BuscaDadosFiscaisFamiliaDivisaoResDtoIListDto": {
+        "type": "object",
+        "properties": {
+          "hasNext": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuscaDadosFiscaisFamiliaDivisaoResDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BuscaDadosFiscaisFamiliaResDto": {
+        "type": "object",
+        "properties": {
+          "expandables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "seqAlteracaoTrib": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "descricao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaIniVigencia": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "usuInclusao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaInclusao": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "usuarioAlteracao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaHoraAlteracao": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "familias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DadosFiscaisFamiliaResDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BuscaDadosFiscaisFamiliaResDtoIListDto": {
+        "type": "object",
+        "properties": {
+          "hasNext": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuscaDadosFiscaisFamiliaResDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BuscaDadosTributacaoUfResDto": {
+        "type": "object",
+        "properties": {
+          "seqAlteracaoTrib": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "descricao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaIniVigencia": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "usuInclusao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaInclusao": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "usuarioAlteracao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaHoraAlteracao": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "uFs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DadosTributacaoUfResDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BuscaDadosTributacaoUfResDtoIListDto": {
+        "type": "object",
+        "properties": {
+          "hasNext": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuscaDadosTributacaoUfResDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "DadosFiscaisFamiliaDivisaoResDto": {
+        "type": "object",
+        "properties": {
+          "seqFamilia": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nroDivisao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seqAlteracaoTrib": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nroTributacao": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "seqPauta": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "seqPautaICMS": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "seqPautaICMSAntec": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "usuarioAlteracao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaHoraAlteracao": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "DadosFiscaisFamiliaDivsaoReqDto": {
+        "type": "object",
+        "properties": {
+          "seqFamilia": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nroDivisao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nroTributacao": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "seqPauta": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "seqPautaICMS": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "seqPautaICMSAntec": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "DadosFiscaisFamiliaReqDto": {
+        "type": "object",
+        "properties": {
+          "seqFamilia": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "codNbmsh": {
+            "maxLength": 10,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "aliquotaIpi": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "codCest": {
+            "maximum": 9999999,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "codNatRec": {
+            "maximum": 99999,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "atualizNcmIpi": {
+            "maxLength": 1,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfPis": {
+            "maxLength": 2,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfCofins": {
+            "maxLength": 2,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfPisSai": {
+            "maxLength": 2,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfCofinsSai": {
+            "maxLength": 2,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfIpi": {
+            "maxLength": 2,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfIpiSai": {
+            "maxLength": 2,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "codTipi": {
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "DadosFiscaisFamiliaResDto": {
+        "type": "object",
+        "properties": {
+          "seqFamilia": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "codNbmsh": {
+            "type": "string",
+            "nullable": true
+          },
+          "aliquotaIpi": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "codCest": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "codNatRec": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "seqNatRec": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "atualizNcmIpi": {
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfPis": {
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfCofins": {
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfPisSai": {
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfCofinsSai": {
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfIpi": {
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfIpiSai": {
+            "type": "string",
+            "nullable": true
+          },
+          "usuarioAlteracao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaHoraAlteracao": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "codTipi": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "DadosTributacaoUfReqDto": {
+        "required": [
+          "nroRegTributacao",
+          "nroTributacao",
+          "tipTributacao",
+          "ufClienteFornec",
+          "ufEmpresa"
+        ],
+        "type": "object",
+        "properties": {
+          "nroTributacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nroRegTributacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tipTributacao": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "ufEmpresa": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "ufClienteFornec": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "perAliquota": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliquotaSt": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAcrescSt": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliquotaSTCargaGLiq": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliqFecp": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliqIcmsCalcPreco": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perIcmsAntecipado": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perIcmsPresumido": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perIcmsResolucao13": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAcrescStResolucao13": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliqStCargaLiqResolucao13": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "situacaoNfPis": {
+            "maxLength": 2,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfCofins": {
+            "maxLength": 2,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNf": {
+            "maxLength": 3,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfDev": {
+            "maxLength": 3,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "perAliqIcmsDifer": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perTributado": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perIsento": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perOutro": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perTributST": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliqFcpIcms": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliqFcpSt": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "indCalcIcmsEfetivo": {
+            "type": "string",
+            "nullable": true
+          },
+          "perRedBcIcmsEfet": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perDiferido": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "tipoCalcIcmsFisci": {
+            "maxLength": 2,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "perAliquotaDestino": {
+            "maximum": 99.99,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "DadosTributacaoUfResDto": {
+        "type": "object",
+        "properties": {
+          "nroTributacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nroRegTributacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tipTributacao": {
+            "type": "string",
+            "nullable": true
+          },
+          "ufEmpresa": {
+            "type": "string",
+            "nullable": true
+          },
+          "ufClienteFornec": {
+            "type": "string",
+            "nullable": true
+          },
+          "seqAlteracaoTrib": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "perAliquota": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliquotaSt": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAcrescSt": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliquotaSTCargaGLiq": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliqFecp": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliqIcmsCalcPreco": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perIcmsAntecipado": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perIcmsPresumido": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perIcmsResolucao13": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAcrescStResolucao13": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliqStCargaLiqResolucao13": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "situacaoNfPis": {
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfCofins": {
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNf": {
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoNfDev": {
+            "type": "string",
+            "nullable": true
+          },
+          "usuAlteracao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dtaAlteracao": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "perAliqIcmsDifer": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perTributado": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perIsento": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perOutro": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perTributST": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliqFcpIcms": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perAliqFcpSt": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "indCalcIcmsEfetivo": {
+            "type": "string",
+            "nullable": true
+          },
+          "perRedBcIcmsEfet": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "perDiferido": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "tipoCalcIcmsFisci": {
+            "type": "string",
+            "nullable": true
+          },
+          "perAliquotaDestino": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "readOnly": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true,
+            "readOnly": true
+          },
+          "detailedMessage": {
+            "type": "string",
+            "nullable": true,
+            "readOnly": true
+          },
+          "helpUrl": {
+            "type": "string",
+            "nullable": true,
+            "readOnly": true
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationEvent"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ImportacaoIBPTResDto": {
+        "type": "object",
+        "properties": {
+          "idImportacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "arquivo": {
+            "type": "string",
+            "nullable": true
+          },
+          "versao": {
+            "type": "string",
+            "nullable": true
+          },
+          "observacao": {
+            "type": "string",
+            "nullable": true
+          },
+          "dataHoraImportacao": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "usuarioImportacao": {
+            "type": "string",
+            "nullable": true
+          },
+          "origem": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "dataHoraImportacaoFim": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "IncluirCGOCFOPReqDto": {
+        "required": [
+          "codGeralOper",
+          "indContribICMS",
+          "nroTributacao"
+        ],
+        "type": "object",
+        "properties": {
+          "codGeralOper": {
+            "maximum": 999999,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "nroTributacao": {
+            "maximum": 99999,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "indContribICMS": {
+            "maxLength": 1,
+            "minLength": 0,
+            "type": "string"
+          },
+          "cfopEstado": {
+            "maximum": 9999,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopForaEstado": {
+            "maximum": 9999,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopExterior": {
+            "maximum": 9999,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "IncluirCGOCFOPResDto": {
+        "type": "object",
+        "properties": {
+          "codGeralOper": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nroTributacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "indContribICMS": {
+            "type": "string",
+            "nullable": true
+          },
+          "cfopEstado": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopForaEstado": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopExterior": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "IncluirCGOCFOPUFReqDto": {
+        "required": [
+          "codGeralOper",
+          "indContribICMS",
+          "nroTributacao"
+        ],
+        "type": "object",
+        "properties": {
+          "codGeralOper": {
+            "maximum": 999999,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "nroTributacao": {
+            "maximum": 99999,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "indContribICMS": {
+            "maxLength": 1,
+            "minLength": 0,
+            "type": "string"
+          },
+          "ufClientefornecedor": {
+            "maxLength": 2,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "ufEmpresa": {
+            "maxLength": 2,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "cfopEstado": {
+            "maximum": 9999,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopForaEstado": {
+            "maximum": 9999,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopExterior": {
+            "maximum": 9999,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "status": {
+            "maxLength": 1,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "nroregtributacao": {
+            "maximum": 99999,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "IncluirCGOCFOPUFResDto": {
+        "type": "object",
+        "properties": {
+          "codGeralOper": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nroTributacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "indContribICMS": {
+            "type": "string",
+            "nullable": true
+          },
+          "ufClientefornecedor": {
+            "type": "string",
+            "nullable": true
+          },
+          "ufEmpresa": {
+            "type": "string",
+            "nullable": true
+          },
+          "cfopEstado": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopForaEstado": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopExterior": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "nroregtributacao": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ListarCGOCFOPResDto": {
+        "type": "object",
+        "properties": {
+          "expandables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "codGeralOper": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "statusCodGeralOper": {
+            "type": "string",
+            "nullable": true
+          },
+          "nroTributacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "indContribICMS": {
+            "type": "string",
+            "nullable": true
+          },
+          "cfopEstado": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopForaEstado": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopExterior": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "dtaAlteracao": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "usuAlteracao": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ListarCGOCFOPResDtoIListDto": {
+        "type": "object",
+        "properties": {
+          "hasNext": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListarCGOCFOPResDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ListarCGOCFOPUFResDto": {
+        "type": "object",
+        "properties": {
+          "expandables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "codGeralOper": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "statusCodGeralOper": {
+            "type": "string",
+            "nullable": true
+          },
+          "nroTributacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "indContribICMS": {
+            "type": "string",
+            "nullable": true
+          },
+          "ufClienteFornecedor": {
+            "type": "string",
+            "nullable": true
+          },
+          "ufEmpresa": {
+            "type": "string",
+            "nullable": true
+          },
+          "cfopEstado": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopForaEstado": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cfopExterior": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "statusConfiguracao": {
+            "type": "string",
+            "nullable": true
+          },
+          "nroRegTributacao": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "dtaAlteracao": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "usuAlteracao": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ListarCGOCFOPUFResDtoIListDto": {
+        "type": "object",
+        "properties": {
+          "hasNext": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListarCGOCFOPUFResDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "NotificationEvent": {
+        "type": "object",
+        "properties": {
+          "guid": {
+            "type": "string",
+            "format": "uuid",
+            "readOnly": true
+          },
+          "notificationType": {
+            "$ref": "#/components/schemas/NotificationType"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "readOnly": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true,
+            "readOnly": true
+          },
+          "detailedMessage": {
+            "type": "string",
+            "nullable": true,
+            "readOnly": true
+          },
+          "status": {
+            "$ref": "#/components/schemas/ResultStatus"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NotificationType": {
+        "enum": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "type": "integer",
+        "format": "int32"
+      },
+      "Operation": {
+        "type": "object",
+        "properties": {
+          "operationType": {
+            "$ref": "#/components/schemas/OperationType"
+          },
+          "path": {
+            "type": "string",
+            "nullable": true
+          },
+          "op": {
+            "type": "string",
+            "nullable": true
+          },
+          "from": {
+            "type": "string",
+            "nullable": true
+          },
+          "value": {
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "OperationType": {
+        "enum": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "type": "integer",
+        "format": "int32"
+      },
+      "ResultStatus": {
+        "enum": [
+          0,
+          100,
+          101,
+          102,
+          200,
+          201,
+          202,
+          203,
+          204,
+          205,
+          206,
+          207,
+          208,
+          226,
+          300,
+          301,
+          302,
+          303,
+          304,
+          305,
+          306,
+          307,
+          308,
+          400,
+          401,
+          402,
+          403,
+          404,
+          405,
+          406,
+          407,
+          408,
+          409,
+          410,
+          411,
+          412,
+          413,
+          414,
+          415,
+          416,
+          417,
+          418,
+          421,
+          422,
+          423,
+          424,
+          426,
+          428,
+          429,
+          431,
+          451,
+          500,
+          501,
+          502,
+          503,
+          504,
+          505,
+          506,
+          507,
+          508,
+          510,
+          511
+        ],
+        "type": "integer",
+        "format": "int32"
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "apiKey",
+        "description": "JWT Authorization header using the Bearer scheme. \r\n\r\n Enter 'Bearer' [space] and then your token in the text input below.\r\n\r\nExample: \"Bearer 12345abcdef\"",
+        "name": "Authorization",
+        "in": "header"
+      }
+    }
+  },
+  "security": [
+    {
+      "Bearer": [ ]
+    }
+  ]
+}

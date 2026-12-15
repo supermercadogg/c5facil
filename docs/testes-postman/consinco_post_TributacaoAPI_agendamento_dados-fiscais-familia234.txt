@@ -1,0 +1,235 @@
+Teste de 15/12/2026 no Consinco 26.07.020: IPI conforme NCM pelo agendamento da TributacaoAPI, na familia 234
+(de verdade, com os produtos 234 e 235). Ordem: GET da familia, GET dos agendamentos, POST, GET dos agendamentos,
+GET da familia.
+
+Leitura:
+- O POST foi aceito (201): seqAlteracaoTrib 1, status "4". A especificacao nao diz o que o "4" significa.
+- Logo depois, a familia continuava igual em todos os campos (atualizNcmIpi = S, mesma dtaHorAlteracao de 07/12).
+- No agendamento, os campos que nao foram no corpo ficaram null. Ainda nao se sabe se, ao ser aplicado, o null
+  mantem ou apaga o valor da familia.
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia?idFamilia=234`:
+```json
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idFamilia": 234,
+            "idMarca": 80,
+            "nomeFamilia": "BARRA CHOCO WHEYFER +MU 25G",
+            "pesavel": "N",
+            "aliquotaIpi": 0.0,
+            "usuarioAlteracao": "USUARIO3",
+            "dtaHorAlteracao": "2026-12-07T17:19:46",
+            "usuarioInclusao": "USUARIO4",
+            "dtaHorInclusao": "2026-11-30T21:24:18",
+            "pmtDecimal": "N",
+            "pmtMultiplicacao": "S",
+            "indCalcIpiSaida": null,
+            "perBaseIpi": null,
+            "perIsentoIpi": null,
+            "perOutroIpi": null,
+            "perAliquotaIpi": null,
+            "vlrIpiPauta": null,
+            "codTipi": null,
+            "indComplVlrImp": null,
+            "codNbmsh": "18069000",
+            "situacaoNfPis": "50",
+            "situacaoNfCofins": "50",
+            "perBasePis": null,
+            "perBaseCofins": null,
+            "atualizNcmIpi": "S",
+            "aliqPadraoIcms": null,
+            "codNatRec": null,
+            "situacaoNfPisSai": "01",
+            "atualizaNcmImpImport": null,
+            "perImpostoImport": 0.0,
+            "perRedImpostoImport": null,
+            "perRedBaseIpiEnt": null,
+            "seqNatRec": null,
+            "indBebidaAlcoolica": null,
+            "sitPisCofinsSimples": "N",
+            "situacaoNfIpi": null,
+            "situacaoNfIpiSai": null,
+            "aliqPadraoIcmsProtege": null,
+            "indEscritOutrosEI": null,
+            "codProdDacAl": null,
+            "codNve": null,
+            "classeEnquadramentoIpi": null,
+            "codigoSeloIpi": null,
+            "codigoEnquadramentoIpi": null,
+            "litrosTabIpiPisCofins": null,
+            "codCest": 1700400,
+            "indMaterialApoio": null,
+            "perTributadoInt": null,
+            "situacaoNfCofinsSai": "01",
+            "indVasilhame": "N",
+            "indCadastroAtivo": null,
+            "idFamiliaImportacaoErp": null,
+            "marca": null,
+            "ncm": null,
+            "descEncarte": null,
+            "obsEncarte": null,
+            "indetiquetaantifurto": "N",
+            "checaPeso": "S",
+            "informacaoNutricionalFamilia": [],
+            "familiaEmbalagem": [],
+            "familiaDivisao": [],
+            "familiaFornecedor": [],
+            "familiaCategoria": [],
+            "listaVenda": [],
+            "_expandables": []
+        }
+    ]
+}
+```
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/TributacaoAPI/api/v1/Agendamento/atualiza/dados-fiscais-familia?SeqFamilia=234`:
+```json
+{
+    "hasNext": false,
+    "items": []
+}
+```
+
+`POST https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/TributacaoAPI/api/v1/Agendamento/atualiza/dados-fiscais-familia` com payload:
+```json
+{
+  "descricao": "TESTE C5FACIL IPI NCM",
+  "dtaIniVigencia": "2026-12-15T00:00:00",
+  "familias": [
+    {
+      "seqFamilia": 234,
+      "atualizNcmIpi": "N"
+    }
+  ]
+}
+```
+
+retornou 201 Created:
+```json
+{
+    "seqAlteracaoTrib": 1,
+    "descricao": "TESTE C5FACIL IPI NCM",
+    "dtaIniVigencia": "2026-12-15T00:00:00",
+    "status": "4",
+    "usuInclusao": "USUARIO1",
+    "dtaInclusao": "2026-12-15T15:58:52.2852945-03:00"
+}
+```
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/TributacaoAPI/api/v1/Agendamento/atualiza/dados-fiscais-familia?SeqFamilia=234`:
+```
+{
+    "hasNext": false,
+    "items": [
+        {
+            "seqAlteracaoTrib": 1,
+            "descricao": "TESTE C5FACIL IPI NCM",
+            "dtaIniVigencia": "2026-12-15T00:00:00",
+            "status": "4",
+            "usuInclusao": "USUARIO1",
+            "dtaInclusao": "2026-12-15T15:58:52",
+            "usuarioAlteracao": null,
+            "dtaHoraAlteracao": null,
+            "familias": [
+                {
+                    "seqFamilia": 234,
+                    "codNbmsh": null,
+                    "aliquotaIpi": null,
+                    "codCest": null,
+                    "codNatRec": null,
+                    "seqNatRec": null,
+                    "atualizNcmIpi": "N",
+                    "situacaoNfPis": null,
+                    "situacaoNfCofins": null,
+                    "situacaoNfPisSai": null,
+                    "situacaoNfCofinsSai": null,
+                    "situacaoNfIpi": null,
+                    "situacaoNfIpiSai": null,
+                    "usuarioAlteracao": "USUARIO1",
+                    "dtaHoraAlteracao": null,
+                    "codTipi": null
+                }
+            ],
+            "_expandables": []
+        }
+    ]
+}
+```
+
+`GET https://SUA-INSTANCIA.consinco.cloudtotvs.com.br:8343/CadastrosEstruturaisAPI/api/v1/Familia?idFamilia=234`:
+```
+{
+    "hasNext": false,
+    "items": [
+        {
+            "idFamilia": 234,
+            "idMarca": 80,
+            "nomeFamilia": "BARRA CHOCO WHEYFER +MU 25G",
+            "pesavel": "N",
+            "aliquotaIpi": 0.0,
+            "usuarioAlteracao": "USUARIO3",
+            "dtaHorAlteracao": "2026-12-07T17:19:46",
+            "usuarioInclusao": "USUARIO4",
+            "dtaHorInclusao": "2026-11-30T21:24:18",
+            "pmtDecimal": "N",
+            "pmtMultiplicacao": "S",
+            "indCalcIpiSaida": null,
+            "perBaseIpi": null,
+            "perIsentoIpi": null,
+            "perOutroIpi": null,
+            "perAliquotaIpi": null,
+            "vlrIpiPauta": null,
+            "codTipi": null,
+            "indComplVlrImp": null,
+            "codNbmsh": "18069000",
+            "situacaoNfPis": "50",
+            "situacaoNfCofins": "50",
+            "perBasePis": null,
+            "perBaseCofins": null,
+            "atualizNcmIpi": "S",
+            "aliqPadraoIcms": null,
+            "codNatRec": null,
+            "situacaoNfPisSai": "01",
+            "atualizaNcmImpImport": null,
+            "perImpostoImport": 0.0,
+            "perRedImpostoImport": null,
+            "perRedBaseIpiEnt": null,
+            "seqNatRec": null,
+            "indBebidaAlcoolica": null,
+            "sitPisCofinsSimples": "N",
+            "situacaoNfIpi": null,
+            "situacaoNfIpiSai": null,
+            "aliqPadraoIcmsProtege": null,
+            "indEscritOutrosEI": null,
+            "codProdDacAl": null,
+            "codNve": null,
+            "classeEnquadramentoIpi": null,
+            "codigoSeloIpi": null,
+            "codigoEnquadramentoIpi": null,
+            "litrosTabIpiPisCofins": null,
+            "codCest": 1700400,
+            "indMaterialApoio": null,
+            "perTributadoInt": null,
+            "situacaoNfCofinsSai": "01",
+            "indVasilhame": "N",
+            "indCadastroAtivo": null,
+            "idFamiliaImportacaoErp": null,
+            "marca": null,
+            "ncm": null,
+            "descEncarte": null,
+            "obsEncarte": null,
+            "indetiquetaantifurto": "N",
+            "checaPeso": "S",
+            "informacaoNutricionalFamilia": [],
+            "familiaEmbalagem": [],
+            "familiaDivisao": [],
+            "familiaFornecedor": [],
+            "familiaCategoria": [],
+            "listaVenda": [],
+            "_expandables": []
+        }
+    ]
+}
+```

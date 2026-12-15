@@ -24,6 +24,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
   "Fornecedor principal não é o das notas mais recentes". A sincronização da Listagem passa a guardar o CNPJ raiz de
   cada código F, e a coluna de códigos mostra o fornecedor.
 - Listagem de produtos e famílias: coluna "Críticas abertas", com as da família e do produto de cada linha.
+- Especificação da API de Tributação do Consinco, versão 26.07 (`docs/apis/`). O C5Facil ainda não usa essa API.
 
 ### Mudado
 
