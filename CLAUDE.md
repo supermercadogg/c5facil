@@ -144,7 +144,9 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
     "precos"`) recebe uma lista de códigos (id do VF ou código auxiliar), como a importação. Nas duas, o operador marca
     cada preço a gravar, e cada um é conferido de novo no Consinco antes. A tela tem "marcar todos" (desde 18/12/2026,
     a pedido da equipe): marca os preços que podem ser gravados na situação filtrada, e o botão pede confirmação com a
-    quantidade. A auditoria de cada preço usa a referência
+    quantidade. A gravação dos marcados roda em segundo plano (`gravar_marcados`), um item por vez, com o andamento
+    na tela; para na sessão expirada, e o que faltou continua marcável. O formulário aceita até 20 mil campos
+    (`MAX_CAMPOS` em `app/web/precos.py`): o padrão do Starlette, mil, recusou 633 linhas em 18/12/2026. A auditoria de cada preço usa a referência
     `preco:{id do VF}` nos dois lugares.
 - Listagem de produtos e famílias (`/listagem`): o botão "Sincronizar com o Consinco" lê tudo, página por página
   (`todas_familias`, `todos_produtos`, `todos_codigos`, `todos_fornecedores`, `todas_tributacoes`, `todas_marcas`, `todos_precos` em `consinco.py`), e troca

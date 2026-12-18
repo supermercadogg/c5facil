@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import db
 from app import models as m
 from app.conectores.consinco import Credencial
-from app.conectores.erros import ErroConector
 from app.parametros import carregar
 from app.importacao.servico import ler_chaves
 from app.precos import servico
@@ -76,6 +75,7 @@ async def lote(request: Request, lote_id: int, situacao: str = "", _=Depends(ope
     sem_comparacao = sum(1 for p in todas if p.situacao == m.PENDENTE and not p.comparacao)
     propostas = [p for p in todas if p.situacao == situacao] if situacao else todas
     return tela(request, "precos/lote.html", lote=lote, propostas=propostas, sem_comparacao=sem_comparacao,
+                gravacao=_gravacoes(request).get(lote_id),
                 contagem=contagem, situacao=situacao, todos=lote.tipo == servico.TIPO_TODOS,
                 nome=f"{'Sincronização' if lote.tipo == servico.TIPO_TODOS else 'Comparação'} {lote.id}")
 
@@ -92,38 +92,47 @@ async def continuar(request: Request, lote_id: int, cred: Credencial = Depends(o
     return RedirectResponse(f"/precos/lotes/{lote_id}", status_code=303)
 
 
+# Campos do formulário da gravação: a caixa e o preço de cada linha. Uma sincronização de todos os produtos passa de
+# mil linhas, e o Starlette recusa, por padrão, formulário com mais de mil campos.
+MAX_CAMPOS = 20_000
+
+
+def _gravacoes(request: Request) -> dict:
+    return request.app.state.gravacoes_precos
+
+
 @rotas.post("/lotes/{lote_id}/gravar")
 async def gravar(request: Request, lote_id: int, cred: Credencial = Depends(operador),
                  s: AsyncSession = Depends(db.sessao)):
-    """Cada item marcado é uma aprovação individual: é relido no Consinco e gravado sozinho."""
-    form = await request.form()
-    marcados = [int(v) for v in form.getlist("marcado") if str(v).isdigit()]
+    """Cada item marcado é uma aprovação individual: é relido no Consinco e gravado sozinho, em segundo plano (com
+    centenas de itens, a gravação leva minutos)."""
+    form = await request.form(max_fields=MAX_CAMPOS)
     voltar = f"/precos/lotes/{lote_id}" + (f"?situacao={form.get('situacao')}" if form.get("situacao") else "")
+    marcados = list(dict.fromkeys(int(v) for v in form.getlist("marcado") if str(v).isdigit()))
     if not marcados:
         avisar(request, "Marque pelo menos um item para gravar.", "erro")
         return RedirectResponse(voltar, status_code=303)
+    andamento = _gravacoes(request).get(lote_id)
+    if andamento and andamento.situacao == "andamento":
+        avisar(request, "Já há uma gravação em andamento nesta comparação. Espere terminar.", "erro")
+        return RedirectResponse(voltar, status_code=303)
 
-    consinco = consinco_de(request, cred)
-    gravados, problemas = 0, []
+    itens, invalidos = [], []
     for proposta_id in marcados:
-        proposta = await s.get(m.Proposta, proposta_id)
-        if proposta is None or proposta.lote_id != lote_id:
-            continue
         texto = str(form.get(f"preco_{proposta_id}", "")).replace("R$", "").strip()
         if "," in texto:
             texto = texto.replace(".", "").replace(",", ".")
         try:
-            await servico.gravar_preco(s, proposta, float(texto), consinco)
-            gravados += proposta.situacao == m.GRAVADO
+            itens.append((proposta_id, float(texto)))
         except ValueError:
-            problemas.append(f"{proposta.resumo}: preço “{form.get(f'preco_{proposta_id}')}” inválido")
-        except ErroConector as e:
-            problemas.append(f"{proposta.resumo}: {e.mensagem}")
-            if "não está disponível" in e.mensagem:
-                problemas = [e.mensagem]
-                break
-    if problemas:
-        avisar(request, f"{gravados} gravado(s). Problemas: " + " | ".join(problemas[:10]), "erro")
-    else:
-        avisar(request, f"{gravados} preço(s) gravado(s).")
+            proposta = await s.get(m.Proposta, proposta_id)
+            invalidos.append(f"{proposta.resumo if proposta else proposta_id}: preço “{form.get(f'preco_{proposta_id}')}” inválido")
+    if invalidos:
+        avisar(request, "Nada foi gravado. Corrija o preço e grave de novo: " + " | ".join(invalidos[:10]), "erro")
+        return RedirectResponse(voltar, status_code=303)
+
+    gravacao = servico.Gravacao(total=len(itens))
+    _gravacoes(request)[lote_id] = gravacao
+    em_segundo_plano(request, servico.gravar_marcados(lote_id, itens, consinco_de(request, cred),
+                                                      request.app.state.fabrica, gravacao))
     return RedirectResponse(voltar, status_code=303)

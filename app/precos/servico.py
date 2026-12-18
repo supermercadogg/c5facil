@@ -10,6 +10,7 @@ O POST grava o preço base (COMO_APLICAR); nada sai de novo enquanto o mesmo pre
 
 import asyncio
 import logging
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Protocol
 
@@ -473,6 +474,58 @@ async def gravar_preco(s: AsyncSession, proposta: m.Proposta, novo_preco: float,
             proposta.mensagem = (f"Preço base {_brl(novo_preco)} gravado{_registro((resultado or {}).get('seq_log_preco'))}. "
                                  f"O preço de venda ainda mostra {mostra}. {COMO_APLICAR}")
             await s.commit()
+
+
+# --- gravação dos marcados (em segundo plano) ---
+
+@dataclass
+class Gravacao:
+    """Andamento da gravação dos preços marcados de um lote. Fica só na memória do C5Facil: o resultado de cada item
+    fica na proposta dele, e um item que não chegou a ser gravado continua marcável."""
+    total: int
+    feitos: int = 0
+    gravados: int = 0
+    problemas: list[str] = field(default_factory=list)
+    situacao: str = "andamento"  # andamento | pronto
+    mensagem: str = ""
+
+
+async def gravar_marcados(lote_id: int, itens: list[tuple[int, float]], consinco: SessaoConsinco,
+                          fabrica: async_sessionmaker[AsyncSession], gravacao: Gravacao) -> None:
+    """Grava, um por um, os preços que o operador marcou (cada marcado é uma aprovação). Cada item passa por
+    gravar_preco: consulta o Consinco antes, grava sozinho e confere depois. Para na sessão expirada e na gravação
+    desligada; os que faltam continuam como estavam."""
+    parou = ""
+    try:
+        async with fabrica() as s:
+            for proposta_id, preco in itens:
+                proposta = await s.get(m.Proposta, proposta_id)
+                if proposta is None or proposta.lote_id != lote_id:
+                    gravacao.feitos += 1
+                    continue
+                try:
+                    await gravar_preco(s, proposta, preco, consinco)
+                    gravacao.gravados += proposta.situacao == m.GRAVADO
+                except SessaoExpirada as e:
+                    parou = e.mensagem
+                    break
+                except ErroConector as e:
+                    if "não está disponível" in e.mensagem:
+                        parou = e.mensagem
+                        break
+                    gravacao.problemas.append(f"{proposta.resumo or proposta.chave_fonte}: {e.mensagem}")
+                gravacao.feitos += 1
+    except Exception:
+        log.exception("falha ao gravar os preços marcados do lote %s", lote_id)
+        parou = "A gravação parou por um erro inesperado. Confira a situação de cada item; se repetir, avise o suporte."
+    faltam = gravacao.total - gravacao.feitos
+    texto = f"{gravacao.gravados} preço(s) gravado(s)."
+    if parou:
+        texto += f" A gravação parou: {parou} {faltam} item(ns) não foram enviados e continuam marcáveis."
+    if gravacao.problemas:
+        texto += (f" Problemas em {len(gravacao.problemas)}: " + " | ".join(gravacao.problemas[:10])
+                  + (" | …" if len(gravacao.problemas) > 10 else ""))
+    gravacao.situacao, gravacao.mensagem = "pronto", texto
 
 
 # --- preço do produto recém-importado ---

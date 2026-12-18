@@ -356,3 +356,31 @@ async def test_sincronizacao_de_todos_para_se_o_consinco_nao_responde(s, fabrica
     assert lote.situacao == "erro" and lote.total == 0
     assert lote.mensagem == "O Consinco não respondeu. Nada foi gravado. Comece a sincronização de novo."
     assert fake_consinco.escritas == []
+
+
+async def test_gravar_marcados_para_na_sessao_expirada(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    cadastrar(fake_consinco, 11, 2, 5.00)
+    cadastrar(fake_consinco, 12, 3, 5.00)
+    fake_vf.precos = [{"produtoId": 2, "lojaId": 1, "precoVenda1": 5.49}, {"produtoId": 3, "lojaId": 1, "precoVenda1": 6.49}]
+    await configurar(s, precos_gravacao="precificacao")
+    _, propostas = await comparar(s, fabrica, vf, sessao_consinco, ["2", "3"])
+    from app.conectores.erros import SessaoExpirada
+    original = servico.gravar_preco
+    chamadas = []
+
+    async def gravar_uma_e_expirar(s_, proposta, preco, consinco):
+        chamadas.append(proposta.chave_fonte)
+        if len(chamadas) == 2:
+            raise SessaoExpirada("Sua sessão no Consinco terminou. Entre de novo.")
+        await original(s_, proposta, preco, consinco)
+    servico.gravar_preco = gravar_uma_e_expirar
+    try:
+        gravacao = servico.Gravacao(total=2)
+        await servico.gravar_marcados(propostas["2"].lote_id, [(propostas["2"].id, 5.49), (propostas["3"].id, 6.49)],
+                                      sessao_consinco, fabrica, gravacao)
+    finally:
+        servico.gravar_preco = original
+    assert gravacao.situacao == "pronto" and gravacao.gravados == 1 and gravacao.feitos == 1
+    assert gravacao.mensagem == ("1 preço(s) gravado(s). A gravação parou: Sua sessão no Consinco terminou. Entre de "
+                                 "novo. 1 item(ns) não foram enviados e continuam marcáveis.")
+    assert len(fake_consinco.escritas) == 1

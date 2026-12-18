@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}{{ nome }} · C5Facil{% endblock %}
 {% from "_info.html" import info %}
-{% block cabeca %}{% if lote.situacao == 'preparando' %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block cabeca %}{% if lote.situacao == 'preparando' or (gravacao and gravacao.situacao == 'andamento') %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block conteudo %}
 {% if todos %}<p><a href="/precos/sincronizacao">‹ Sincronização de preços</a></p>{% else %}<p><a href="/precos">‹ Sincronização manual</a></p>{% endif %}
 <h1>{{ nome }}</h1>
@@ -11,6 +11,13 @@
   <div class="aviso">Comparando: {{ lote.processados }} de {{ lote.total or '?' }} {{ 'produtos' if todos else 'códigos' }}. A página atualiza sozinha.</div>
 {% elif lote.mensagem %}
   <div class="aviso {{ 'erro' if lote.situacao == 'erro' }}">{{ lote.mensagem }}</div>
+{% endif %}
+{% if gravacao and gravacao.situacao == 'andamento' %}
+  <div class="aviso">Gravando no Consinco: {{ gravacao.feitos }} de {{ gravacao.total }} preço(s). Cada um é conferido
+    antes de gravar. A página atualiza sozinha; pode fechar e voltar depois.</div>
+{% elif gravacao %}
+  <div class="aviso {{ 'erro' if gravacao.problemas or gravacao.feitos < gravacao.total else 'ok' }}">
+    Última gravação: {{ gravacao.mensagem }}</div>
 {% endif %}
 {% if sem_comparacao and lote.situacao != 'preparando' %}
   <form method="post" action="/precos/lotes/{{ lote.id }}/continuar"><button type="submit" class="secundario">Comparar de novo os que faltam ({{ sem_comparacao }})</button></form>
@@ -53,7 +60,7 @@
     {% endfor %}
     </tbody>
   </table>
-  {% if propostas | selectattr('situacao', 'in', ['pendente', 'falha', 'verificar']) | list %}<div class="acoes"><button type="submit">Gravar os marcados</button> <span id="marcados" class="dica" aria-live="polite"></span></div>{% endif %}
+  {% if propostas | selectattr('situacao', 'in', ['pendente', 'falha', 'verificar']) | list and not (gravacao and gravacao.situacao == 'andamento') %}<div class="acoes"><button type="submit">Gravar os marcados</button> <span id="marcados" class="dica" aria-live="polite"></span></div>{% endif %}
 </form>
 <script>
   // "Marcar todos": marca os preços que podem ser gravados nesta tela (a situação escolhida no filtro, se houver).
@@ -77,7 +84,7 @@
     form.addEventListener("submit", function (e) {
       var n = contar();
       if (n > 1 && !confirm("Gravar " + n + " preço(s) no Consinco? Cada um é conferido de novo antes de gravar. "
-          + "Com muitos itens, a gravação pode levar alguns minutos: não feche a página.")) e.preventDefault();
+          + "Com muitos itens, a gravação leva alguns minutos; a página mostra o andamento.")) e.preventDefault();
     });
     contar();
   })();

@@ -1,4 +1,5 @@
 import json
+from urllib.parse import urlencode
 import time
 
 import httpx
@@ -379,10 +380,48 @@ def test_sincronizacao_de_precos_por_lista_de_codigos(cliente, fake_vf, fake_con
     assert "PRODUTO 11" in pagina and 'name="preco_1" value="5,49"' in pagina
     assert "Não encontrado na origem" in pagina  # o 404
 
-    r = cliente.post(url + "/gravar", data={"marcado": "1", "preco_1": "5,49"})
-    assert "1 preço(s) gravado(s)" in r.text
+    assert "Última gravação: 1 preço(s) gravado(s)." in gravar_e_esperar(cliente, url, {"marcado": "1", "preco_1": "5,49"})
     [escrita] = fake_consinco.escritas
     assert json.loads(escrita.content)[0]["seqProduto"] == 11
+
+    # Preço inválido: nada vai, e o operador corrige.
+    r = cliente.post(url + "/gravar", data={"marcado": "1", "preco_1": "cinco"})
+    assert "Nada foi gravado. Corrija o preço" in r.text and len(fake_consinco.escritas) == 1
+
+
+def gravar_e_esperar(cliente, url, dados) -> str:
+    """A gravação dos marcados roda em segundo plano; a tela da comparação mostra o andamento e, no fim, o resultado."""
+    r = cliente.post(url + "/gravar", data=dados, follow_redirects=False)
+    assert r.status_code == 303
+    for _ in range(100):
+        pagina = cliente.get(r.headers["location"]).text
+        if "Gravando no Consinco" not in pagina:
+            return pagina
+        time.sleep(0.05)
+    raise AssertionError("a gravação não terminou")
+
+
+def test_gravar_com_mais_de_mil_campos(cliente, fake_vf, fake_consinco):
+    """Sincronização de todos os produtos com 633 preços diferentes (18/12/2026): a caixa e o preço de cada linha passam
+    de mil campos, o limite padrão do formulário."""
+    fake_consinco.codigos.append({"idProduto": 11, "idFamilia": 1, "codigoAcesso": "2", "tipoCodigo": "I"})
+    fake_consinco.precos[11] = [{"IdProduto": 11, "DescCompleta": "PRODUTO 11", "Embalagem": 1, "PrecoVenda": 5.0}]
+    fake_vf.precos = [{"produtoId": 2, "lojaId": 1, "precoVenda1": 5.49}]
+    entrar(cliente)
+    url = cliente.post("/precos", data={"codigos": "2"}, follow_redirects=False).headers["location"]
+    for _ in range(50):
+        if "Comparando:" not in cliente.get(url).text:
+            break
+        time.sleep(0.05)
+    dados = [("marcado", "1"), ("preco_1", "5,49")] + [(f"preco_{i}", "1,00") for i in range(1000, 2200)]
+    r = cliente.post(url + "/gravar", content=urlencode(dados),
+                     headers={"Content-Type": "application/x-www-form-urlencoded"}, follow_redirects=False)
+    assert r.status_code == 303
+    for _ in range(100):
+        if "Gravando no Consinco" not in cliente.get(url).text:
+            break
+        time.sleep(0.05)
+    assert len(fake_consinco.escritas) == 1  # só o marcado
 
 
 def test_sincronizacao_de_precos_de_todos_os_produtos(cliente, fake_vf, fake_consinco):
@@ -412,9 +451,8 @@ def test_sincronizacao_de_precos_de_todos_os_produtos(cliente, fake_vf, fake_con
     assert "Sincronização 1" in cliente.get("/precos/sincronizacao").text  # sincronizações anteriores
     assert "Sincronização 1" not in cliente.get("/precos").text  # a manual lista só as dela
 
-    r = cliente.post(url + "/gravar", data={"marcado": "1", "preco_1": "5,49", "situacao": "pendente"},
-                     follow_redirects=False)
-    assert r.headers["location"] == url + "?situacao=pendente"
+    pagina = gravar_e_esperar(cliente, url, {"marcado": "1", "preco_1": "5,49", "situacao": "pendente"})
+    assert "Última gravação: 1 preço(s) gravado(s)." in pagina and "PRODUTO 12" not in pagina  # volta ao filtro
     [escrita] = fake_consinco.escritas
     assert json.loads(escrita.content)[0]["seqProduto"] == 11
 

@@ -59,6 +59,7 @@ def criar_app(*, vf: VarejoFacil | None = None, consinco: Consinco | None = None
         app.state.tarefas = set()
         app.state.travas_lista = {}  # uma preparação de cada vez por lista (app/lista/servico.py)
         app.state.tarefas_lista = {}  # conferências em segundo plano da Lista de importação
+        app.state.gravacoes_precos = {}  # gravação dos preços marcados, por lote (app/precos/servico.py)
         yield
         await app.state.vf.fechar()
         await app.state.consinco.fechar()

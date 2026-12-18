@@ -31,6 +31,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 - Telas de preço: caixa "marcar todos" no cabeçalho, que marca os preços que podem ser gravados na situação escolhida.
   O botão "Gravar os marcados" mostra quantos estão marcados e pede confirmação.
 
+### Corrigido
+
+- Telas de preço: gravar mais de 500 preços marcados de uma vez dava "Too many fields" e não gravava nada. A gravação
+  passou a rodar em segundo plano, com o andamento na tela, porque centenas de preços levam minutos.
+
 ### Mudado
 
 - Importação manual: a proposta do produto que já está no Consinco mostra também como ele está no Varejo Fácil e
