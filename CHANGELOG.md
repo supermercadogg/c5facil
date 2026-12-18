@@ -28,6 +28,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 - Sincronização de preços (Importação › Preços): compara o preço de venda de todos os produtos que já estão no
   Consinco com código de transição com o do Varejo Fácil, lidos na hora, e lista os diferentes para você marcar quais
   gravar, como na sincronização por códigos. A tela de cada sincronização filtra pela situação (ex.: só os diferentes).
+- Telas de preço: caixa "marcar todos" no cabeçalho, que marca os preços que podem ser gravados na situação escolhida.
+  O botão "Gravar os marcados" mostra quantos estão marcados e pede confirmação.
 
 ### Mudado
 

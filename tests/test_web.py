@@ -408,6 +408,7 @@ def test_sincronizacao_de_precos_de_todos_os_produtos(cliente, fake_vf, fake_con
     assert "Aguardando revisão (1)" in pagina and "Preço igual (1)" in pagina
     so_diferentes = cliente.get(url + "?situacao=pendente").text
     assert "PRODUTO 11" in so_diferentes and "PRODUTO 12" not in so_diferentes
+    assert 'id="marcar-todos"' in so_diferentes
     assert "Sincronização 1" in cliente.get("/precos/sincronizacao").text  # sincronizações anteriores
     assert "Sincronização 1" not in cliente.get("/precos").text  # a manual lista só as dela
 

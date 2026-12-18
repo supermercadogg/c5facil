@@ -25,7 +25,7 @@
 </nav>
 {% endif %}
 
-<form method="post" action="/precos/lotes/{{ lote.id }}/gravar">
+<form method="post" action="/precos/lotes/{{ lote.id }}/gravar" id="form-gravar">
   <input type="hidden" name="situacao" value="{{ situacao }}">
   <p class="dica">Marque os itens que devem ficar com o preço da coluna “Gravar”. Você pode mudar o valor antes de gravar.
     Cada item marcado é conferido de novo no Consinco antes de gravar.</p>
@@ -33,7 +33,7 @@
     diária do Consinco, ou na hora, pela tela do Consinco: Preço › Atacado/Varejo › Geração de Preço e depois
     Validação de Preço. Até lá, a coluna “Consinco” continua mostrando o preço de venda antigo.</p>
   <table>
-    <thead><tr><th></th><th>{{ 'Código VF' if todos else 'Código digitado' }}</th><th>Produto{{ info('preco:produto') }}</th><th>Código VF{{ info('preco:codigo_vf') }}</th><th>Consinco{{ info('preco:consinco') }}</th><th>Varejo Fácil{{ info('preco:vf') }}</th><th>Gravar{{ info('preco:gravar') }}</th><th>Situação</th></tr></thead>
+    <thead><tr><th class="marcar"><input type="checkbox" id="marcar-todos" title="Marcar todos desta tela" aria-label="Marcar todos os preços desta tela"></th><th>{{ 'Código VF' if todos else 'Código digitado' }}</th><th>Produto{{ info('preco:produto') }}</th><th>Código VF{{ info('preco:codigo_vf') }}</th><th>Consinco{{ info('preco:consinco') }}</th><th>Varejo Fácil{{ info('preco:vf') }}</th><th>Gravar{{ info('preco:gravar') }}</th><th>Situação</th></tr></thead>
     <tbody>
     {% for p in propostas %}
       {% set c = p.comparacao or {} %}
@@ -53,6 +53,33 @@
     {% endfor %}
     </tbody>
   </table>
-  {% if propostas | selectattr('situacao', 'in', ['pendente', 'falha', 'verificar']) | list %}<div class="acoes"><button type="submit">Gravar os marcados</button></div>{% endif %}
+  {% if propostas | selectattr('situacao', 'in', ['pendente', 'falha', 'verificar']) | list %}<div class="acoes"><button type="submit">Gravar os marcados</button> <span id="marcados" class="dica" aria-live="polite"></span></div>{% endif %}
 </form>
+<script>
+  // "Marcar todos": marca os preços que podem ser gravados nesta tela (a situação escolhida no filtro, se houver).
+  (function () {
+    var form = document.getElementById("form-gravar"), todos = document.getElementById("marcar-todos");
+    var caixas = Array.prototype.slice.call(form.querySelectorAll("input[name=marcado]"));
+    var saida = document.getElementById("marcados");
+    if (!caixas.length) { todos.disabled = true; return; }
+    function contar() {
+      var n = caixas.filter(function (c) { return c.checked; }).length;
+      todos.checked = n === caixas.length;
+      todos.indeterminate = n > 0 && n < caixas.length;
+      if (saida) saida.textContent = n ? n + " de " + caixas.length + " marcado(s)." : "";
+      return n;
+    }
+    todos.addEventListener("change", function () {
+      caixas.forEach(function (c) { c.checked = todos.checked; });
+      contar();
+    });
+    caixas.forEach(function (c) { c.addEventListener("change", contar); });
+    form.addEventListener("submit", function (e) {
+      var n = contar();
+      if (n > 1 && !confirm("Gravar " + n + " preço(s) no Consinco? Cada um é conferido de novo antes de gravar. "
+          + "Com muitos itens, a gravação pode levar alguns minutos: não feche a página.")) e.preventDefault();
+    });
+    contar();
+  })();
+</script>
 {% endblock %}

@@ -142,7 +142,9 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
     da Listagem), um por um, pela mesma comparação da manual (`sincronizar_todos` em `app/precos/servico.py`). Produto
     sem `I` fica de fora, com a contagem na tela. Uma de cada vez. "Sincronização manual" (`/precos`, `lote.tipo =
     "precos"`) recebe uma lista de códigos (id do VF ou código auxiliar), como a importação. Nas duas, o operador marca
-    cada preço a gravar, e cada um é conferido de novo no Consinco antes. A auditoria de cada preço usa a referência
+    cada preço a gravar, e cada um é conferido de novo no Consinco antes. A tela tem "marcar todos" (desde 18/12/2026,
+    a pedido da equipe): marca os preços que podem ser gravados na situação filtrada, e o botão pede confirmação com a
+    quantidade. A auditoria de cada preço usa a referência
     `preco:{id do VF}` nos dois lugares.
 - Listagem de produtos e famílias (`/listagem`): o botão "Sincronizar com o Consinco" lê tudo, página por página
   (`todas_familias`, `todos_produtos`, `todos_codigos`, `todos_fornecedores`, `todas_tributacoes`, `todas_marcas`, `todos_precos` em `consinco.py`), e troca
