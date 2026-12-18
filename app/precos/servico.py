@@ -1,6 +1,8 @@
 """Preço de venda no Consinco.
 
-- Sincronização: o operador cola uma lista de códigos da origem (código do produto ou código auxiliar, como na
+- Sincronização de preços: compara todos os produtos que já estão no Consinco com código de transição (lidos no
+  próprio Consinco, não na cópia da Listagem), um por um, pela mesma comparação da sincronização manual.
+- Sincronização manual: o operador cola uma lista de códigos da origem (código do produto ou código auxiliar, como na
   importação); o C5Facil acha cada produto no Consinco, compara o preço de venda e grava só os itens que ele marcar.
 - Importação: o preço aprovado na proposta vai logo depois do produto (gravar_preco_novo).
 
@@ -186,7 +188,12 @@ def preco_da_embalagem(linhas: list[dict], embalagem: float) -> tuple[float | No
     return None, (linhas[0].get("DescCompleta") or "") if linhas else ""
 
 
-# --- sincronização por lista de códigos ---
+# --- sincronização por lista de códigos (manual) e de todos os produtos ---
+
+TIPO_MANUAL = "precos"  # lote da sincronização manual (códigos colados)
+TIPO_TODOS = "precos_todos"  # lote da sincronização de todos os produtos do Consinco
+TIPOS = (TIPO_MANUAL, TIPO_TODOS)
+
 
 async def criar_lote(s: AsyncSession, *, fonte: str, chaves: list[str], usuario: str) -> m.Lote:
     lote = m.Lote(tipo="precos", fonte=fonte, criado_por=usuario, total=len(chaves))
@@ -267,6 +274,77 @@ async def _examinar(codigo: str, fonte: FontePrecos, consinco: SessaoConsinco, c
             # O preço da origem já foi enviado e está esperando virar preço de venda: não há o que gravar.
             return {**resumo, "situacao": m.GRAVADO, "mensagem": f"{nota} {aviso_base(enviado)}".strip()}
     return {**resumo, "situacao": m.PENDENTE, "mensagem": f"{nota} {aviso_envio(enviado) if enviado else ''}".strip()}
+
+
+async def criar_lote_todos(s: AsyncSession, *, fonte: str, usuario: str) -> m.Lote | None:
+    """O lote da sincronização de todos os produtos, ainda vazio: os códigos vêm do Consinco, em segundo plano
+    (sincronizar_todos). None se já há uma em andamento."""
+    em_andamento = await s.scalar(select(m.Lote.id).where(m.Lote.tipo == TIPO_TODOS, m.Lote.situacao == "preparando"))
+    if em_andamento is not None:
+        return None
+    lote = m.Lote(tipo=TIPO_TODOS, fonte=fonte, criado_por=usuario, total=0,
+                  mensagem="Lendo no Consinco os produtos cadastrados…")
+    s.add(lote)
+    await s.commit()
+    return lote
+
+
+def _codigo_de_transicao(codigo) -> str:
+    """O código I como o C5Facil usa: o id do produto na origem, sem os zeros da frente (o produto 23 foi gravado uma
+    vez como "00000000000023")."""
+    texto = str(codigo or "").strip()
+    return (texto.lstrip("0") or "0") if texto.isdigit() else texto
+
+
+def chaves_dos_cadastrados(codigos: list[dict]) -> tuple[list[str], int]:
+    """Dos códigos do Consinco: o código de transição de cada produto (um por produto, em ordem numérica) e quantos
+    produtos não têm código de transição (cadastrados na tela sem ele; ficam de fora)."""
+    por_produto: dict = {}
+    produtos = set()
+    for c in codigos:
+        produtos.add(c.get("idProduto"))
+        if str(c.get("tipoCodigo") or "").upper() == "I" and str(c.get("codigoAcesso") or "").strip():
+            por_produto.setdefault(c.get("idProduto"), _codigo_de_transicao(c["codigoAcesso"]))
+    chaves = sorted(dict.fromkeys(por_produto.values()), key=lambda k: (not k.isdigit(), int(k) if k.isdigit() else 0, k))
+    return chaves, len(produtos - set(por_produto))
+
+
+async def sincronizar_todos(lote_id: int, fonte: FontePrecos, consinco: SessaoConsinco,
+                            fabrica: async_sessionmaker[AsyncSession]) -> None:
+    """Roda em segundo plano. Lê no Consinco os códigos de transição de todos os produtos (só leitura) e compara o
+    preço de cada um, como a sincronização manual. Nada é gravado aqui."""
+    async with fabrica() as s:
+        lote = await s.get(m.Lote, lote_id)
+
+        async def andamento(total: int) -> None:
+            lote.mensagem = f"Lendo no Consinco os produtos cadastrados: {total} código(s) lido(s)…"
+            await s.commit()
+
+        try:
+            chaves, sem_transicao = chaves_dos_cadastrados(await consinco.todos_codigos(andamento))
+        except (SessaoExpirada, ErroConector) as e:
+            lote.situacao = "erro"
+            lote.mensagem = f"{e.mensagem} Nada foi gravado. Comece a sincronização de novo."
+            await s.commit()
+            return
+        except Exception:
+            log.exception("falha ao ler os códigos do Consinco no lote %s", lote_id)
+            lote.situacao = "erro"
+            lote.mensagem = ("A leitura dos produtos do Consinco parou por um erro inesperado. Nada foi gravado. "
+                             "Comece a sincronização de novo; se repetir, avise o suporte.")
+            await s.commit()
+            return
+        for chave in chaves:
+            s.add(m.Proposta(lote_id=lote_id, chave_fonte=chave))
+        lote.total, lote.mensagem = len(chaves), ""
+        await s.commit()
+    await comparar(lote_id, fonte, consinco, fabrica)
+    if sem_transicao:
+        async with fabrica() as s:
+            lote = await s.get(m.Lote, lote_id)
+            lote.mensagem = (f"{lote.mensagem} {sem_transicao} produto(s) do Consinco sem código de transição ficaram "
+                             "de fora; compare-os pela Sincronização manual, pelo código de barras.").strip()
+            await s.commit()
 
 
 async def comparar(lote_id: int, fonte: FontePrecos, consinco: SessaoConsinco,

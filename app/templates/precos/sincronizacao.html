@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}Sincronização de preços · C5Facil{% endblock %}
+{% from "_info.html" import info %}
+{% block conteudo %}
+<h1>Preços › Sincronização de preços</h1>
+<section class="cartao">
+  <form method="post">
+    <p>Compara o preço de venda de <strong>todos os produtos que já estão no Consinco</strong> com o do Varejo
+      Fácil{{ info('preco:todos') }} (loja {{ params.precos_loja_vf }} do VF × empresa {{ params.precos_empresa_consinco }},
+      segmento {{ params.precos_segmento_consinco }} do Consinco).</p>
+    <p class="dica">O C5Facil lê no Consinco os produtos com código de transição e compara um por um, como na
+      <a href="/precos">Sincronização manual</a>. Pode levar alguns minutos. Nada é gravado sem a sua aprovação:
+      no fim, você marca cada preço que deve ir para o Consinco.</p>
+    <button type="submit">Sincronizar todos os produtos</button>
+  </form>
+</section>
+{% if lotes %}
+<h2>Sincronizações anteriores</h2>
+<table>
+  <thead><tr><th>Sincronização</th><th>Feita por</th><th>Quando</th><th>Produtos</th><th>Situação</th><th>Resultado</th></tr></thead>
+  <tbody>
+  {% for l in lotes %}
+    <tr>
+      <td><a href="/precos/lotes/{{ l.id }}">Sincronização {{ l.id }}</a></td>
+      <td>{{ l.criado_por }}</td>
+      <td>{{ l.criado_em|data_hora }}</td>
+      <td>{{ l.total }}</td>
+      <td>{{ {'preparando': 'Comparando…', 'pronto': 'Pronta', 'erro': 'Parou'}[l.situacao] }}</td>
+      <td><small>{{ l.mensagem if l.situacao != 'preparando' }}</small></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

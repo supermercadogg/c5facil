@@ -368,6 +368,13 @@ CAMPOS: dict[str, dict] = {
         "obs": "Um código por linha: o código do produto no VF (código de transição no Consinco) ou um código "
                "auxiliar (EAN, LITERAL), como na importação.",
     },
+    "preco:todos": {
+        "vf": [(VF_PRECO, "precoVenda1 (um produto por vez, loja do parâmetro precos_loja_vf)")],
+        "consinco": [(C_CODIGO, "idProduto, codigoAcesso (todas as páginas; só tipoCodigo = I)"),
+                     (C_PRECO_LER, "PrecoVenda (um produto por vez)")],
+        "obs": "Lê no Consinco, na hora, os produtos com código de transição (não usa a cópia da Listagem) e compara "
+               "cada um como na Sincronização manual. Produto sem código de transição fica de fora.",
+    },
     "preco:produto": {
         "vf": [],
         "consinco": [(C_CODIGO + "?TipoCodigo=I", "idProduto, codigoAcesso"), (C_PRECO_LER, "DescCompleta")],

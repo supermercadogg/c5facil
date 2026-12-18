@@ -385,6 +385,39 @@ def test_sincronizacao_de_precos_por_lista_de_codigos(cliente, fake_vf, fake_con
     assert json.loads(escrita.content)[0]["seqProduto"] == 11
 
 
+def test_sincronizacao_de_precos_de_todos_os_produtos(cliente, fake_vf, fake_consinco):
+    for id_produto, codigo, preco in ((11, "2", 5.0), (12, "3", 7.0)):
+        fake_consinco.codigos.append({"idProduto": id_produto, "idFamilia": 1, "codigoAcesso": codigo, "tipoCodigo": "I"})
+        fake_consinco.precos[id_produto] = [{"IdProduto": id_produto, "DescCompleta": f"PRODUTO {id_produto}",
+                                             "Embalagem": 1, "PrecoVenda": preco}]
+    fake_vf.precos = [{"produtoId": 2, "lojaId": 1, "precoVenda1": 5.49}, {"produtoId": 3, "lojaId": 1, "precoVenda1": 7.0}]
+    entrar(cliente)
+    menu = cliente.get("/").text
+    assert 'href="/precos/sincronizacao">Sincronização de preços</a>' in menu
+    assert 'href="/precos">Sincronização manual</a>' in menu
+    assert "Sincronização manual" in cliente.get("/precos").text
+    assert "Sincronizar todos os produtos" in cliente.get("/precos/sincronizacao").text
+
+    url = cliente.post("/precos/sincronizacao", follow_redirects=False).headers["location"]
+    for _ in range(50):
+        pagina = cliente.get(url).text
+        if "A página atualiza sozinha" not in pagina:
+            break
+        time.sleep(0.05)
+    assert "Sincronização 1" in pagina and "1 com preço diferente, 1 com preço igual." in pagina
+    assert "Aguardando revisão (1)" in pagina and "Preço igual (1)" in pagina
+    so_diferentes = cliente.get(url + "?situacao=pendente").text
+    assert "PRODUTO 11" in so_diferentes and "PRODUTO 12" not in so_diferentes
+    assert "Sincronização 1" in cliente.get("/precos/sincronizacao").text  # sincronizações anteriores
+    assert "Sincronização 1" not in cliente.get("/precos").text  # a manual lista só as dela
+
+    r = cliente.post(url + "/gravar", data={"marcado": "1", "preco_1": "5,49", "situacao": "pendente"},
+                     follow_redirects=False)
+    assert r.headers["location"] == url + "?situacao=pendente"
+    [escrita] = fake_consinco.escritas
+    assert json.loads(escrita.content)[0]["seqProduto"] == 11
+
+
 def test_proposta_mostra_a_natureza_da_receita_e_cobra_ao_aprovar(cliente, fake_vf, fake_consinco):
     fake_vf.produtos["1"] = {"id": 1, "descricao": "CERV EISENBAHN PIL 355ML LN", "unidadeDeVenda": "UN",
                              "ncmId": "22030000", "naturezaDeImpostoFederalId": 918,

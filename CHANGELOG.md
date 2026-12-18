@@ -25,6 +25,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
   cada código F, e a coluna de códigos mostra o fornecedor.
 - Listagem de produtos e famílias: coluna "Críticas abertas", com as da família e do produto de cada linha.
 - Especificação da API de Tributação do Consinco, versão 26.07 (`docs/apis/`). O C5Facil ainda não usa essa API.
+- Sincronização de preços (Importação › Preços): compara o preço de venda de todos os produtos que já estão no
+  Consinco com código de transição com o do Varejo Fácil, lidos na hora, e lista os diferentes para você marcar quais
+  gravar, como na sincronização por códigos. A tela de cada sincronização filtra pela situação (ex.: só os diferentes).
 
 ### Mudado
 
@@ -36,6 +39,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
   proposta, aprovada na tela dela. Migrados, "Não migrar" e itens com gravação em andamento ficam de fora, com aviso.
 - O produto que um lote acha já cadastrado no Consinco passa a Migrado também na Lista de importação.
 - As listas da Importação manual passam a se chamar lotes nas telas, para não confundir com a Lista de importação.
+- A sincronização de preços por lista de códigos passa a se chamar Sincronização manual, no mesmo endereço (`/precos`).
 
 ### Removido
 

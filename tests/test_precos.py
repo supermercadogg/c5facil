@@ -303,3 +303,56 @@ async def test_nao_reenvia_preco_base_que_esta_esperando(s, fabrica, vf, fake_vf
     _, propostas = await comparar(s, fabrica, vf, sessao_consinco)
     await servico.gravar_preco(s, propostas["2"], 5.59, sessao_consinco)
     assert len(fake_consinco.escritas) == 2
+
+
+# --- sincronização de todos os produtos do Consinco ---
+
+def test_chaves_dos_cadastrados_um_codigo_de_transicao_por_produto():
+    codigos = [{"idProduto": 1, "codigoAcesso": "300", "tipoCodigo": "I"},
+               {"idProduto": 1, "codigoAcesso": "7891000100103", "tipoCodigo": "E"},
+               {"idProduto": 2, "codigoAcesso": "00000000000023", "tipoCodigo": "I"},  # como o produto 23 já foi gravado
+               {"idProduto": 3, "codigoAcesso": "45", "tipoCodigo": "I"},
+               {"idProduto": 3, "codigoAcesso": "46", "tipoCodigo": "I"},  # dois I no mesmo produto: vale o primeiro
+               {"idProduto": 4, "codigoAcesso": "7891000100110", "tipoCodigo": "E"}]  # sem código de transição
+    assert servico.chaves_dos_cadastrados(codigos) == (["23", "45", "300"], 1)
+
+
+async def test_sincroniza_todos_os_produtos_do_consinco(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    cadastrar(fake_consinco, 10, 1, 9.90)  # igual
+    cadastrar(fake_consinco, 11, 2, 5.00)  # diferente
+    cadastrar(fake_consinco, 12, 3, 1.00)  # sem preço no VF
+    cadastrar(fake_consinco, 13, 4, 2.00, eans=["7891000100103"], transicao=False)  # cadastrado à mão, sem o I
+    fake_vf.precos = [{"produtoId": 1, "lojaId": 1, "precoVenda1": 9.90},
+                      {"produtoId": 2, "lojaId": 1, "precoVenda1": 5.49}]
+
+    lote = await servico.criar_lote_todos(s, fonte="varejofacil", usuario="fulano")
+    lote_id = lote.id
+    assert await servico.criar_lote_todos(s, fonte="varejofacil", usuario="fulano") is None  # uma de cada vez
+    await servico.sincronizar_todos(lote_id, FonteVarejoFacil(vf), sessao_consinco, fabrica)
+    s.expire_all()
+    lote = await s.get(m.Lote, lote_id)
+    propostas = {p.chave_fonte: p for p in (await s.scalars(select(m.Proposta).where(m.Proposta.lote_id == lote_id)))}
+
+    assert lote.tipo == servico.TIPO_TODOS and lote.situacao == "pronto" and lote.total == 3
+    assert lote.mensagem == ("1 com preço diferente, 1 com preço igual. 1 produto(s) do Consinco sem código de "
+                             "transição ficaram de fora; compare-os pela Sincronização manual, pelo código de barras.")
+    assert propostas["1"].situacao == m.SEM_DIVERGENCIA
+    assert propostas["2"].situacao == m.PENDENTE and propostas["2"].comparacao["preco_fonte"] == 5.49
+    assert propostas["3"].situacao == m.NAO_ENCONTRADO and "não tem preço" in propostas["3"].mensagem
+    assert fake_consinco.escritas == []
+    assert (await servico.criar_lote_todos(s, fonte="varejofacil", usuario="fulano")) is not None  # terminou
+
+
+async def test_sincronizacao_de_todos_para_se_o_consinco_nao_responde(s, fabrica, vf, sessao_consinco, fake_consinco):
+    lote = await servico.criar_lote_todos(s, fonte="varejofacil", usuario="fulano")
+    lote_id = lote.id
+
+    async def sem_resposta(*_a, **_k):
+        raise ErroConector("O Consinco não respondeu.")
+    sessao_consinco.todos_codigos = sem_resposta
+    await servico.sincronizar_todos(lote_id, FonteVarejoFacil(vf), sessao_consinco, fabrica)
+    s.expire_all()
+    lote = await s.get(m.Lote, lote_id)
+    assert lote.situacao == "erro" and lote.total == 0
+    assert lote.mensagem == "O Consinco não respondeu. Nada foi gravado. Comece a sincronização de novo."
+    assert fake_consinco.escritas == []

@@ -18,9 +18,31 @@ rotas = APIRouter(prefix="/precos")
 @rotas.get("")
 async def inicio(request: Request, _=Depends(operador), s: AsyncSession = Depends(db.sessao)):
     lotes = (await s.scalars(
-        select(m.Lote).where(m.Lote.tipo == "precos").order_by(m.Lote.id.desc()).limit(20)
+        select(m.Lote).where(m.Lote.tipo == servico.TIPO_MANUAL).order_by(m.Lote.id.desc()).limit(20)
     )).all()
     return tela(request, "precos/inicio.html", lotes=lotes, params=await carregar(s))
+
+
+@rotas.get("/sincronizacao")
+async def sincronizacao(request: Request, _=Depends(operador), s: AsyncSession = Depends(db.sessao)):
+    """Sincronização de preços: todos os produtos que já estão no Consinco."""
+    lotes = (await s.scalars(
+        select(m.Lote).where(m.Lote.tipo == servico.TIPO_TODOS).order_by(m.Lote.id.desc()).limit(20)
+    )).all()
+    return tela(request, "precos/sincronizacao.html", lotes=lotes, params=await carregar(s))
+
+
+@rotas.post("/sincronizacao")
+async def sincronizar(request: Request, cred: Credencial = Depends(operador), s: AsyncSession = Depends(db.sessao)):
+    lote = await servico.criar_lote_todos(s, fonte="varejofacil", usuario=cred.usuario)
+    if lote is None:
+        avisar(request, "Já há uma sincronização de preços em andamento. Espere terminar.", "erro")
+        return RedirectResponse("/precos/sincronizacao", status_code=303)
+    params = await carregar(s)
+    em_segundo_plano(request, servico.sincronizar_todos(
+        lote.id, fonte(request, lote.fonte, params), consinco_de(request, cred), request.app.state.fabrica
+    ))
+    return RedirectResponse(f"/precos/lotes/{lote.id}", status_code=303)
 
 
 @rotas.post("")
@@ -39,23 +61,30 @@ async def comparar(request: Request, codigos: str = Form(""), cred: Credencial =
 
 
 @rotas.get("/lotes/{lote_id}")
-async def lote(request: Request, lote_id: int, _=Depends(operador), s: AsyncSession = Depends(db.sessao)):
+async def lote(request: Request, lote_id: int, situacao: str = "", _=Depends(operador),
+               s: AsyncSession = Depends(db.sessao)):
     lote = await s.get(m.Lote, lote_id)
-    if lote is None or lote.tipo != "precos":
+    if lote is None or lote.tipo not in servico.TIPOS:
         avisar(request, "Comparação não encontrada.", "erro")
         return RedirectResponse("/precos", status_code=303)
-    propostas = (await s.scalars(
+    todas = (await s.scalars(
         select(m.Proposta).where(m.Proposta.lote_id == lote_id).order_by(m.Proposta.id)
     )).all()
-    sem_comparacao = sum(1 for p in propostas if p.situacao == m.PENDENTE and not p.comparacao)
-    return tela(request, "precos/lote.html", lote=lote, propostas=propostas, sem_comparacao=sem_comparacao)
+    contagem: dict[str, int] = {}
+    for p in todas:
+        contagem[p.situacao] = contagem.get(p.situacao, 0) + 1
+    sem_comparacao = sum(1 for p in todas if p.situacao == m.PENDENTE and not p.comparacao)
+    propostas = [p for p in todas if p.situacao == situacao] if situacao else todas
+    return tela(request, "precos/lote.html", lote=lote, propostas=propostas, sem_comparacao=sem_comparacao,
+                contagem=contagem, situacao=situacao, todos=lote.tipo == servico.TIPO_TODOS,
+                nome=f"{'Sincronização' if lote.tipo == servico.TIPO_TODOS else 'Comparação'} {lote.id}")
 
 
 @rotas.post("/lotes/{lote_id}/continuar")
 async def continuar(request: Request, lote_id: int, cred: Credencial = Depends(operador),
                     s: AsyncSession = Depends(db.sessao)):
     lote = await s.get(m.Lote, lote_id)
-    if lote and lote.tipo == "precos" and lote.situacao != "preparando":
+    if lote and lote.tipo in servico.TIPOS and lote.situacao != "preparando":
         params = await carregar(s)
         em_segundo_plano(request, servico.comparar(
             lote.id, fonte(request, lote.fonte, params), consinco_de(request, cred), request.app.state.fabrica
@@ -69,9 +98,10 @@ async def gravar(request: Request, lote_id: int, cred: Credencial = Depends(oper
     """Cada item marcado é uma aprovação individual: é relido no Consinco e gravado sozinho."""
     form = await request.form()
     marcados = [int(v) for v in form.getlist("marcado") if str(v).isdigit()]
+    voltar = f"/precos/lotes/{lote_id}" + (f"?situacao={form.get('situacao')}" if form.get("situacao") else "")
     if not marcados:
         avisar(request, "Marque pelo menos um item para gravar.", "erro")
-        return RedirectResponse(f"/precos/lotes/{lote_id}", status_code=303)
+        return RedirectResponse(voltar, status_code=303)
 
     consinco = consinco_de(request, cred)
     gravados, problemas = 0, []
@@ -96,4 +126,4 @@ async def gravar(request: Request, lote_id: int, cred: Credencial = Depends(oper
         avisar(request, f"{gravados} gravado(s). Problemas: " + " | ".join(problemas[:10]), "erro")
     else:
         avisar(request, f"{gravados} preço(s) gravado(s).")
-    return RedirectResponse(f"/precos/lotes/{lote_id}", status_code=303)
+    return RedirectResponse(voltar, status_code=303)

@@ -1,8 +1,10 @@
 {% extends "base.html" %}
-{% block titulo %}Sincronização de preços · C5Facil{% endblock %}
+{% block titulo %}Sincronização manual de preços · C5Facil{% endblock %}
 {% from "_info.html" import info %}
 {% block conteudo %}
-<h1>Importação › Sincronização de preços</h1>
+<h1>Preços › Sincronização manual</h1>
+<p class="dica">Só os códigos que você colar. Para comparar todos os produtos que já estão no Consinco, use a
+  <a href="/precos/sincronizacao">Sincronização de preços</a>.</p>
 <section class="cartao">
   <form method="post">
     <label>Códigos dos produtos no Varejo Fácil{{ info('preco:codigos') }}

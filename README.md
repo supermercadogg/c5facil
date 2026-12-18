@@ -28,7 +28,8 @@ docker compose run --rm --no-deps app python -m pytest
   O C5Facil separa o que já está no Consinco e monta uma proposta para cada item restante. Você revisa, ajusta,
   aprova ou rejeita; só a versão aprovada é gravada. Se o fornecedor ainda não está no Consinco, a mesma tela
   propõe o cadastro dele, que você aprova antes do produto.
-- **Importação › Sincronização de preços** — compara os preços e lista os diferentes, para você marcar quais atualizar.
+- **Importação › Preços** — a Sincronização de preços compara todos os produtos que já estão no Consinco; a
+  Sincronização manual, só os códigos colados. As duas listam os preços diferentes, para você marcar quais atualizar.
   A gravação usa a API de Precificação do Consinco, item a item (parâmetro `precos_gravacao`; ver pendências).
 - **Configurações** — parâmetros de negócio e equivalências (de-para).
 - **Histórico de gravações** — tudo o que foi enviado ao Consinco, por quem, e o que ele respondeu.

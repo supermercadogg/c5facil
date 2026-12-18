@@ -137,8 +137,13 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
     empresa/segmento"). Desde 26/11/2026, quando a divisão passou a ter o segmento ECOMMERCE, isso acontece com o
     produto de família nova. A API não ativa o produto no segmento: a recusa vira `ForaDoSegmento`
     (`app/precos/servico.py`), com aviso para ativar na tela do Consinco e tentar de novo.
-  - A sincronização de preços recebe uma lista de códigos (id do VF ou código auxiliar), como a importação. A auditoria
-    de cada preço usa a referência `preco:{id do VF}` nos dois lugares.
+  - Menu Preços (desde 18/12/2026): "Sincronização de preços" (`/precos/sincronizacao`, `lote.tipo = "precos_todos"`)
+    compara todos os produtos que já estão no Consinco com código `I`, lidos na hora pelo `todos_codigos` (não pela cópia
+    da Listagem), um por um, pela mesma comparação da manual (`sincronizar_todos` em `app/precos/servico.py`). Produto
+    sem `I` fica de fora, com a contagem na tela. Uma de cada vez. "Sincronização manual" (`/precos`, `lote.tipo =
+    "precos"`) recebe uma lista de códigos (id do VF ou código auxiliar), como a importação. Nas duas, o operador marca
+    cada preço a gravar, e cada um é conferido de novo no Consinco antes. A auditoria de cada preço usa a referência
+    `preco:{id do VF}` nos dois lugares.
 - Listagem de produtos e famílias (`/listagem`): o botão "Sincronizar com o Consinco" lê tudo, página por página
   (`todas_familias`, `todos_produtos`, `todos_codigos`, `todos_fornecedores`, `todas_tributacoes`, `todas_marcas`, `todos_precos` em `consinco.py`), e troca
   a cópia local (`catalogo_familia`, `catalogo_produto`) numa transação só, quando a leitura inteira deu certo; se
@@ -202,7 +207,7 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - `app/importacao/` — prepara propostas de cadastro e grava a versão aprovada (`fornecedor.py`: cadastro do fornecedor;
   `estruturais.py`: cadastro do produto pelo CadastrosEstruturais; `natureza.py`: natureza da receita).
 - `app/lista/` — Lista de importação: adicionar, deletar, conferir e escolher os marcados que vão para um lote.
-- `app/precos/` — compara preços Consinco × fonte e grava os aprovados.
+- `app/precos/` — compara preços Consinco × fonte (todos os produtos ou uma lista de códigos) e grava os aprovados.
 - `app/listagem/` — sincroniza a cópia de famílias e produtos do Consinco e monta as linhas da listagem.
 - `app/analise/` — Análise cadastral: `regras.py` (críticas por regra, puras, e o vocabulário aprendido do catálogo),
   `servico.py` (rodada, achados e decisões).

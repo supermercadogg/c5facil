@@ -1,12 +1,14 @@
 {% extends "base.html" %}
-{% block titulo %}Comparação {{ lote.id }} · C5Facil{% endblock %}
+{% block titulo %}{{ nome }} · C5Facil{% endblock %}
 {% from "_info.html" import info %}
 {% block cabeca %}{% if lote.situacao == 'preparando' %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block conteudo %}
-<p><a href="/precos">‹ Sincronização de preços</a></p>
-<h1>Comparação {{ lote.id }}</h1>
-{% if lote.situacao == 'preparando' %}
-  <div class="aviso">Comparando: {{ lote.processados }} de {{ lote.total or '?' }} códigos. A página atualiza sozinha.</div>
+{% if todos %}<p><a href="/precos/sincronizacao">‹ Sincronização de preços</a></p>{% else %}<p><a href="/precos">‹ Sincronização manual</a></p>{% endif %}
+<h1>{{ nome }}</h1>
+{% if lote.situacao == 'preparando' and not lote.total %}
+  <div class="aviso">{{ lote.mensagem or 'Começando…' }} A página atualiza sozinha.</div>
+{% elif lote.situacao == 'preparando' %}
+  <div class="aviso">Comparando: {{ lote.processados }} de {{ lote.total or '?' }} {{ 'produtos' if todos else 'códigos' }}. A página atualiza sozinha.</div>
 {% elif lote.mensagem %}
   <div class="aviso {{ 'erro' if lote.situacao == 'erro' }}">{{ lote.mensagem }}</div>
 {% endif %}
@@ -14,14 +16,24 @@
   <form method="post" action="/precos/lotes/{{ lote.id }}/continuar"><button type="submit" class="secundario">Comparar de novo os que faltam ({{ sem_comparacao }})</button></form>
 {% endif %}
 
+{% if contagem %}
+<nav class="filtros">
+  <a href="?" class="{{ 'ativo' if not situacao }}">Todos ({{ contagem.values() | sum }})</a>
+  {% for chave, qtd in contagem.items() %}
+    <a href="?situacao={{ chave }}" class="{{ 'ativo' if situacao == chave }}">{{ ROTULOS[chave] }} ({{ qtd }})</a>
+  {% endfor %}
+</nav>
+{% endif %}
+
 <form method="post" action="/precos/lotes/{{ lote.id }}/gravar">
+  <input type="hidden" name="situacao" value="{{ situacao }}">
   <p class="dica">Marque os itens que devem ficar com o preço da coluna “Gravar”. Você pode mudar o valor antes de gravar.
     Cada item marcado é conferido de novo no Consinco antes de gravar.</p>
   <p class="dica">O C5Facil grava o <strong>preço base</strong>. Ele vira preço de venda no dia seguinte, pela rotina
     diária do Consinco, ou na hora, pela tela do Consinco: Preço › Atacado/Varejo › Geração de Preço e depois
     Validação de Preço. Até lá, a coluna “Consinco” continua mostrando o preço de venda antigo.</p>
   <table>
-    <thead><tr><th></th><th>Código digitado</th><th>Produto{{ info('preco:produto') }}</th><th>Código VF{{ info('preco:codigo_vf') }}</th><th>Consinco{{ info('preco:consinco') }}</th><th>Varejo Fácil{{ info('preco:vf') }}</th><th>Gravar{{ info('preco:gravar') }}</th><th>Situação</th></tr></thead>
+    <thead><tr><th></th><th>{{ 'Código VF' if todos else 'Código digitado' }}</th><th>Produto{{ info('preco:produto') }}</th><th>Código VF{{ info('preco:codigo_vf') }}</th><th>Consinco{{ info('preco:consinco') }}</th><th>Varejo Fácil{{ info('preco:vf') }}</th><th>Gravar{{ info('preco:gravar') }}</th><th>Situação</th></tr></thead>
     <tbody>
     {% for p in propostas %}
       {% set c = p.comparacao or {} %}
@@ -37,7 +49,7 @@
         <td><span class="selo {{ p.situacao }}">{{ ROTULOS[p.situacao] }}</span> <small>{{ p.mensagem }}</small></td>
       </tr>
     {% else %}
-      {% if lote.situacao == 'pronto' %}<tr><td colspan="8">Nenhum código nesta lista.</td></tr>{% endif %}
+      {% if lote.situacao == 'pronto' %}<tr><td colspan="8">{{ 'Nenhum item nesta situação.' if situacao else 'Nenhum código nesta lista.' }}</td></tr>{% endif %}
     {% endfor %}
     </tbody>
   </table>
