@@ -9,13 +9,16 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Protocol
+from urllib.parse import urlsplit
 
 import httpx
 
-from app.conectores.erros import ErroConector, ResultadoIncerto, SessaoExpirada
-from app.conectores.http import itens, ler, texto_resposta
+from app.conectores.erros import ErroConector, LimiteDeEscritas, ResultadoIncerto, SessaoExpirada
+from app.conectores.http import RitmoDeEscrita, itens, ler, texto_resposta
 
 SISTEMA = "Consinco"
+# Escritas por minuto em cada rota, por usuário. O Consinco recusou a 101ª em 18/12/2026 (ver RitmoDeEscrita).
+ESCRITAS_POR_MINUTO = 90
 TAMANHO_PAGINA = 500
 LIMITE_PAGINAS = 2000  # 1 milhão de itens; mais que isso é a API ignorando o número da página
 COPIA_TABELAS = timedelta(minutes=30)  # quanto tempo a tela usa as tabelas de PIS/COFINS já lidas
@@ -116,7 +119,11 @@ class Consinco:
         timeout: float = 30.0,
         tentativas: int = 3,
         espera: float = 0.5,
+        escritas_por_minuto: int = ESCRITAS_POR_MINUTO,
+        janela_escritas: float = 60.0,
     ):
+        # Compartilhado por todos os operadores: o limite do Consinco é por usuário e rota.
+        self.ritmo_escrita = RitmoDeEscrita(escritas_por_minuto, janela_escritas)
         self.auth_url = auth_url.rstrip("/")
         self.cadastros_url = cadastros_url.rstrip("/")
         self.produtos_url = produtos_url.rstrip("/")
@@ -367,6 +374,8 @@ class SessaoConsinco:
     async def _escrever(self, metodo: str, url: str, payload, referencia: str | None,
                         metodo_cadastro: str | None = None):
         cabecalhos = self._cabecalhos()
+        ritmo = (self.usuario, urlsplit(url).path)
+        await self._c.ritmo_escrita.aguardar(ritmo)
         registro = await self._auditor.iniciar(
             usuario=self.usuario, metodo=metodo, rota=url, payload=payload, referencia=referencia,
             metodo_cadastro=metodo_cadastro,
@@ -391,6 +400,13 @@ class SessaoConsinco:
             return resposta
         if r.status_code == 401:
             raise SessaoExpirada("O Consinco não aceitou mais sua sessão; nada foi gravado. Saia e entre de novo.")
+        if r.status_code == 429:
+            self._c.ritmo_escrita.pausar(ritmo)
+            raise LimiteDeEscritas(
+                "O Consinco recusou por excesso de gravações em pouco tempo (limite de requisições por minuto); "
+                "nada foi gravado. Espere um minuto e tente de novo.",
+                status_http=r.status_code, resposta=resposta,
+            )
         if r.status_code >= 500:
             raise ResultadoIncerto(
                 f"O Consinco deu erro interno ({erro}) e não dá para saber se gravou. "

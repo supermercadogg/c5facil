@@ -100,6 +100,7 @@ class FakeConsinco:
         self.resposta_patch_familia: httpx.Response | Exception | None = None
         self.resposta_lista: httpx.Response | Exception | None = None  # POST /Familia/lista-venda
         self.resposta_preco: httpx.Response | Exception | None = None
+        self.limite_preco = 0  # quantos dos próximos POSTs de preço o Consinco recusa por excesso (429)
         self.resposta_ler_preco: httpx.Response | None = None  # GET precos-produtos
         self.aplica_preco = True  # False: aceita, mas a consulta continua com o preço antigo
         self.proximo_log_preco = 500
@@ -254,6 +255,10 @@ class FakeConsinco:
             novo = self.adicionar_pessoa(doc, corpo["pessoa"]["nomeRazaoSocial"], fornecedor=True)
             return httpx.Response(201, json={"idFornecedor": novo, "tipo": corpo["tipo"], "pessoa": {"idPessoa": novo}})
         if url == f"{PREC}/api/v1/Preco/inclusao-preco-simples" and req.method == "POST":
+            if self.limite_preco:
+                self.limite_preco -= 1
+                return httpx.Response(429, json={"message": "Você atingiu o limite de requisições, tente novamente mais "
+                                                            "tarde."})
             if isinstance(self.resposta_preco, Exception):
                 raise self.resposta_preco
             if self.resposta_preco is not None:
@@ -409,7 +414,7 @@ def vf(fake_vf):
 @pytest.fixture
 def consinco(fake_consinco):
     return Consinco(auth_url=AUTH, cadastros_url=CAD, produtos_url=PROD, precificacao_url=PREC, empresa="GG",
-                    transport=httpx.MockTransport(fake_consinco), espera=0)
+                    transport=httpx.MockTransport(fake_consinco), espera=0, janela_escritas=0.05)
 
 
 @pytest.fixture

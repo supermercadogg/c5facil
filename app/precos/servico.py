@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app import models as m
 from app.models import agora
 from app.conectores.consinco import SessaoConsinco
-from app.conectores.erros import ErroConector, FalhaGeral, ResultadoIncerto, SessaoExpirada
+from app.conectores.erros import ErroConector, FalhaGeral, LimiteDeEscritas, ResultadoIncerto, SessaoExpirada
 from app.fontes.base import FontePrecos
 from app.parametros import carregar
 
@@ -450,6 +450,10 @@ async def gravar_preco(s: AsyncSession, proposta: m.Proposta, novo_preco: float,
             proposta.situacao, proposta.mensagem = m.VERIFICAR, e.mensagem
             await s.commit()
             raise
+        except LimiteDeEscritas as e:  # não foi processada: o item continua como estava
+            proposta.mensagem = e.mensagem
+            await s.commit()
+            raise
         except ErroConector as e:
             if e.status_http:  # o Consinco recusou: nada gravado
                 proposta.situacao = m.FALHA
@@ -489,13 +493,20 @@ class Gravacao:
     problemas: list[str] = field(default_factory=list)
     situacao: str = "andamento"  # andamento | pronto
     mensagem: str = ""
+    aviso: str = ""  # pausa pedida pelo Consinco, enquanto dura
+
+
+# Vezes que o mesmo preço é tentado quando o Consinco recusa por excesso de gravações (429).
+LIMITE_TENTATIVAS = 3
 
 
 async def gravar_marcados(lote_id: int, itens: list[tuple[int, float]], consinco: SessaoConsinco,
                           fabrica: async_sessionmaker[AsyncSession], gravacao: Gravacao) -> None:
     """Grava, um por um, os preços que o operador marcou (cada marcado é uma aprovação). Cada item passa por
-    gravar_preco: consulta o Consinco antes, grava sozinho e confere depois. Para na sessão expirada e na gravação
-    desligada; os que faltam continuam como estavam."""
+    gravar_preco: consulta o Consinco antes, grava sozinho e confere depois. O conector segura o ritmo abaixo do limite
+    de gravações por minuto do Consinco; se ainda assim vier a recusa (429), o item não foi processado e é tentado de
+    novo depois da pausa, passando outra vez pela consulta (até LIMITE_TENTATIVAS vezes). Para na sessão expirada e na
+    gravação desligada; os que faltam continuam como estavam."""
     parou = ""
     try:
         async with fabrica() as s:
@@ -505,8 +516,20 @@ async def gravar_marcados(lote_id: int, itens: list[tuple[int, float]], consinco
                     gravacao.feitos += 1
                     continue
                 try:
-                    await gravar_preco(s, proposta, preco, consinco)
+                    for tentativa in range(1, LIMITE_TENTATIVAS + 1):
+                        try:
+                            await gravar_preco(s, proposta, preco, consinco)
+                            break
+                        except LimiteDeEscritas:
+                            if tentativa == LIMITE_TENTATIVAS:
+                                raise
+                            gravacao.aviso = ("O Consinco pediu uma pausa (limite de gravações por minuto). "
+                                              "O C5Facil continua sozinho em cerca de um minuto.")
+                    gravacao.aviso = ""
                     gravacao.gravados += proposta.situacao == m.GRAVADO
+                except LimiteDeEscritas as e:
+                    parou = e.mensagem
+                    break
                 except SessaoExpirada as e:
                     parou = e.mensagem
                     break

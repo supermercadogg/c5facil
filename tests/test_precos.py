@@ -396,3 +396,64 @@ async def test_familia_das_comparacoes_antigas_vem_da_copia_da_listagem(s):
     nova = m.Proposta(chave_fonte="3", comparacao={"id_produto": 12, "id_familia": 42})
     sem = m.Proposta(chave_fonte="4", comparacao=None)
     assert await _familias_da_copia(s, [antiga, nova, sem]) == {11: 41}
+
+
+async def test_gravar_marcados_espera_o_limite_do_consinco_e_continua(s, fabrica, vf, fake_vf, sessao_consinco,
+                                                                      fake_consinco):
+    """18/12/2026: o Consinco recusou (429) a partir da 101ª gravação e o resto da lista virou falha. Agora o item
+    recusado espera a pausa, é conferido de novo e gravado; os seguintes continuam."""
+    cadastrar(fake_consinco, 11, 2, 5.00)
+    cadastrar(fake_consinco, 12, 3, 5.00)
+    fake_vf.precos = [{"produtoId": 2, "lojaId": 1, "precoVenda1": 5.49}, {"produtoId": 3, "lojaId": 1, "precoVenda1": 6.49}]
+    await configurar(s, precos_gravacao="precificacao")
+    _, propostas = await comparar(s, fabrica, vf, sessao_consinco, ["2", "3"])
+    fake_consinco.limite_preco = 1
+
+    gravacao = servico.Gravacao(total=2)
+    await servico.gravar_marcados(propostas["2"].lote_id, [(propostas["2"].id, 5.49), (propostas["3"].id, 6.49)],
+                                  sessao_consinco, fabrica, gravacao)
+
+    assert gravacao.gravados == 2 and gravacao.feitos == 2 and gravacao.mensagem == "2 preço(s) gravado(s)."
+    assert len(fake_consinco.escritas) == 3  # o recusado foi enviado de novo depois da pausa
+    auditoria = (await s.scalars(select(m.Auditoria).order_by(m.Auditoria.id))).all()
+    assert [a.status_http for a in auditoria] == [429, 201, 201]
+
+
+async def test_gravar_marcados_para_se_o_limite_continua(s, fabrica, vf, fake_vf, sessao_consinco, fake_consinco):
+    cadastrar(fake_consinco, 11, 2, 5.00)
+    cadastrar(fake_consinco, 12, 3, 5.00)
+    fake_vf.precos = [{"produtoId": 2, "lojaId": 1, "precoVenda1": 5.49}, {"produtoId": 3, "lojaId": 1, "precoVenda1": 6.49}]
+    await configurar(s, precos_gravacao="precificacao")
+    _, propostas = await comparar(s, fabrica, vf, sessao_consinco, ["2", "3"])
+    fake_consinco.limite_preco = 99
+
+    gravacao = servico.Gravacao(total=2)
+    await servico.gravar_marcados(propostas["2"].lote_id, [(propostas["2"].id, 5.49), (propostas["3"].id, 6.49)],
+                                  sessao_consinco, fabrica, gravacao)
+
+    assert len(fake_consinco.escritas) == servico.LIMITE_TENTATIVAS
+    assert gravacao.gravados == 0 and "Espere um minuto e tente de novo." in gravacao.mensagem
+    assert "2 item(ns) não foram enviados e continuam marcáveis." in gravacao.mensagem
+    assert "Corrija os campos" not in gravacao.mensagem
+    await s.refresh(propostas["2"])
+    assert propostas["2"].situacao == m.PENDENTE  # não foi processado: continua marcável, sem virar falha
+
+
+async def test_ritmo_de_escrita_segura_o_limite_por_minuto():
+    import time
+
+    from app.conectores.http import RitmoDeEscrita
+
+    ritmo = RitmoDeEscrita(2, janela=0.2)
+    inicio = time.monotonic()
+    for _ in range(3):
+        await ritmo.aguardar(("fulano", "/preco"))
+    assert time.monotonic() - inicio >= 0.18  # a 3ª esperou a 1ª sair da janela
+    await ritmo.aguardar(("fulano", "/outra"))  # outra rota não espera
+    await ritmo.aguardar(("ciclano", "/preco"))  # outro usuário também não
+    assert time.monotonic() - inicio < 0.35
+
+    ritmo.pausar(("fulano", "/outra"))  # depois de um 429, a rota para pela janela inteira
+    antes = time.monotonic()
+    await ritmo.aguardar(("fulano", "/outra"))
+    assert time.monotonic() - antes >= 0.18

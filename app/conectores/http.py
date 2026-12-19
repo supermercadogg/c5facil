@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import time
+from collections import deque
 
 import httpx
 
@@ -29,6 +30,37 @@ class Limitador:
 
     async def __aexit__(self, *_):
         self._vagas.release()
+
+
+class RitmoDeEscrita:
+    """No máximo N escritas por minuto em cada rota, por usuário (janela deslizante). O Consinco limita as requisições
+    por usuário e rota. A documentação fala em 500 escritas por minuto, mas em 18/12/2026 o PrecificacaoAPI recusou
+    (429) a partir da 101ª, nas três vezes. Depois de um 429, a rota fica parada pela janela inteira."""
+
+    def __init__(self, por_minuto: int, janela: float = 60.0):
+        self.por_minuto = max(1, por_minuto)
+        self.janela = janela
+        self._envios: dict[tuple, deque] = {}
+        self._pausa_ate: dict[tuple, float] = {}
+        self._travas: dict[tuple, asyncio.Lock] = {}
+
+    def pausar(self, chave: tuple) -> None:
+        self._pausa_ate[chave] = time.monotonic() + self.janela
+
+    async def aguardar(self, chave: tuple) -> None:
+        async with self._travas.setdefault(chave, asyncio.Lock()):
+            envios = self._envios.setdefault(chave, deque())
+            while True:
+                agora = time.monotonic()
+                while envios and agora - envios[0] >= self.janela:
+                    envios.popleft()
+                espera = self._pausa_ate.get(chave, 0.0) - agora
+                if len(envios) >= self.por_minuto:
+                    espera = max(espera, self.janela - (agora - envios[0]))
+                if espera <= 0:
+                    break
+                await asyncio.sleep(espera)
+            envios.append(time.monotonic())
 
 
 def _retry_after(resposta: httpx.Response) -> float | None:

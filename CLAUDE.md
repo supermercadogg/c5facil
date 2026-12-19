@@ -148,6 +148,13 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
     na tela; para na sessão expirada, e o que faltou continua marcável. O formulário aceita até 20 mil campos
     (`MAX_CAMPOS` em `app/web/precos.py`): o padrão do Starlette, mil, recusou 633 linhas em 18/12/2026. A auditoria de cada preço usa a referência
     `preco:{id do VF}` nos dois lugares.
+- Limite de requisições do Consinco: por usuário e rota. A documentação fala em 2000 leituras e 500 escritas por
+  minuto, mas em 18/12/2026 o PrecificacaoAPI recusou (429, "Você atingiu o limite de requisições") a partir da 101ª
+  gravação, nas três vezes. Por isso o conector manda no máximo `ESCRITAS_POR_MINUTO` (90) escritas por minuto em
+  cada rota, por usuário (`RitmoDeEscrita` em `app/conectores/http.py`), e o 429 de uma escrita vira
+  `LimiteDeEscritas`: não foi processada, nada foi gravado, e a rota fica parada um minuto. A gravação dos marcados
+  tenta o mesmo preço de novo depois da pausa, passando outra vez pela consulta ao Consinco (até `LIMITE_TENTATIVAS`
+  vezes), e depois para. As leituras já esperavam e repetiam no 429.
 - Listagem de produtos e famílias (`/listagem`): o botão "Sincronizar com o Consinco" lê tudo, página por página
   (`todas_familias`, `todos_produtos`, `todos_codigos`, `todos_fornecedores`, `todas_tributacoes`, `todas_marcas`, `todos_precos` em `consinco.py`), e troca
   a cópia local (`catalogo_familia`, `catalogo_produto`) numa transação só, quando a leitura inteira deu certo; se

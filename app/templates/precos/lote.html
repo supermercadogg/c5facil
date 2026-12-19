@@ -14,7 +14,8 @@
 {% endif %}
 {% if gravacao and gravacao.situacao == 'andamento' %}
   <div class="aviso">Gravando no Consinco: {{ gravacao.feitos }} de {{ gravacao.total }} preço(s). Cada um é conferido
-    antes de gravar. A página atualiza sozinha; pode fechar e voltar depois.</div>
+    antes de gravar. O Consinco aceita cerca de 90 gravações por minuto: 500 preços levam uns 6 minutos. A página
+    atualiza sozinha; pode fechar e voltar depois.{% if gravacao.aviso %}<br>{{ gravacao.aviso }}{% endif %}</div>
 {% elif gravacao %}
   <div class="aviso {{ 'erro' if gravacao.problemas or gravacao.feitos < gravacao.total else 'ok' }}">
     Última gravação: {{ gravacao.mensagem }}</div>

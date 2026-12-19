@@ -28,5 +28,9 @@ class LimiteDeConsultas(FalhaGeral):
     """O sistema continuou recusando por excesso de consultas (429) mesmo depois de esperar."""
 
 
+class LimiteDeEscritas(FalhaGeral):
+    """O Consinco recusou a gravação por excesso de requisições (429): ela não foi processada."""
+
+
 class ResultadoIncerto(ErroConector):
     """A escrita foi enviada mas não houve resposta: pode ter gravado ou não."""
