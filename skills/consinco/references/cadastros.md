@@ -2,9 +2,9 @@
 
 Cadastro de produto no Consinco pelas APIs **CadastrosEstruturaisAPI** (`/CadastrosEstruturaisAPI/api/v1/...`) e
 **SMProdutosAPI** (`/SMProdutosAPI/api/v4/...`). Autenticação, paginação, `Expand` em geral, formatos de erro e o limite
-de requisições estão em [consinco-geral.md](consinco-geral.md). Preço, CST de PIS/COFINS no detalhe, natureza da
+de requisições estão em [geral.md](geral.md). Preço, CST de PIS/COFINS no detalhe, natureza da
 receita (`codNatRec`/`seqNatRec`), tabela PIS/COFINS e TributacaoAPI estão em
-[consinco-precos-tributacao.md](consinco-precos-tributacao.md).
+[precos-tributacao.md](precos-tributacao.md).
 
 Versões: testes até 09/12/2026 na **26.01.37**; depois, na **26.07.020**. As especificações citadas são as da 26.07.
 
@@ -128,7 +128,7 @@ POST CE/Familia
   recusando. **Documentação e servidor divergem: vale o servidor.**
 - O `POST /api/v4/produtos/produto` do SMProdutos grava a família com `atualizNcmIpi = S` e não tem o campo. Família
   criada assim só muda para `N` pela tela (ou por um agendamento da TributacaoAPI, veja
-  [consinco-precos-tributacao.md](consinco-precos-tributacao.md); aceito, mas não aplicado até 18/12/2026).
+  [precos-tributacao.md](precos-tributacao.md); aceito, mas não aplicado até 18/12/2026).
 - **Confirmado (17/11/2026):** `path: "/listaVenda/0/status"` dá o mesmo 400. Status de lista de venda não muda pela API.
 - **Não testado:** `indVasilhame` e outros campos pelo PATCH.
 
@@ -450,7 +450,7 @@ GET CE/Ncm?CodNcm=16023230 → {"hasNext": false, "items": []}
 
 Para montar uma cópia do catálogo, leia página por página (`Page=1..n`, `PageSize=500`) até vir página vazia,
 `hasNext: false` ou nenhum item novo. **Confirmado pelo uso** (sincronização em produção desde 30/11/2026); o tamanho
-máximo de página não foi testado. Detalhes de paginação em [consinco-geral.md](consinco-geral.md).
+máximo de página não foi testado. Detalhes de paginação em [geral.md](geral.md).
 
 | Dado | Rota | Chave de um item |
 |---|---|---|

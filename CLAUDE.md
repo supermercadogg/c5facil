@@ -237,9 +237,9 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
   a planilha de revisão e o grupo de família saíram em 15/12/2026). Mesmas regras: parta das decisões e não
   reabra o que já foi decidido.
 - `docs/testes-postman/` — requisições e respostas reais do Consinco e do VF; use como referência de formato.
-- `skills/consinco-varejofacil/` — o conhecimento das APIs do Consinco e do VF em formato Agent Skill, para outras IAs
-  e outros projetos (sem host, credencial nem dado pessoal). Ao confirmar um comportamento novo de uma API, atualize
-  também o arquivo do assunto em `references/`, com a marca de certeza e a data.
+- `skills/consinco/` e `skills/varejofacil/` — o conhecimento das APIs do Consinco e do VF em formato Agent Skill, uma
+  por sistema, para outras IAs e outros projetos (sem host, credencial nem dado pessoal). Ao confirmar um
+  comportamento novo de uma API, atualize também o arquivo do assunto em `references/`, com a marca de certeza e a data.
 
 ## Comandos
 

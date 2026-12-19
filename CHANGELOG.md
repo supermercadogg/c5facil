@@ -9,9 +9,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ### Adicionado
 
-- Pacote de conhecimento das APIs do Consinco e do Varejo Fácil (`skills/consinco-varejofacil/`), em formato Agent
-  Skill, para usar em outras IAs e outros projetos: rotas, formatos, comportamentos confirmados, limites e armadilhas,
-  com o grau de certeza de cada fato. Sem host, credencial nem dado pessoal.
+- Pacotes de conhecimento das APIs do Consinco (`skills/consinco/`) e do Varejo Fácil (`skills/varejofacil/`), em
+  formato Agent Skill, um por sistema, para usar em outras IAs e outros projetos: rotas, formatos, comportamentos
+  confirmados, limites e armadilhas, com o grau de certeza de cada fato. Sem host, credencial nem dado pessoal.
 - Análise cadastral (menu Análise cadastral), primeira entrega: críticas por regra ao cadastro de famílias e produtos,
   sobre a cópia da Listagem e as notas de entrada, sem IA. Aponta tamanho acima do limite, acento, espaço sobrando,
   família sem marca, marca fora do nome, tipo fora do jeito da casa (aprendido do catálogo: REFRIGERANTE em vez de

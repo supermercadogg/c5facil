@@ -4,8 +4,8 @@ Preço de venda (PrecificacaoAPI e leitura pelo SMProdutosAPI), dados fiscais da
 (CST de PIS/COFINS, natureza da receita, IPI conforme NCM) e a TributacaoAPI. Versões testadas: 26.01.37 (até
 09/12/2026) e 26.07.020 (desde 09/12/2026).
 
-Autenticação, paginação, formato de erro e escrita segura estão em [consinco-geral.md](consinco-geral.md). Família,
-produto, divisão, NCM e códigos (fora da parte fiscal) estão em [consinco-cadastros.md](consinco-cadastros.md).
+Autenticação, paginação, formato de erro e escrita segura estão em [geral.md](geral.md). Família,
+produto, divisão, NCM e códigos (fora da parte fiscal) estão em [cadastros.md](cadastros.md).
 
 Todos os caminhos começam em `https://{host_consinco}:8343`. Nos exemplos, nomes de usuário viraram `USUARIO`.
 
@@ -185,7 +185,7 @@ Escolha desta instalação: o mesmo preço não é reenviado durante 48 horas de
 
 No Consinco, os dados fiscais (NCM, CEST, CST de PIS/COFINS/IPI, natureza da receita, IPI conforme NCM) são da
 **família**. A tributação de ICMS (`idTributacao`) e a origem da mercadoria (`codOrigemTrib`) são da **divisão** da
-família (`familiaDivisao[]`, veja [consinco-cadastros.md](consinco-cadastros.md)).
+família (`familiaDivisao[]`, veja [cadastros.md](cadastros.md)).
 
 ### GET /api/v1/Tributacao
 
@@ -269,7 +269,7 @@ como número (4 = "004").
 **Gravar:**
 
 - **Confirmado (02/12/2026):** `PATCH /CadastrosEstruturaisAPI/api/v1/Familia?idFamilia=283` →
-  **200**, com a família inteira na resposta (formato um pouco diferente do GET; veja consinco-cadastros.md):
+  **200**, com a família inteira na resposta (formato um pouco diferente do GET; veja cadastros.md):
 
   ```json
   [{"op": "replace", "path": "/codNatRec", "value": 918},
