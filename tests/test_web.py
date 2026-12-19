@@ -426,7 +426,8 @@ def test_gravar_com_mais_de_mil_campos(cliente, fake_vf, fake_consinco):
 
 def test_sincronizacao_de_precos_de_todos_os_produtos(cliente, fake_vf, fake_consinco):
     for id_produto, codigo, preco in ((11, "2", 5.0), (12, "3", 7.0)):
-        fake_consinco.codigos.append({"idProduto": id_produto, "idFamilia": 1, "codigoAcesso": codigo, "tipoCodigo": "I"})
+        fake_consinco.codigos.append({"idProduto": id_produto, "idFamilia": id_produto + 30, "codigoAcesso": codigo,
+                                      "tipoCodigo": "I"})
         fake_consinco.precos[id_produto] = [{"IdProduto": id_produto, "DescCompleta": f"PRODUTO {id_produto}",
                                              "Embalagem": 1, "PrecoVenda": preco}]
     fake_vf.precos = [{"produtoId": 2, "lojaId": 1, "precoVenda1": 5.49}, {"produtoId": 3, "lojaId": 1, "precoVenda1": 7.0}]
@@ -448,6 +449,10 @@ def test_sincronizacao_de_precos_de_todos_os_produtos(cliente, fake_vf, fake_con
     so_diferentes = cliente.get(url + "?situacao=pendente").text
     assert "PRODUTO 11" in so_diferentes and "PRODUTO 12" not in so_diferentes
     assert 'id="marcar-todos"' in so_diferentes
+    # Uma coluna "Código VF" só, e o produto e a família do Consinco em colunas próprias (18/12/2026).
+    assert so_diferentes.count("<th>Código VF") == 1 and "Código digitado" not in so_diferentes
+    assert "<th>Produto no Consinco" in so_diferentes and "<th>Família no Consinco" in so_diferentes
+    assert "<td>2</td>\n        <td>PRODUTO 11</td>\n        <td>11</td>\n        <td>41</td>" in so_diferentes
     assert "Sincronização 1" in cliente.get("/precos/sincronizacao").text  # sincronizações anteriores
     assert "Sincronização 1" not in cliente.get("/precos").text  # a manual lista só as dela
 

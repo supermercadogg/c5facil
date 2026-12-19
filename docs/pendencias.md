@@ -239,9 +239,9 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
      - Decisão da equipe: corrigir pela tela (veja "Decisões da equipe").
    - **A família 112** foi criada com `atualizNcmIpi` = N pelo CadastrosEstruturais (20/11/2026). No GET de 09/12 estava
      `S`, alterada às 10:46 por USUARIO1. Se foi pela tela para o teste, volte para `N`.
-   - **Outro caminho, em teste (15/12/2026; agendamento aceito, ainda não aplicado):** a
+   - **Outro caminho, testado em 15/12/2026 (agendamento aceito, mas não aplicado até 18/12):** a
      TributacaoAPI agenda mudanças fiscais da família e aceita o `atualizNcmIpi`. O passo a passo e o resultado estão em
-     [IPI conforme NCM pelo agendamento](#ipi-conforme-ncm-pelo-agendamento-da-tributacaoapi-a-testar).
+     [IPI conforme NCM pelo agendamento](#ipi-conforme-ncm-pelo-agendamento-da-tributacaoapi-aceito-não-aplicado).
    - **O resto da comparação entre a 26.01 e a 26.07:**
      - Fora o modelo do PATCH acima, nada mudou nas rotas que o C5Facil usa.
      - No `POST /api/v1/Familia`, o `checaPeso` deixou de ser obrigatório. O C5Facil continua mandando o valor do
@@ -253,18 +253,24 @@ e decisões que dependem da equipe. Os resultados dos testes já feitos estão e
     [Lista de importação](lista-importacao.md), que foi desativado. Segue valendo a dúvida: o Consinco recusa um produto
     novo numa família que já tem outro com o mesmo complemento (ou os dois sem complemento)? O C5Facil não confere isso.
 
-## IPI conforme NCM pelo agendamento da TributacaoAPI (a testar)
+## IPI conforme NCM pelo agendamento da TributacaoAPI (aceito, não aplicado)
 
-**Resultado parcial (15/12/2026,
-[teste](testes-postman/consinco_post_TributacaoAPI_agendamento_dados-fiscais-familia234.txt)): aceito, ainda não
+**Resultado (15/12/2026, conferido de novo em 18/12/2026,
+[teste](testes-postman/consinco_post_TributacaoAPI_agendamento_dados-fiscais-familia234.txt)): aceito, não
 aplicado.** O teste foi na família 234 (BARRA CHOCO WHEYFER +MU 25G), que é de verdade e tem os produtos 234 e 235.
 
 - O POST deu 201: agendamento 1 (`seqAlteracaoTrib`), vigência 15/12, `status` = "4". A especificação não explica o "4",
   e uma busca na internet não achou documentação.
 - Logo depois, a família continuava igual em todos os campos, com `atualizNcmIpi` = `S`. Não vale na hora.
 - Os campos fora do corpo ficaram `null` no agendamento. Falta saber se, ao aplicar, o `null` mantém ou apaga o valor.
-- **Falta:** repetir os dois GETs em 16/12 (passo 6) e, se nada mudar, achar na tela do Consinco a rotina que aplica.
-  O agendamento é o número 1, o que sugere que ninguém usou isso antes e que a rotina pode não estar ativa.
+- Em 18/12/2026, três dias depois do início da vigência, a família 234 continuava com `atualizNcmIpi` = `S`. O
+  agendamento não é aplicado sozinho, ou a rotina que aplica não está ativa (ele é o número 1, então ninguém tinha usado
+  isso antes).
+- **Falta:** descobrir com a TOTVS (ou na tela do Consinco) qual rotina aplica as alterações tributárias agendadas e o
+  que é o `status` "4". Até lá, a correção do IPI continua pela tela.
+- **O agendamento 1 continua pendente.** Se alguém ativar ou rodar essa rotina, ele pode ser aplicado na família 234, e
+  ainda não se sabe se os campos `null` apagam os dados dela. Confira a família logo depois.
+- Se a família 234 for corrigida à mão para `N`, o teste perde a prova: avise antes.
 - **Valores da família 234 antes de aplicar**, para corrigir na tela se algum for apagado: NCM 18069000, CEST 1700400,
   PIS e COFINS de entrada 50 e de saída 01, alíquota de IPI 0, sem natureza da receita, sem CST de IPI e sem `codTipi`.
 - Não agende outra família enquanto não houver resposta.

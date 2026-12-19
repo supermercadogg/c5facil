@@ -35,6 +35,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 - Telas de preço: gravar mais de 500 preços marcados de uma vez dava "Too many fields" e não gravava nada. A gravação
   passou a rodar em segundo plano, com o andamento na tela, porque centenas de preços levam minutos.
+- Sincronização de preços: a coluna "Código VF" aparecia duas vezes. Agora aparece uma vez, e o produto e a família do
+  Consinco ganharam colunas próprias ("Produto no Consinco" e "Família no Consinco"); a descrição fica sozinha na
+  coluna "Descrição". Nas sincronizações feitas antes, a família vem da cópia da Listagem.
 
 ### Mudado
 

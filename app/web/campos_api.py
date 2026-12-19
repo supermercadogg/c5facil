@@ -377,7 +377,17 @@ CAMPOS: dict[str, dict] = {
     },
     "preco:produto": {
         "vf": [],
-        "consinco": [(C_CODIGO + "?TipoCodigo=I", "idProduto, codigoAcesso"), (C_PRECO_LER, "DescCompleta")],
+        "consinco": [(C_PRECO_LER, "DescCompleta")],
+    },
+    "preco:id_produto": {
+        "vf": [],
+        "consinco": [(C_CODIGO + "?TipoCodigo=I", "idProduto (pelo código de transição, ou pelo código de barras)")],
+    },
+    "preco:id_familia": {
+        "vf": [],
+        "consinco": [(C_CODIGO + "?TipoCodigo=I", "idFamilia (pelo código de transição, ou pelo código de barras)")],
+        "obs": "Nas comparações feitas antes de 18/12/2026, vem da cópia da Listagem (última sincronização). Só "
+               "para conferência: a gravação do preço não usa a família.",
     },
     "preco:codigo_vf": {
         "vf": [(VF_PRECO, "produtoId"), (VF_EAN, "produtoId (quando digitado um código auxiliar)")],

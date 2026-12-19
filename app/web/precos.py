@@ -59,6 +59,16 @@ async def comparar(request: Request, codigos: str = Form(""), cred: Credencial =
     return RedirectResponse(f"/precos/lotes/{lote.id}", status_code=303)
 
 
+async def _familias_da_copia(s: AsyncSession, propostas) -> dict[int, int]:
+    """Família de cada produto comparado antes de 18/12/2026, quando a comparação ainda não guardava a família. Vem da
+    cópia da Listagem (`catalogo_produto`), só para mostrar na tela; nenhuma gravação lê daqui."""
+    ids = {c["id_produto"] for p in propostas if (c := p.comparacao) and c.get("id_produto") and not c.get("id_familia")}
+    if not ids:
+        return {}
+    return dict((await s.execute(select(m.CatalogoProduto.id_produto, m.CatalogoProduto.id_familia)
+                                 .where(m.CatalogoProduto.id_produto.in_(ids)))).all())
+
+
 @rotas.get("/lotes/{lote_id}")
 async def lote(request: Request, lote_id: int, situacao: str = "", _=Depends(operador),
                s: AsyncSession = Depends(db.sessao)):
@@ -75,7 +85,7 @@ async def lote(request: Request, lote_id: int, situacao: str = "", _=Depends(ope
     sem_comparacao = sum(1 for p in todas if p.situacao == m.PENDENTE and not p.comparacao)
     propostas = [p for p in todas if p.situacao == situacao] if situacao else todas
     return tela(request, "precos/lote.html", lote=lote, propostas=propostas, sem_comparacao=sem_comparacao,
-                gravacao=_gravacoes(request).get(lote_id),
+                gravacao=_gravacoes(request).get(lote_id), familias=await _familias_da_copia(s, propostas),
                 contagem=contagem, situacao=situacao, todos=lote.tipo == servico.TIPO_TODOS,
                 nome=f"{'Sincronização' if lote.tipo == servico.TIPO_TODOS else 'Comparação'} {lote.id}")
 

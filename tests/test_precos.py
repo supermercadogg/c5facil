@@ -46,8 +46,8 @@ async def test_compara_so_os_codigos_da_lista(s, fabrica, vf, fake_vf, sessao_co
     assert lote.mensagem == "1 com preço diferente, 1 com preço igual."
     assert propostas["1"].situacao == m.SEM_DIVERGENCIA
     assert propostas["2"].situacao == m.PENDENTE and propostas["2"].resumo == "PRODUTO 11"
-    assert propostas["2"].comparacao == {"id_produto": 11, "chave_na_fonte": "2", "descricao": "PRODUTO 11",
-                                         "preco_consinco": 5.00, "preco_fonte": 5.49}
+    assert propostas["2"].comparacao == {"id_produto": 11, "id_familia": 1, "chave_na_fonte": "2",
+                                         "descricao": "PRODUTO 11", "preco_consinco": 5.00, "preco_fonte": 5.49}
     assert propostas["999"].situacao == m.NAO_ENCONTRADO and "importe o produto antes" in propostas["999"].mensagem
     consultados = {r.url.params.get("modelo.idProduto") for r in fake_consinco.requisicoes}
     assert "12" not in consultados and fake_consinco.escritas == []
@@ -384,3 +384,15 @@ async def test_gravar_marcados_para_na_sessao_expirada(s, fabrica, vf, fake_vf, 
     assert gravacao.mensagem == ("1 preço(s) gravado(s). A gravação parou: Sua sessão no Consinco terminou. Entre de "
                                  "novo. 1 item(ns) não foram enviados e continuam marcáveis.")
     assert len(fake_consinco.escritas) == 1
+
+
+async def test_familia_das_comparacoes_antigas_vem_da_copia_da_listagem(s):
+    """Antes de 18/12/2026 a comparação não guardava a família: a tela mostra a da cópia da Listagem."""
+    from app.web.precos import _familias_da_copia
+
+    s.add(m.CatalogoProduto(id_produto=11, id_familia=41, descricao_completa="PRODUTO 11"))
+    await s.commit()
+    antiga = m.Proposta(chave_fonte="2", comparacao={"id_produto": 11})
+    nova = m.Proposta(chave_fonte="3", comparacao={"id_produto": 12, "id_familia": 42})
+    sem = m.Proposta(chave_fonte="4", comparacao=None)
+    assert await _familias_da_copia(s, [antiga, nova, sem]) == {11: 41}

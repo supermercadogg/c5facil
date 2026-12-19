@@ -260,7 +260,8 @@ async def _examinar(codigo: str, fonte: FontePrecos, consinco: SessaoConsinco, c
         return {"situacao": m.PENDENTE, "mensagem": e.mensagem + " Clique em Comparar de novo os que faltam.",
                 "comparacao": None}
 
-    comparacao = {"id_produto": id_produto, "chave_na_fonte": chave, "descricao": descricao,
+    comparacao = {"id_produto": id_produto, "id_familia": produto.get("idFamilia"), "chave_na_fonte": chave,
+                  "descricao": descricao,
                   "preco_consinco": preco_consinco, "preco_fonte": preco_fonte}
     resumo = {"resumo": (descricao or f"Produto {id_produto}")[:300], "comparacao": comparacao}
     if preco_fonte is None:

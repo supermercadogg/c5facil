@@ -40,23 +40,25 @@
     diária do Consinco, ou na hora, pela tela do Consinco: Preço › Atacado/Varejo › Geração de Preço e depois
     Validação de Preço. Até lá, a coluna “Consinco” continua mostrando o preço de venda antigo.</p>
   <table>
-    <thead><tr><th class="marcar"><input type="checkbox" id="marcar-todos" title="Marcar todos desta tela" aria-label="Marcar todos os preços desta tela"></th><th>{{ 'Código VF' if todos else 'Código digitado' }}</th><th>Produto{{ info('preco:produto') }}</th><th>Código VF{{ info('preco:codigo_vf') }}</th><th>Consinco{{ info('preco:consinco') }}</th><th>Varejo Fácil{{ info('preco:vf') }}</th><th>Gravar{{ info('preco:gravar') }}</th><th>Situação</th></tr></thead>
+    <thead><tr><th class="marcar"><input type="checkbox" id="marcar-todos" title="Marcar todos desta tela" aria-label="Marcar todos os preços desta tela"></th>{% if not todos %}<th>Código digitado</th>{% endif %}<th>Código VF{{ info('preco:codigo_vf') }}</th><th>Descrição{{ info('preco:produto') }}</th><th>Produto no Consinco{{ info('preco:id_produto') }}</th><th>Família no Consinco{{ info('preco:id_familia') }}</th><th>Consinco{{ info('preco:consinco') }}</th><th>Varejo Fácil{{ info('preco:vf') }}</th><th>Gravar{{ info('preco:gravar') }}</th><th>Situação</th></tr></thead>
     <tbody>
     {% for p in propostas %}
       {% set c = p.comparacao or {} %}
       {% set editavel = p.situacao in ('pendente', 'falha', 'verificar') and c.preco_fonte is number %}
       <tr class="situacao-{{ p.situacao }}">
         <td>{% if editavel %}<input type="checkbox" name="marcado" value="{{ p.id }}" aria-label="Gravar {{ p.resumo }}">{% endif %}</td>
-        <td>{{ p.chave_fonte }}</td>
-        <td>{{ p.resumo or '—' }}{% if c.id_produto %} <small>({{ c.id_produto }})</small>{% endif %}</td>
-        <td>{{ c.chave_na_fonte or '—' }}</td>
+        {% if not todos %}<td>{{ p.chave_fonte }}</td>{% endif %}
+        <td>{{ c.chave_na_fonte or (p.chave_fonte if todos else '—') }}</td>
+        <td>{{ p.resumo or '—' }}</td>
+        <td>{{ c.id_produto or '—' }}</td>
+        <td>{{ c.id_familia or familias.get(c.id_produto) or '—' }}</td>
         <td>{{ c.preco_consinco | reais }}</td>
         <td>{{ c.preco_fonte | reais }}</td>
         <td>{% if editavel %}<input class="preco" name="preco_{{ p.id }}" value="{{ '%.2f' | format(c.preco_fonte) | replace('.', ',') }}" inputmode="decimal">{% endif %}</td>
         <td><span class="selo {{ p.situacao }}">{{ ROTULOS[p.situacao] }}</span> <small>{{ p.mensagem }}</small></td>
       </tr>
     {% else %}
-      {% if lote.situacao == 'pronto' %}<tr><td colspan="8">{{ 'Nenhum item nesta situação.' if situacao else 'Nenhum código nesta lista.' }}</td></tr>{% endif %}
+      {% if lote.situacao == 'pronto' %}<tr><td colspan="10">{{ 'Nenhum item nesta situação.' if situacao else 'Nenhum código nesta lista.' }}</td></tr>{% endif %}
     {% endfor %}
     </tbody>
   </table>

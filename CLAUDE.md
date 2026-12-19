@@ -11,7 +11,7 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - **O Consinco é a verdade.** Consulte o Consinco antes de decidir. O banco local guarda só fluxo de trabalho
   (lotes, propostas, auditoria, configuração) e nunca é fonte de cadastro. As exceções são as tabelas `catalogo_*`,
   cópia do Consinco só para a tela de listagem (e para o nome da família na Lista de importação e a Análise
-  cadastral), e `nfe_*`, índice dos XMLs das notas de entrada só para a proposta
+  cadastral, e a família nas comparações de preço feitas antes de 18/12/2026), e `nfe_*`, índice dos XMLs das notas de entrada só para a proposta
   mostrar os dados do fornecedor e sugerir o CNPJ e o código no fornecedor (o operador confere na tela): nenhuma
   decisão de gravação lê delas.
 - **Fontes externas são somente leitura.** O conector do VF bloqueia tudo que não for GET (exceto o login).
