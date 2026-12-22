@@ -236,7 +236,9 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - `docs/lista-importacao.md` — desenho da Lista de importação (o que migrar e o que já foi; implementado em 10/12/2026;
   a planilha de revisão e o grupo de família saíram em 15/12/2026). Mesmas regras: parta das decisões e não
   reabra o que já foi decidido.
-- `docs/testes-postman/` — requisições e respostas reais do Consinco e do VF; use como referência de formato.
+- `docs/testes-postman/` — requisições e respostas do Consinco e do VF; use como referência de formato. O repositório é
+  público (desde 22/12/2026): antes de guardar uma resposta, troque por dados fictícios o endereço da instância
+  (`SUA-INSTANCIA`, `SUA-LOJA`), usuários (`USUARIO1`), CNPJ, endereço, telefone, e-mail, chave de NF-e e custos.
 - `skills/consinco/` e `skills/varejofacil/` — o conhecimento das APIs do Consinco e do VF em formato Agent Skill, uma
   por sistema, para outras IAs e outros projetos (sem host, credencial nem dado pessoal). Ao confirmar um
   comportamento novo de uma API, atualize também o arquivo do assunto em `references/`, com a marca de certeza e a data.

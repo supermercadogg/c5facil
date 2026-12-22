@@ -48,6 +48,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ### Mudado
 
+- Dados da instância e da empresa trocados por fictícios em todo o repositório, que agora é público: `.env.example`,
+  testes das APIs, documentação e testes automáticos. A pasta padrão dos XMLs no `docker-compose.yml` passou a ser
+  `/srv/nfe-xml`; quem usa outra define `NFE_XML_DIR` no `.env`.
 - Importação manual: a proposta do produto que já está no Consinco mostra também como ele está no Varejo Fácil e
   as notas dos fornecedores, como a do produto que o C5Facil gravou. A preparação lê esses dados no VF depois de
   examinar a lista (como já fazia a Lista de importação), e a proposta antiga, sem eles, lê ao abrir.
