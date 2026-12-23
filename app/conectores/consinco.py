@@ -4,6 +4,7 @@ Leituras repetem em caso de queda. Escritas: uma única tentativa, sempre audita
 depois da resposta). Não há rotas de exclusão aqui, e não deve haver.
 """
 
+import logging
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -16,10 +17,14 @@ import httpx
 from app.conectores.erros import ErroConector, LimiteDeEscritas, ResultadoIncerto, SessaoExpirada
 from app.conectores.http import RitmoDeEscrita, itens, ler, texto_resposta
 
+log = logging.getLogger(__name__)
+
 SISTEMA = "Consinco"
 # Escritas por minuto em cada rota, por usuário. O Consinco recusou a 101ª em 18/12/2026 (ver RitmoDeEscrita).
 ESCRITAS_POR_MINUTO = 90
 TAMANHO_PAGINA = 500
+EXPANDIR_FAMILIA = "familiaEmbalagem,familiaFornecedor,familiaDivisao"  # o que a Listagem mostra da família
+OUTROS_TAMANHOS_PAGINA = (437, 389, 331)  # para reler quando a página repete itens (ver _todas_paginas)
 LIMITE_PAGINAS = 2000  # 1 milhão de itens; mais que isso é a API ignorando o número da página
 COPIA_TABELAS = timedelta(minutes=30)  # quanto tempo a tela usa as tabelas de PIS/COFINS já lidas
 
@@ -237,48 +242,64 @@ class SessaoConsinco:
         palavras = sem_acento(texto).split()
         if not palavras:
             return []
-        achadas, pagina = [], 1
-        while True:
-            dados = await self._get(f"{self._c.cadastros_url}/api/v1/Familia", {"Page": pagina, "PageSize": TAMANHO_PAGINA})
-            lote = itens(dados)
-            for f in lote:
-                nome = str(f.get("nomeFamilia") or "")
-                if f.get("idFamilia") is not None and all(p in sem_acento(nome) for p in palavras):
-                    achadas.append({"idFamilia": f["idFamilia"], "nomeFamilia": nome})
-            if not lote or not (isinstance(dados, dict) and dados.get("hasNext")):
-                break
-            pagina += 1
+        achadas = []
+        for f in await self._todas_paginas(f"{self._c.cadastros_url}/api/v1/Familia", {},
+                                           chave=lambda f: f.get("idFamilia")):
+            nome = str(f.get("nomeFamilia") or "")
+            if f.get("idFamilia") is not None and all(p in sem_acento(nome) for p in palavras):
+                achadas.append({"idFamilia": f["idFamilia"], "nomeFamilia": nome})
         return sorted(achadas, key=lambda f: (sem_acento(f["nomeFamilia"]), f["idFamilia"]))
 
     # --- leitura de tudo, página por página (listagem de produtos e famílias) ---
 
     async def _todas_paginas(self, url: str, params: dict, *, chave, pagina: str = "Page", tamanho: str = "PageSize",
                              ao_ler=None) -> list[dict]:
-        """Lê todas as páginas de uma consulta. Para quando a página vem vazia, quando hasNext é falso ou quando uma
-        página não traz nada novo (proteção contra API que ignora o número da página). `chave` diz o que identifica
-        um item; `ao_ler(total)` é chamado depois de cada página, para mostrar o andamento."""
+        """Lê todas as páginas de uma consulta. `chave` diz o que identifica um item; `ao_ler(total)` é chamado depois
+        de cada página, para mostrar o andamento.
+
+        O Consinco não garante a ordem entre uma página e outra: um item pode vir repetido e outro, no lugar dele, não
+        vir em página nenhuma (foi assim com as famílias 940 e 1140, em 23/12/2026). O total de linhas recebidas diz
+        quantos itens existem. Se houve repetição, lê de novo com páginas de outros tamanhos, que cortam a lista em
+        outros pontos, até juntar todos."""
         vistos: dict = {}
-        numero = 1
+        total = await self._ler_paginas(url, params, vistos, TAMANHO_PAGINA, chave, pagina, tamanho, ao_ler)
+        for outro in OUTROS_TAMANHOS_PAGINA:
+            if len(vistos) >= total:
+                break
+            log.info("%s: %s item(ns) fora das páginas; lendo de novo em páginas de %s", url, total - len(vistos), outro)
+            await self._ler_paginas(url, params, vistos, outro, chave, pagina, tamanho, ao_ler)
+        if len(vistos) < total:
+            log.warning("%s: %s item(ns) continuam fora depois de ler de novo", url, total - len(vistos))
+        return list(vistos.values())
+
+    async def _ler_paginas(self, url: str, params: dict, vistos: dict, por_pagina: int, chave, pagina: str,
+                           tamanho: str, ao_ler) -> int:
+        """Uma leitura completa: junta em `vistos` os itens novos e devolve quantos itens a consulta tem, contando o que
+        veio repetido igual (cada repetido ocupou o lugar de outro). Para na página vazia, quando hasNext é falso ou
+        quando a página tem os mesmos itens da anterior (API que ignora o número da página)."""
+        total, numero, anterior = 0, 1, None
         while True:
-            dados = await self._get(url, {**params, pagina: numero, tamanho: TAMANHO_PAGINA})
-            lote = itens(dados) if dados is not None else []
-            novos = 0
+            dados = await self._get(url, {**params, pagina: numero, tamanho: por_pagina})
+            lote = [i for i in (itens(dados) if dados is not None else []) if isinstance(i, dict)]
+            chaves = {chave(i) for i in lote}
+            if not lote or chaves == anterior:
+                return total
             for item in lote:
-                if isinstance(item, dict) and chave(item) not in vistos:
-                    vistos[chave(item)] = item
-                    novos += 1
+                visto = vistos.setdefault(chave(item), item)
+                # Mesma chave com outro conteúdo não é repetição da página: não conta como item que faltou.
+                total += visto == item
             if ao_ler:
                 await ao_ler(len(vistos))
-            if not lote or not novos or (isinstance(dados, dict) and dados.get("hasNext") is False):
-                return list(vistos.values())
+            if isinstance(dados, dict) and dados.get("hasNext") is False:
+                return total
             if numero >= LIMITE_PAGINAS:
                 raise ErroConector(f"O Consinco devolveu mais de {LIMITE_PAGINAS} páginas em {url}; a leitura parou. "
                                    "Avise o suporte.")
-            numero += 1
+            numero, anterior = numero + 1, chaves
 
     async def todas_familias(self, ao_ler=None) -> list[dict]:
         return await self._todas_paginas(
-            f"{self._c.cadastros_url}/api/v1/Familia", {"Expand": "familiaEmbalagem,familiaFornecedor,familiaDivisao"},
+            f"{self._c.cadastros_url}/api/v1/Familia", {"Expand": EXPANDIR_FAMILIA},
             chave=lambda f: f.get("idFamilia"), ao_ler=ao_ler)
 
     async def todos_produtos(self, ao_ler=None) -> list[dict]:

@@ -132,17 +132,25 @@ O mesmo id muda de nome entre APIs: `idProduto`/`idFamilia` (CadastrosEstruturai
   catálogo é lida assim desde 30/11/2026, sem teste isolado no Postman.
 - **Não testado**: tamanho máximo da página; se a primeira página do SMProdutos é 1 ou 0; tamanho padrão.
 
-**Como ler tudo** (algoritmo usado, seguro contra API que ignora o número da página):
+- **A ordem não é garantida entre as páginas.** Em 22 e 23/12/2026, a leitura de cerca de mil famílias (`GET /Familia`
+  com `Expand`, `PageSize=500`) deixou de fora duas que existem (o produto delas veio, e a tela do Consinco as mostra), e
+  a lista não veio em ordem de id. **Confirmado pelo uso**; que o motivo é a troca de ordem, com um item repetido no
+  lugar do que faltou, é a explicação provável, não conferida no Postman.
+
+**Como ler tudo** (algoritmo usado, seguro contra API que ignora o número da página e contra item que troca de página):
 
 ```
-pagina = 1; vistos = {}
+pagina = 1; vistos = {}; total = 0
 repita:
     r = GET url?{filtros}&Page={pagina}&PageSize=500          # SMProdutos: modelo._pageNo / modelo._pageSize
     lote = r.items (ou a lista pura)
-    novos = itens de lote cuja chave ainda não está em vistos
-    pare se: lote vazio, ou nenhum item novo, ou r.hasNext == false
+    pare se: lote vazio, ou com os mesmos itens da página anterior
+    junte o lote em vistos (pela chave); total += tamanho do lote, contando os repetidos
+    pare se: r.hasNext == false
     pare com erro se passar de um limite de páginas (ex.: 2000)
     pagina += 1
+se vistos tem menos itens que total: faltou item. Repita tudo com outro PageSize (ex.: 437, 389, 331), juntando em
+    vistos, até completar
 ```
 
 A chave de cada item: o id (`idFamilia`, `idProduto`...). Em `produto-codigo` não há id único: use a combinação
@@ -339,7 +347,8 @@ no próprio POST; família e produto do CadastrosEstruturais, por `idFamiliaImpo
    por usuário e rota; paralelizar não ajuda, a cota é do usuário.
 3. **Ler `items[0]` sem conferir o filtro.** Filtro ignorado ou mal escrito pode devolver a primeira página de tudo.
 4. **Achar que lista filha vazia = não existe.** Sem `Expand`, `listaVenda`, `familiaDivisao` etc. vêm `[]`.
-5. **Ler só a primeira página.** Sem `Page`/`PageSize` o GET devolve uma página com `hasNext: true`.
+5. **Ler só a primeira página.** Sem `Page`/`PageSize` o GET devolve uma página com `hasNext: true`. E, ao ler todas,
+   **ignorar os repetidos**: cada item repetido pode ter ocupado o lugar de outro que não veio (seção 4).
 6. **Tratar 404 como "não existe".** Consulta sem resultado vem 200 vazio; 404 pode ser URL errada.
 7. **Mostrar a `message` de cima do erro.** É genérica; a causa está em `details[].message` ou na última de
    `Mensagens[]` (às vezes um `ORA-`).

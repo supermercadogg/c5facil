@@ -127,6 +127,43 @@ async def test_para_quando_a_api_ignora_a_pagina(fake_consinco, sessao_consinco,
     assert len(paginas) == 2  # a 2ª página não trouxe nada novo
 
 
+async def test_rele_quando_a_pagina_repete_itens(sessao_consinco, monkeypatch):
+    """O Consinco não garante a ordem entre as páginas: a família 940 não veio em nenhuma (23/12/2026)."""
+    monkeypatch.setattr(modulo_consinco, "TAMANHO_PAGINA", 4)
+    monkeypatch.setattr(modulo_consinco, "OUTROS_TAMANHOS_PAGINA", (3, 5, 2))
+    pedidas = []
+
+    async def get(url, params=None):
+        numero, tamanho = params["Page"], params["PageSize"]
+        pedidas.append((tamanho, numero))
+        ordem = [1, 2, 3, 4, 5, 6, 7, 940, 9]
+        if tamanho == 4 and numero == 3:  # nesta página a ordem mudou: a 2 vem de novo e a 9 fica de fora
+            ordem[8] = 2
+        lote = [{"idFamilia": i} for i in ordem[(numero - 1) * tamanho: numero * tamanho]]
+        return {"hasNext": numero * tamanho < len(ordem), "items": lote}
+
+    monkeypatch.setattr(sessao_consinco, "_get", get)
+    familias = await sessao_consinco.todas_familias()
+
+    assert sorted(f["idFamilia"] for f in familias) == [1, 2, 3, 4, 5, 6, 7, 9, 940]
+    assert {t for t, _ in pedidas} == {4, 3}  # achou na primeira releitura: não precisou das outras
+
+
+async def test_familia_que_nao_veio_na_lista_e_lida_pelo_produto(fake_consinco, sessao_consinco, fabrica, s, monkeypatch):
+    preencher(fake_consinco)
+    todas = sessao_consinco.todas_familias
+
+    async def sem_a_46(ao_ler=None):
+        return [f for f in await todas(ao_ler) if f["idFamilia"] != 46]
+
+    monkeypatch.setattr(sessao_consinco, "todas_familias", sem_a_46)
+    await servico.sincronizar(await nova_sincronizacao(fabrica), sessao_consinco, fabrica)
+
+    produto = (await servico.linhas(s))[0]
+    assert (produto["familia"], produto["familia_nome"]) == (46, "CHOCOLATE NESTLE PRESTIGIO 33 G")
+    assert produto["embalagens"] and produto["fornecedores"] and produto["tributacao"]
+
+
 async def test_falha_mantem_a_listagem_anterior(fake_consinco, sessao_consinco, fabrica, s):
     preencher(fake_consinco)
     await servico.sincronizar(await nova_sincronizacao(fabrica), sessao_consinco, fabrica)

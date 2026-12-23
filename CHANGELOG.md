@@ -36,6 +36,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ### Corrigido
 
+- Listagem: algumas famílias apareciam só com o número, sem nome nem dados fiscais (940 e 1140 em 23/12/2026). A leitura
+  do Consinco por páginas pode repetir um item e pular outro. Agora o C5Facil percebe a repetição e lê de novo, e a
+  família de um produto que mesmo assim faltar é lida pelo número. Vale também para as outras leituras completas
+  (produtos, códigos, preços) e para a busca de família pelo nome.
 - Telas de preço: gravar mais de 500 preços marcados de uma vez dava "Too many fields" e não gravava nada. A gravação
   passou a rodar em segundo plano, com o andamento na tela, porque centenas de preços levam minutos.
 - Telas de preço: o Consinco recusa mais de 100 gravações por minuto ("Você atingiu o limite de requisições"), e o

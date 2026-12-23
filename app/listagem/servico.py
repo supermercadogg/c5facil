@@ -12,7 +12,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import models as m
-from app.conectores.consinco import SessaoConsinco, documento_da_pessoa
+from app.conectores.consinco import EXPANDIR_FAMILIA, SessaoConsinco, documento_da_pessoa
 from app.conectores.erros import ErroConector, SessaoExpirada
 from app.models import agora
 from app.parametros import carregar
@@ -150,6 +150,11 @@ async def sincronizar(sinc_id: int, consinco: SessaoConsinco, fabrica: async_ses
             cfg = configuracao(await carregar(s))
         familias = await consinco.todas_familias(andamento("Famílias"))
         produtos = await consinco.todos_produtos(andamento("Produtos"))
+        # Família de um produto que não veio na lista (página repetida ou cadastro feito durante a leitura): lê uma a uma.
+        lidas = {f.get("idFamilia") for f in familias}
+        for id_familia in sorted({p["idFamilia"] for p in produtos if p.get("idFamilia") is not None} - lidas):
+            if familia := await consinco.familia(id_familia, expandir=EXPANDIR_FAMILIA):
+                familias.append(familia)
         codigos = await consinco.todos_codigos(andamento("Códigos de acesso"))
         fornecedores = await consinco.todos_fornecedores(andamento("Fornecedores"))
         tributacoes = await consinco.todas_tributacoes(andamento("Tributações"))

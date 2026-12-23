@@ -158,7 +158,9 @@ Lê de fontes externas (hoje só o VF) e grava no Consinco pelas APIs, sempre co
 - Listagem de produtos e famílias (`/listagem`): o botão "Sincronizar com o Consinco" lê tudo, página por página
   (`todas_familias`, `todos_produtos`, `todos_codigos`, `todos_fornecedores`, `todas_tributacoes`, `todas_marcas`, `todos_precos` em `consinco.py`), e troca
   a cópia local (`catalogo_familia`, `catalogo_produto`) numa transação só, quando a leitura inteira deu certo; se
-  parar no meio, fica a cópia anterior. Uma linha por produto com os dados da família; família sem produto aparece
+  parar no meio, fica a cópia anterior. O Consinco não garante a ordem entre as páginas (as famílias 940 e 1140 não vieram
+  em 23/12/2026): `_todas_paginas` relê com outros tamanhos de página quando vem item repetido, e a família de um produto
+  que ainda faltar é lida pelo id. Uma linha por produto com os dados da família; família sem produto aparece
   sozinha. Os dados vão para a tela em JSON (`/listagem/dados`), e busca, filtros, ordenação e páginas são no
   navegador. O preço é o de venda na empresa, segmento e embalagem dos parâmetros `precos_*_consinco`. A tributação é a da divisão da
   família (`familiaDivisao[].idTributacao`, com o nome do `GET /api/v1/Tributacao`); com mais de uma divisão, uma por
