@@ -462,6 +462,42 @@ O método usado fica na coluna `metodo_cadastro` da auditoria. A ordem e as regr
 3. Opcional: o valor atual das sequências, com o DBA
    (`select sequence_name, last_number, cache_size from user_sequences where sequence_name like 'S_SEQ%'`).
 
+## Ativar o produto na empresa/segmento pela API (rotas novas, a testar)
+
+Em 23/12/2026 a equipe achou no TDN a rota `/api/v1/Produto/produto-empresa/{seqProduto}/{nroEmpresa}`
+([página 1157535752](https://tdn.totvs.com/pages/viewpage.action?pageId=1157535752), atualizada no mesmo dia; o site
+não abre para leitura automática). Ela não está em nenhuma especificação de `docs/apis` (CadastrosEstruturais
+26.07.020). Suposição da equipe, não confirmada: vem na versão 27.01, em 2027.
+
+A documentação nova traz também `/CadastrosEstruturaisAPI/api/v1/Produto/produto-empresa/status`, que não existe na
+instância atual (informado pela equipe em 23/12/2026) nem na especificação 26.07.020. Pelo nome, é a candidata mais
+direta para ativar a venda, mas o método, o corpo e o efeito no segmento também são desconhecidos.
+
+**Por que interessa:** o produto de família nova nasce sem segmento ativo, e o preço é recusado até alguém ativar na
+tela. Em 23/12/2026, a última tentativa de gravar o preço tinha sido recusada por isso em 167 produtos (alguns podem
+ter sido ativados depois).
+
+**Falta saber**, das duas rotas: o método e o corpo; se muda o status de venda ou só o de compra (o índice de APIs do
+TDN cita "Alteração do Status de Compra do Produto por Empresa - PUT"); se alcança o segmento, já que o caminho da
+primeira só tem produto e empresa; se os campos não enviados ficam como estão.
+
+**Teste**, quando as rotas existirem na instância (começar pela `status`, se o corpo dela tiver segmento ou venda),
+com um produto só, inativo nos segmentos (em 23/12/2026, o 254, família 252, tinha o preço recusado por isso; conferir
+antes, pode ter sido ativado na tela):
+
+1. Guardar o "antes", só com leituras:
+   - `GET /CadastrosEstruturaisAPI/api/v1/Produto/produto-empresa/254/1` (se a rota aceitar GET);
+   - `GET /SMProdutosAPI/api/v4/produtos/produtos-empresa?modelo.idProduto=254` (`StatusCompra`, `StatusVenda`);
+   - `GET /SMProdutosAPI/api/v4/produtos/embalagens-venda-produtos?modelo.idProduto=254&modelo.segmento=1`, e com `2`
+     (lista vazia = inativo no segmento).
+2. Uma gravação só, com o corpo da especificação da versão nova. Se falhar ou não responder, repetir as leituras antes
+   de tentar de novo.
+3. Repetir as leituras. Só serve se o produto aparecer nos segmentos 1 e 2 e o resto ficar igual.
+4. Gravar o preço dele pelo C5Facil, que é a prova final.
+
+Se funcionar, a ativação pode virar um passo depois do produto, com a aprovação do operador e a lista de segmentos em
+parâmetro. Até lá, a ativação é pela tela.
+
 ## Gravação de preço no Consinco — resolvido (24/11/2026): o POST grava o preço base
 
 A rota é `POST /PrecificacaoAPI/api/v1/Preco/inclusao-preco-simples` (especificação em

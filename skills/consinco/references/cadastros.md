@@ -441,6 +441,10 @@ GET CE/Ncm?CodNcm=16023230 → {"hasNext": false, "items": []}
   família existente continuou nascendo ativo. Sem segmento, o preço é recusado (400 "Produto escolhido não tem vínculo
   com a empresa/segmento escolhida ou está inativa para venda"). Ativação só pela tela (cadastro da família, aba
   empresa/segmento).
+- Rotas novas a acompanhar, vistas no TDN (página 1157535752) em 23/12/2026:
+  `CE/Produto/produto-empresa/{seqProduto}/{nroEmpresa}` e `CE/Produto/produto-empresa/status`. Não estão na
+  especificação 26.07.020, e a `status` não existe na instância dessa versão; método, corpo e efeito no segmento são
+  desconhecidos. **Não testado.**
 - Para conferir: `GET SM/produtos/embalagens-venda-produtos?modelo.idProduto=N&modelo.segmento=S` (lista vazia = inativo
   no segmento; traz `PrecoVendaNormal`) e `GET SM/produtos/produtos-empresa?modelo.idProduto=N` (`StatusCompra`,
   `StatusVenda`, `CodigoAcessoPrincipal`). Ativar pela tela **não** muda o `DataUltimaAtualizacao` do produto.
